@@ -150,7 +150,7 @@ final class AppModel: ObservableObject {
             return list
         } catch {
             catalogError = "Não consegui carregar as cartas agora. Mostrando só as que você já tem."
-            return data.knownCards.values.filter { $0.setID == setID }.sorted { Text.numberLess($0.number, $1.number) }
+            return data.knownCards.values.filter { $0.setID == setID }.sorted { StringTools.numberLess($0.number, $1.number) }
         }
     }
 

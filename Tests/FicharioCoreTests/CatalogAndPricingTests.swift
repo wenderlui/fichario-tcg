@@ -103,10 +103,10 @@ final class CatalogAndPricingTests: XCTestCase {
 
     func testNumberOrdering() {
         let nums = ["10", "2", "TG01", "1", "199", "SV001"]
-        XCTAssertEqual(nums.sorted(by: Text.numberLess), ["1", "2", "10", "199", "SV001", "TG01"])
+        XCTAssertEqual(nums.sorted(by: StringTools.numberLess), ["1", "2", "10", "199", "SV001", "TG01"])
     }
 
     func testFoldRemovesAccents() {
-        XCTAssertEqual(Text.fold("Água Psíquico"), "agua psiquico")
+        XCTAssertEqual(StringTools.fold("Água Psíquico"), "agua psiquico")
     }
 }

@@ -73,7 +73,7 @@ public struct SmartFilter: Codable, Hashable, Sendable {
     }
 
     public func matches(_ card: Card, owned: OwnedCard?) -> Bool {
-        if let n = nameContains, !Text.fold(card.name).contains(Text.fold(n)) { return false }
+        if let n = nameContains, !StringTools.fold(card.name).contains(StringTools.fold(n)) { return false }
         if let t = type, card.type != t { return false }
         if let r = rarities, !r.isEmpty, !r.contains(card.rarity) { return false }
         if let mn = minPriceUSD { guard let p = card.priceUSD, p >= mn else { return false } }

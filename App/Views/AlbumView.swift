@@ -343,7 +343,7 @@ struct AddSetSheet: View {
         }
     }
     var filtered: [CardSet] {
-        let q = Text.fold(query)
-        return q.isEmpty ? model.catalogSets : model.catalogSets.filter { Text.fold($0.name + " " + $0.series + " " + $0.code).contains(q) }
+        let q = StringTools.fold(query)
+        return q.isEmpty ? model.catalogSets : model.catalogSets.filter { StringTools.fold($0.name + " " + $0.series + " " + $0.code).contains(q) }
     }
 }

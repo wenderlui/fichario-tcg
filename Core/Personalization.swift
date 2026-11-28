@@ -80,7 +80,7 @@ public enum Personalization {
                     out.append(.createSmartAlbum(SmartAlbum(name: n, filter: filter(from: a.filter, setExists: setExists))))
                 }
             case "delete_smart_album":
-                if let n = a.name, let hit = data.smartAlbums.first(where: { Text.fold($0.name) == Text.fold(n) }) {
+                if let n = a.name, let hit = data.smartAlbums.first(where: { StringTools.fold($0.name) == StringTools.fold(n) }) {
                     out.append(.deleteSmartAlbum(hit.name))
                 }
             case "set_goal":
@@ -150,9 +150,9 @@ public enum Personalization {
             case .setGrid(let c): data.layout.gridColumns = c
             case .setBRL(let on): data.settings.showBRL = on
             case .createSmartAlbum(let s):
-                data.smartAlbums.removeAll { Text.fold($0.name) == Text.fold(s.name) }
+                data.smartAlbums.removeAll { StringTools.fold($0.name) == StringTools.fold(s.name) }
                 data.smartAlbums.append(s); ensure.append(.collections)
-            case .deleteSmartAlbum(let n): data.smartAlbums.removeAll { Text.fold($0.name) == Text.fold(n) }
+            case .deleteSmartAlbum(let n): data.smartAlbums.removeAll { StringTools.fold($0.name) == StringTools.fold(n) }
             case .setGoal(let g): data.goal = g; ensure.append(.goal)
             case .setFavorite(let id):
                 data.favoriteCardID = id

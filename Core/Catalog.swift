@@ -88,7 +88,7 @@ public enum Catalog {
     ]
 
     public static func setID(forAlias text: String) -> String? {
-        let t = Text.fold(text)
+        let t = StringTools.fold(text)
         return setAliases.first { t.contains($0.pattern) }?.setID
     }
 }
@@ -152,7 +152,7 @@ public struct CatalogClient: Sendable {
     /// Procura a carta exata lida pelo scan: nome + número, e o total depois da barra quando houver.
     public func findCard(name: String, number: String, printedTotal: Int?) async throws -> (Card, CardSet)? {
         let num = String(Int(number.prefix { $0.isNumber }).map(String.init) ?? number)
-        let q = "name:" + CatalogClient.quoted(name) + " number:" + Text.sanitizeCode(num, maxLength: 12)
+        let q = "name:" + CatalogClient.quoted(name) + " number:" + StringTools.sanitizeCode(num, maxLength: 12)
         let r: APIList<APICard> = try await get(request("cards", ["q": q, "pageSize": "50"]), as: APIList<APICard>.self)
         let all = r.data.map { ($0.model, $0.set.model) }
         if let t = printedTotal, let exact = all.first(where: { $0.1.printedTotal == t }) { return exact }
@@ -173,6 +173,6 @@ public struct CatalogClient: Sendable {
             if r.data.count < 250 || (r.totalCount.map { out.count >= $0 } ?? true) { break }
             page += 1
         }
-        return out.sorted { Text.numberLess($0.number, $1.number) }
+        return out.sorted { StringTools.numberLess($0.number, $1.number) }
     }
 }

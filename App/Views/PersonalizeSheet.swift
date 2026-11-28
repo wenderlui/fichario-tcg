@@ -19,46 +19,77 @@ struct PersonalizeSheet: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                ScrollViewReader { proxy in
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("Peça em português. A IA mostra o que vai mudar e você decide se aplica. Tudo pode ser desfeito.")
-                                .font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
-                            ForEach(messages) { m in
-                                Text(m.text).font(.subheadline.weight(.semibold))
-                                    .padding(12).background(RoundedRectangle(cornerRadius: 16).fill(m.fromUser ? Palette.ink : Color(.secondarySystemBackground)))
-                                    .foregroundStyle(m.fromUser ? .white : .primary)
-                                    .frame(maxWidth: .infinity, alignment: m.fromUser ? .trailing : .leading)
-                                    .id(m.id)
-                            }
-                            if thinking { HStack { Pokeball(size: 24, wobble: true); Text("Pensando…").font(.subheadline.weight(.bold)).foregroundStyle(.secondary) } }
-                            if let p = plan { planCard(p).id("plan") }
-                        }
-                        .padding(16)
-                    }
-                    .onChange(of: messages.count) { _, _ in withAnimation { proxy.scrollTo(messages.last?.id) } }
-                    .onChange(of: plan != nil) { _, has in if has { withAnimation { proxy.scrollTo("plan") } } }
-                }
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack { ForEach(suggestions, id: \.self) { s in
-                        Button(s) { send(s) }.font(.footnote.weight(.bold)).padding(.horizontal, 12).padding(.vertical, 7)
-                            .background(Capsule().stroke(Color.secondary.opacity(0.3))).disabled(thinking)
-                    } }
-                    .padding(.horizontal, 16)
-                }
-                .padding(.vertical, 8)
-                HStack {
-                    TextField("O que você quer mudar?", text: $input, axis: .vertical).lineLimit(1...4).focused($focused).submitLabel(.send)
-                        .onSubmit { send(input) }
-                    Button { send(input) } label: { Image(systemName: "arrow.up.circle.fill").font(.title) }.disabled(input.trimmingCharacters(in: .whitespaces).isEmpty || thinking)
-                }
-                .padding(12).background(RoundedRectangle(cornerRadius: 18).fill(Color(.secondarySystemBackground)))
-                .padding([.horizontal, .bottom], 12)
+                chatList
+                suggestionBar
+                inputBar
             }
             .navigationTitle("Personalizar com IA")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fechar") { dismiss() } } }
         }
+    }
+
+    var chatList: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Peça em português. A IA mostra o que vai mudar e você decide se aplica. Tudo pode ser desfeito.")
+                        .font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                    ForEach(messages) { m in bubble(m).id(m.id) }
+                    if thinking {
+                        HStack {
+                            Pokeball(size: 24, wobble: true)
+                            Text("Pensando…").font(.subheadline.weight(.bold)).foregroundStyle(.secondary)
+                        }
+                    }
+                    if let p = plan { planCard(p).id("plan") }
+                }
+                .padding(16)
+            }
+            .onChange(of: messages.count) { _, _ in withAnimation { proxy.scrollTo(messages.last?.id) } }
+            .onChange(of: plan != nil) { _, has in if has { withAnimation { proxy.scrollTo("plan") } } }
+        }
+    }
+
+    func bubble(_ m: Message) -> some View {
+        let fill: Color = m.fromUser ? Palette.ink : Color(.secondarySystemBackground)
+        let ink: Color = m.fromUser ? .white : .primary
+        return Text(m.text)
+            .font(.subheadline.weight(.semibold))
+            .padding(12)
+            .background(RoundedRectangle(cornerRadius: 16).fill(fill))
+            .foregroundStyle(ink)
+            .frame(maxWidth: .infinity, alignment: m.fromUser ? .trailing : .leading)
+    }
+
+    var suggestionBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack {
+                ForEach(suggestions, id: \.self) { s in
+                    Button(s) { send(s) }
+                        .font(.footnote.weight(.bold))
+                        .padding(.horizontal, 12).padding(.vertical, 7)
+                        .background(Capsule().stroke(Color.secondary.opacity(0.3)))
+                        .disabled(thinking)
+                }
+            }
+            .padding(.horizontal, 16)
+        }
+        .padding(.vertical, 8)
+    }
+
+    var inputBar: some View {
+        let empty = input.trimmingCharacters(in: .whitespaces).isEmpty
+        return HStack {
+            TextField("O que você quer mudar?", text: $input, axis: .vertical)
+                .lineLimit(1...4).focused($focused).submitLabel(.send)
+                .onSubmit { send(input) }
+            Button { send(input) } label: { Image(systemName: "arrow.up.circle.fill").font(.title) }
+                .disabled(empty || thinking)
+        }
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 18).fill(Color(.secondarySystemBackground)))
+        .padding([.horizontal, .bottom], 12)
     }
 
     func planCard(_ p: AppModel.PersonalizationPlan) -> some View {

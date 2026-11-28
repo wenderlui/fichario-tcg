@@ -31,7 +31,7 @@ public struct LocalParser {
     ]
 
     public func parse(_ text: String) -> Reply {
-        let t = Text.fold(text)
+        let t = StringTools.fold(text)
         func has(_ p: String) -> Bool { LocalParser.re(p).firstMatch(in: t, range: NSRange(t.startIndex..., in: t)) != nil }
         func match(_ r: NSRegularExpression) -> Bool { r.firstMatch(in: t, range: NSRange(t.startIndex..., in: t)) != nil }
         func groups(_ p: String) -> [String?]? {
@@ -48,7 +48,7 @@ public struct LocalParser {
         if has("\\balbum\\b") {
             var f = RawFilter()
             let names = Array(Set(cards.map { baseName($0.name) })).sorted { $0.count > $1.count }
-            let nameHit = names.first { !$0.isEmpty && t.contains(Text.fold($0)) }
+            let nameHit = names.first { !$0.isEmpty && t.contains(StringTools.fold($0)) }
             if let n = nameHit { f.name = n } else if let ty = typeFound { f.type = ty.rawValue }
             var rar: [String] = []
             if has("\\bholo") { rar.append("H") }
@@ -106,8 +106,8 @@ public struct LocalParser {
                 }.max { $0.1 < $1.1 }?.0
             }
             if pick == nil {
-                let cands = cards.filter { t.contains(Text.fold(baseName($0.name))) }
-                func rarityWord(_ c: Card) -> Bool { has("\\b" + Text.fold(c.rarity.rawValue) + "\\b") }
+                let cands = cards.filter { t.contains(StringTools.fold(baseName($0.name))) }
+                func rarityWord(_ c: Card) -> Bool { has("\\b" + StringTools.fold(c.rarity.rawValue) + "\\b") }
                 pick = cands.first { rarityWord($0) && data.owned[$0.id] != nil } ?? cands.first(where: rarityWord)
                     ?? cands.first { data.owned[$0.id] != nil } ?? cands.first
             }

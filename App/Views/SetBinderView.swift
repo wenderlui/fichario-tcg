@@ -82,7 +82,7 @@ struct SetBinderView: View {
         var all = cards
         let ids = Set(all.map(\.id))
         all += model.data.owned.keys.compactMap(model.data.card).filter { $0.setID == set.id && !ids.contains($0.id) }
-        all.sort { Text.numberLess($0.number, $1.number) }
+        all.sort { StringTools.numberLess($0.number, $1.number) }
         switch filter {
         case .all: return all
         case .have: return all.filter { model.data.owned[$0.id] != nil }

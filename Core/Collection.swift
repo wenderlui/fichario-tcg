@@ -149,15 +149,15 @@ public extension AppData {
         let cleanSetName = String(setName.trimmingCharacters(in: .whitespacesAndNewlines).prefix(40))
         let setLabel = cleanSetName.isEmpty ? "Minhas cartas extras" : cleanSetName
         let idx: Int
-        if let i = customSets.firstIndex(where: { Text.fold($0.name) == Text.fold(setLabel) }) {
+        if let i = customSets.firstIndex(where: { StringTools.fold($0.name) == StringTools.fold(setLabel) }) {
             idx = i
         } else {
-            let seed = Text.sanitizeCode(idSeed.lowercased(), maxLength: 12)
-            let code = Text.sanitizeCode((setCode?.isEmpty == false ? setCode! : setLabel).uppercased(), maxLength: 5)
+            let seed = StringTools.sanitizeCode(idSeed.lowercased(), maxLength: 12)
+            let code = StringTools.sanitizeCode((setCode?.isEmpty == false ? setCode! : setLabel).uppercased(), maxLength: 5)
             customSets.append(CustomSet(id: "c" + (seed.isEmpty ? "x" : seed), name: setLabel, code: code.isEmpty ? "EXT" : code))
             idx = customSets.count - 1
         }
-        var n = Text.sanitizeCode(String(number.split(separator: "/").first ?? ""), maxLength: 12)
+        var n = StringTools.sanitizeCode(String(number.split(separator: "/").first ?? ""), maxLength: 12)
         if n.isEmpty { n = String(customSets[idx].cards.count + 1) }
         while customSets[idx].cards.contains(where: { $0.number == n }) { n += "b" }
         let cardName = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(30))

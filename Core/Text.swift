@@ -1,6 +1,6 @@
 import Foundation
 
-public enum Text {
+public enum StringTools {
     /// Minúsculas e sem acentos, para comparar o que o usuário digita ("Água" == "agua").
     public static func fold(_ s: String) -> String {
         s.folding(options: [.diacriticInsensitive, .caseInsensitive, .widthInsensitive], locale: Locale(identifier: "pt_BR"))

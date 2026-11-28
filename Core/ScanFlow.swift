@@ -27,9 +27,9 @@ public struct CustomCardDraft: Equatable, Sendable {
     public init(from id: CardIdentification) {
         let setName = id.setName.trimmingCharacters(in: .whitespacesAndNewlines)
         self.setName = setName.isEmpty ? "Minhas cartas extras" : String(setName.prefix(40))
-        self.setCode = String(Text.sanitizeCode(setName.replacingOccurrences(of: " ", with: ""), maxLength: 3).uppercased())
+        self.setCode = String(StringTools.sanitizeCode(setName.replacingOccurrences(of: " ", with: ""), maxLength: 3).uppercased())
         self.name = String(id.name.prefix(30))
-        self.number = Text.sanitizeCode(id.number, maxLength: 12)
+        self.number = StringTools.sanitizeCode(id.number, maxLength: 12)
         self.type = EnergyType(rawValue: id.type) ?? .colorless
         self.rarity = Rarity(rawValue: id.rarity) ?? .promo
         var read = id.name.isEmpty ? "carta" : id.name
@@ -47,7 +47,7 @@ public enum ScanFlow {
         guard id.isCard, !id.name.trimmingCharacters(in: .whitespaces).isEmpty else { return .notACard }
         let n = Int(id.number.prefix { $0.isNumber })
         let local = data.knownCards.values.first { c in
-            Text.fold(c.name) == Text.fold(id.name) && n != nil && Int(c.number.prefix { $0.isNumber }) == n &&
+            StringTools.fold(c.name) == StringTools.fold(id.name) && n != nil && Int(c.number.prefix { $0.isNumber }) == n &&
                 (id.printedTotal == nil || data.cardSet(c.setID)?.printedTotal == id.printedTotal)
         }
         if let c = local, let s = data.cardSet(c.setID) {
