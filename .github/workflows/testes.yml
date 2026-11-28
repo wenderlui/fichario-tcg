@@ -1,0 +1,31 @@
+name: Testes
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  core-linux:
+    name: Lógica do app (swift test, Linux)
+    runs-on: ubuntu-24.04
+    container: swift:6.0
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test
+
+  ios-build:
+    name: App iOS (compilação no simulador)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Gerar o projeto do Xcode
+        run: |
+          brew install xcodegen
+          xcodegen generate
+      - name: Compilar
+        run: |
+          set -o pipefail
+          xcodebuild -project FicharioTCG.xcodeproj -scheme FicharioTCG \
+            -destination 'generic/platform=iOS Simulator' \
+            -skipMacroValidation -skipPackagePluginValidation \
+            CODE_SIGNING_ALLOWED=NO build | tail -80

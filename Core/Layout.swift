@@ -47,7 +47,7 @@ public struct Layout: Codable, Equatable, Sendable {
 }
 
 /// Regras de um álbum inteligente. Todos os campos são opcionais; vazio = todas as cartas.
-public struct SmartFilter: Codable, Equatable, Sendable {
+public struct SmartFilter: Codable, Hashable, Sendable {
     public var nameContains: String?
     public var type: EnergyType?
     public var rarities: [Rarity]?
@@ -104,7 +104,7 @@ public struct SmartFilter: Codable, Equatable, Sendable {
     }
 }
 
-public struct SmartAlbum: Codable, Equatable, Identifiable, Sendable {
+public struct SmartAlbum: Codable, Hashable, Identifiable, Sendable {
     public var id: String { name }
     public var name: String
     public var filter: SmartFilter
