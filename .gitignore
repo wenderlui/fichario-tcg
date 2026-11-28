@@ -1,0 +1,8 @@
+.build/
+.swiftpm/
+*.xcodeproj/
+xcuserdata/
+DerivedData/
+.DS_Store
+# Configuração do Firebase de cada pessoa (baixe a sua no console do Firebase)
+App/GoogleService-Info.plist
