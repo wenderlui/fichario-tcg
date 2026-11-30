@@ -1,0 +1,22 @@
+{
+  "name": "fichario-tcg-bot",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Bot de WhatsApp do Fichário TCG: consulta de cartas por texto e foto, e trocas entre amigos",
+  "main": "src/index.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "teste": "node src/teste.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.39.0",
+    "@supabase/supabase-js": "^2.47.0",
+    "@whiskeysockets/baileys": "^6.7.18",
+    "dotenv": "^16.4.7",
+    "pino": "^9.5.0",
+    "qrcode-terminal": "^0.12.0"
+  }
+}
