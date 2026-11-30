@@ -88,6 +88,7 @@ Teste rápido sem WhatsApp: `npm run teste -- "!carta pikachu 25"`.
 3. Login com Google e Apple: em **Authentication > Sign In / Providers**, ligue os provedores. Em **URL Configuration**, adicione `fichariotcg://**` (celular) e o endereço do app na web em **Redirect URLs**.
 4. Publicar:
    - **Web**: `npm run build:web` gera a pasta `dist/`; suba na Vercel ou Netlify como site estático.
+   - **GitHub Pages** (versão de teste em `docs/app`): `EXPO_BASE_URL=/fichario-tcg/app npx expo export --platform web --output-dir ../docs/app && cp ../docs/app/index.html ../docs/app/404.html`. Fica em `https://wenderlui.github.io/fichario-tcg/app/`.
    - **Lojas**: `npx eas-cli build -p ios` e `-p android` (precisa de conta no Expo, e de conta de desenvolvedor da Apple para o iPhone).
 
 A chave do Claude (para escanear e personalizar) é de cada pessoa: ela salva a própria chave no Perfil, e a chave fica só no aparelho.
