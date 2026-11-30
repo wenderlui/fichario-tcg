@@ -5,7 +5,7 @@ import { router } from 'expo-router';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, Share, Text, View } from 'react-native';
 import { CardArt } from '../components/CardArt';
-import { BackButton, Button, DexHeader, HeaderSub, HeaderTitle, Row, Segmented, T, useTheme } from '../components/ui';
+import { BackButton, Button, DexHeader, HeaderSub, HeaderTitle, Segmented, T, useTheme } from '../components/ui';
 import * as C from '../core/collection';
 import { Card } from '../core/models';
 import { headlineUSD } from '../core/pricing';

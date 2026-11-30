@@ -108,7 +108,7 @@ Pedido do usuário, entre <pedido> e </pedido>:
 }
 
 /** Junta os blocos de texto da resposta e lê o JSON (aceita também ```json). */
-export function readJSON<T>(msg: { stop_reason?: string | null; content: Array<{ type: string; text?: string }> }): T {
+export function readJSON<T>(msg: { stop_reason?: string | null; content: { type: string; text?: string }[] }): T {
   if (msg.stop_reason === 'refusal') throw new ClaudeError('refused', 'A IA não conseguiu analisar este pedido.');
   const text = msg.content.filter((b) => b.type === 'text').map((b) => b.text ?? '').join('').trim();
   if (!text) throw new ClaudeError(msg.stop_reason === 'max_tokens' ? 'truncated' : 'invalid', 'A IA não respondeu.');

@@ -21,7 +21,40 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run typecheck
-      - run: npx expo export --platform web
+      - run: npm run lint
+      - name: Compila para web, Android e iPhone
+        run: npx expo export --platform web --platform android --platform ios
+      - name: Teste das trocas no navegador (Supabase falso)
+        run: |
+          npx playwright install --with-deps chromium
+          npm run e2e
+      - name: Telas do teste
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: telas-e2e
+          path: mobile/e2e-telas
+          if-no-files-found: ignore
+
+  banco:
+    name: Banco (schema e regras de acesso no Postgres)
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rodar o schema duas vezes e testar as regras
+        working-directory: supabase
+        env:
+          PGHOST: localhost
+          PGUSER: postgres
+          PGPASSWORD: postgres
+        run: psql -v ON_ERROR_STOP=1 -f test-schema.sql
 
   core-linux:
     name: Lógica do app (swift test, Linux)

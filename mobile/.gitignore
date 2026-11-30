@@ -41,3 +41,5 @@ yarn-error.*
 /android
 dist-sb/
 .env
+dist-e2e/
+e2e-telas/

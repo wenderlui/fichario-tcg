@@ -1,5 +1,4 @@
 // Uma coleção aberta como fichário. Em "Editar", um toque tira (−) ou põe (+) a carta.
-import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';

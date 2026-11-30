@@ -77,7 +77,7 @@ Teste rápido sem WhatsApp: `npm run teste -- "!carta pikachu 25"`.
 
 ### 4. App (web, iPhone e Android)
 
-1. Rode de novo o `supabase/schema.sql` no SQL Editor (ele é seguro para rodar mais de uma vez). Ele cria a tabela `fichario_state`, que guarda a coleção de cada um na nuvem.
+1. Rode de novo o `supabase/schema.sql` no SQL Editor (ele é seguro para rodar mais de uma vez). Ele cria a tabela `fichario_state`, que guarda a coleção de cada um na nuvem, e a trava dos pedidos de troca: só quem recebe aceita ou recusa, só quem pediu cancela.
 2. Configure o app:
    ```bash
    cd mobile
@@ -100,7 +100,14 @@ A chave do Claude (para escanear e personalizar) é de cada pessoa: ela salva a 
 - **Minhas**: suas cartas para troca, as repetidas que ainda dá para pôr, e o seu WhatsApp.
 - **Bot do WhatsApp (plus)**: os comandos do grupo, para copiar. Pedidos feitos pelo app aparecem no site, e o bot avisa no grupo como sempre.
 
-Testes do app: `cd mobile && npm test && npm run typecheck`.
+Testes do app (`cd mobile`):
+
+- `npm test`: regras do app (coleção, preços, personalização, trocas).
+- `npm run typecheck` e `npm run lint`.
+- `npm run e2e`: abre o app num navegador e faz uma troca inteira contra um Supabase falso, sem internet.
+- `npm run e2e:album`: álbum, preços, personalização e scan com a TCGdex de verdade (precisa de internet).
+
+Teste do banco: `psql -v ON_ERROR_STOP=1 -f supabase/test-schema.sql` num Postgres vazio. Ele roda o schema duas vezes e confere quem pode ver e mudar cada coisa.
 
 ---
 

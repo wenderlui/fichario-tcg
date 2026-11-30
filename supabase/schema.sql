@@ -93,6 +93,40 @@ create trigger trade_requests_touch
   before update on public.trade_requests
   for each row execute function public.touch_updated_at();
 
+-- Quem pode mudar o quê num pedido: quem recebe aceita ou recusa, quem pediu cancela,
+-- só enquanto está pendente, e o resto do pedido não muda. O bot (service_role, sem
+-- usuário logado) passa direto, porque só marca o que já avisou no grupo.
+create or replace function public.check_trade_request_update()
+returns trigger language plpgsql set search_path = public as $$
+begin
+  if auth.uid() is null then
+    return new;
+  end if;
+  if new.from_user <> old.from_user or new.to_user <> old.to_user or new.wanted_card_id <> old.wanted_card_id
+     or (new.offered_card_id is distinct from old.offered_card_id and new.offered_card_id is not null)
+     or new.message is distinct from old.message or new.created_at <> old.created_at
+     or new.notified_status is distinct from old.notified_status then
+    raise exception 'Só o status do pedido pode mudar.' using errcode = '42501';
+  end if;
+  if new.status = old.status then
+    return new;
+  end if;
+  if old.status <> 'pendente' then
+    raise exception 'Este pedido já foi respondido.' using errcode = '42501';
+  end if;
+  if (new.status in ('aceita', 'recusada') and auth.uid() = old.to_user)
+     or (new.status = 'cancelada' and auth.uid() = old.from_user) then
+    return new;
+  end if;
+  raise exception 'Você não pode mudar este pedido para %.', new.status using errcode = '42501';
+end;
+$$;
+
+drop trigger if exists trade_requests_check on public.trade_requests;
+create trigger trade_requests_check
+  before update on public.trade_requests
+  for each row execute function public.check_trade_request_update();
+
 -- ============ FICHÁRIO DO APP (coleção pessoal) ============
 -- O app (web, iOS e Android) guarda aqui a coleção inteira de cada pessoa: cartas,
 -- estado, variantes, desejos, álbuns inteligentes e personalização. É um documento JSON

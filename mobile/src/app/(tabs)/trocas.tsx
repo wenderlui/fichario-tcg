@@ -122,9 +122,9 @@ export default function Trades() {
             <Row style={{ backgroundColor: sunk, borderRadius: 16, paddingHorizontal: 12 }}>
               <Ionicons name="search" size={18} color={muted} />
               <TextInput value={q} onChangeText={setQ} onSubmitEditing={search} returnKeyType="search" placeholder="Quem tem? Ex: Charizard" placeholderTextColor={muted}
-                accessibilityLabel="Quem tem esta carta" style={{ flex: 1, fontSize: 15, color: text, paddingVertical: 12 }} />
+                accessibilityLabel="Quem tem esta carta" style={{ flex: 1, minWidth: 0, fontSize: 15, color: text, paddingVertical: 12 }} />
               {q ? <Pressable accessibilityLabel="Limpar" onPress={() => { setQ(''); setFound(null); }}><Ionicons name="close-circle" size={18} color={muted} /></Pressable> : null}
-              <Pressable accessibilityRole="button" accessibilityLabel="Procurar" onPress={search} style={{ paddingLeft: 10 }}><T size={14} weight="800" style={{ color: top }}>Procurar</T></Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel="Procurar" onPress={search} style={{ paddingLeft: 8 }}><Ionicons name="arrow-forward-circle" size={30} color={q.trim().length >= 2 ? top : muted} /></Pressable>
             </Row>
             {searching && <ActivityIndicator />}
             {found && !searching && (
@@ -195,10 +195,10 @@ export default function Trades() {
             )}
             <SectionTitle title="Seu WhatsApp" />
             <Box style={{ gap: 8 }}>
-              <T size={13} muted>Aparece só para quem fez uma troca aceita com você, para combinarem a entrega.</T>
+              <T size={13} muted>Fica visível para a galera cadastrada. O botão “Combinar no WhatsApp” aparece quando uma troca com você é aceita.</T>
               <Row style={{ backgroundColor: sunk, borderRadius: 14, paddingHorizontal: 12 }}>
                 <TextInput value={waInput} onChangeText={setWaInput} keyboardType="phone-pad" placeholder="11 99999-0000" placeholderTextColor={muted}
-                  accessibilityLabel="Seu WhatsApp" style={{ flex: 1, fontSize: 15, color: text, paddingVertical: 11 }} />
+                  accessibilityLabel="Seu WhatsApp" style={{ flex: 1, minWidth: 0, fontSize: 15, color: text, paddingVertical: 11 }} />
               </Row>
               <Button kind="ghost" title={wa ? 'Atualizar número' : 'Salvar número'} disabled={(waInput.trim() || null) === (wa ?? null)} onPress={async () => {
                 const err = await api.saveWhatsapp(account.id, waInput);

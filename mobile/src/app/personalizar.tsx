@@ -82,7 +82,7 @@ export default function Personalize() {
       </ScrollView>
       <Row style={{ margin: 12, marginBottom: insets.bottom + 12, backgroundColor: sunk, borderRadius: 18, paddingHorizontal: 12, paddingVertical: 6 }}>
         <TextInput value={input} onChangeText={setInput} onSubmitEditing={() => send(input)} returnKeyType="send" placeholder="O que você quer mudar?"
-          placeholderTextColor={muted} accessibilityLabel="Pedido de personalização" editable={!thinking} style={{ flex: 1, fontSize: 15, color: text, paddingVertical: 8 }} />
+          placeholderTextColor={muted} accessibilityLabel="Pedido de personalização" editable={!thinking} style={{ flex: 1, minWidth: 0, fontSize: 15, color: text, paddingVertical: 8 }} />
         <Pressable accessibilityLabel="Enviar" disabled={!input.trim() || thinking} onPress={() => send(input)}>
           <Ionicons name="arrow-up-circle" size={32} color={input.trim() ? top : muted} />
         </Pressable>

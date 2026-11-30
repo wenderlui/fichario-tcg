@@ -42,7 +42,7 @@ export default function Prices() {
           <Ionicons name="search" size={18} color="#5F6677" />
           <TextInput value={q} onChangeText={setQ} onSubmitEditing={() => search()} returnKeyType="search" autoCorrect={false} autoCapitalize="none"
             placeholder="Nome da carta, ex.: Charizard ex 199" placeholderTextColor="#8A90A0" accessibilityLabel="Buscar carta"
-            style={{ flex: 1, fontSize: 15, color: '#1A1C24', paddingVertical: 8 }} />
+            style={{ flex: 1, minWidth: 0, fontSize: 15, color: '#1A1C24', paddingVertical: 8 }} />
           <Pressable accessibilityRole="button" onPress={() => search()} style={{ backgroundColor: '#16171C', borderRadius: 11, paddingHorizontal: 12, paddingVertical: 9 }}>
             <Text style={{ color: '#fff', fontWeight: '800' }}>Buscar</Text>
           </Pressable>

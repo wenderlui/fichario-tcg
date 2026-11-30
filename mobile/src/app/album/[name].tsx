@@ -1,8 +1,7 @@
 // Álbum inteligente: as cartas que batem com as regras, atualizado sozinho.
-import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { Binder } from '../../components/Binder';
 import { BackButton, DexHeader, HeaderSub, HeaderTitle, Segmented, T, useTheme } from '../../components/ui';
 import { setById } from '../../core/collection';
