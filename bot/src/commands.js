@@ -1,0 +1,117 @@
+// Comandos do bot. Cada função recebe `reply(conteudo)` para responder.
+const { searchCards, cardCaption, usd } = require('./cards');
+const db = require('./db');
+
+const SITE_URL = (process.env.SITE_URL || '').replace(/\/$/, '');
+
+const AJUDA = `🃏 *Fichário TCG — comandos*
+
+*!carta charizard ex 199* — preço e raridade
+📷 Foto da carta com legenda *!carta* — identifica pela foto
+↩️ Ou responda uma foto com *!carta*
+
+*!troca wender* — cartas de troca de alguém
+*!quemtem pikachu* — quem tem essa carta pra trocar
+*!galera* — quem está cadastrado
+*!site* — link do site de trocas`;
+
+async function sendCardResults(cards, reply, intro = '') {
+  if (!cards.length) {
+    return reply({ text: `${intro}Não achei essa carta 😕\nTente o nome em inglês e o número, ex: *!carta pikachu 25*` });
+  }
+  const [best, ...others] = cards;
+  let caption = intro + cardCaption(best);
+  if (others.length) {
+    caption +=
+      '\n\n_Outras versões:_\n' +
+      others.slice(0, 4).map((c) => `• ${c.name} — ${c.setName} #${c.number} · ${usd(c.priceUsd)}`).join('\n');
+  }
+  if (best.image) return reply({ image: { url: best.image }, caption });
+  return reply({ text: caption });
+}
+
+async function handleCommand(text, reply) {
+  const [rawCmd, ...rest] = text.slice(1).trim().split(/\s+/);
+  const cmd = rawCmd.toLowerCase();
+  const arg = rest.join(' ').trim();
+
+  switch (cmd) {
+    case 'ajuda':
+    case 'help':
+    case 'comandos':
+      return reply({ text: AJUDA });
+
+    case 'carta':
+    case 'preco':
+    case 'preço': {
+      if (!arg) return reply({ text: 'Manda o nome da carta, ex: *!carta charizard ex 199*\nOu uma foto com a legenda *!carta*' });
+      const cards = await searchCards(arg);
+      return sendCardResults(cards, reply);
+    }
+
+    case 'site':
+      return reply({ text: SITE_URL ? `🌐 ${SITE_URL}` : 'O site ainda não foi configurado (SITE_URL).' });
+
+    case 'troca':
+    case 'trocas': {
+      if (!db.supabase) return reply({ text: 'Banco de dados não configurado.' });
+      if (!arg) return reply({ text: 'Manda o usuário, ex: *!troca wender*' });
+      const res = await db.profileCards(arg);
+      if (!res) return reply({ text: `Não achei o usuário *${arg}*. Veja quem está cadastrado com *!galera*.` });
+      const { profile, cards } = res;
+      if (!cards.length) return reply({ text: `${profile.display_name} ainda não adicionou cartas de troca.` });
+      const total = cards.reduce((s, c) => s + (Number(c.price_usd) || 0) * c.quantity, 0);
+      const lines = cards
+        .slice(0, 25)
+        .map((c) => `• ${c.name} #${c.number} (${c.condition})${c.quantity > 1 ? ` ${c.quantity}x` : ''} — ${usd(c.price_usd == null ? null : Number(c.price_usd))}`);
+      return reply({
+        text:
+          `📒 *Trocas de ${profile.display_name}* (${cards.length} cartas · ~${usd(total)})\n\n` +
+          lines.join('\n') +
+          (cards.length > 25 ? `\n… e mais ${cards.length - 25}` : '') +
+          (SITE_URL ? `\n\nPedir troca: ${SITE_URL}/perfil/${profile.username}` : ''),
+      });
+    }
+
+    case 'quemtem': {
+      if (!db.supabase) return reply({ text: 'Banco de dados não configurado.' });
+      if (arg.length < 2) return reply({ text: 'Manda o nome, ex: *!quemtem charizard*' });
+      const rows = await db.whoHas(arg);
+      if (!rows.length) return reply({ text: `Ninguém tem *${arg}* pra troca ainda.` });
+      return reply({
+        text:
+          `🔎 *Quem tem “${arg}”*\n\n` +
+          rows
+            .map((r) => `• ${r.name} #${r.number} — ${r.profiles.display_name} (${r.condition}) · ${usd(r.price_usd == null ? null : Number(r.price_usd))}`)
+            .join('\n'),
+      });
+    }
+
+    case 'galera': {
+      if (!db.supabase) return reply({ text: 'Banco de dados não configurado.' });
+      const members = await db.listMembers();
+      if (!members.length) return reply({ text: `Ninguém cadastrado ainda.${SITE_URL ? ` Crie sua conta: ${SITE_URL}` : ''}` });
+      return reply({ text: '👥 *Galera cadastrada*\n\n' + members.map((p) => `• ${p.display_name} — !troca ${p.username}`).join('\n') });
+    }
+
+    default:
+      return; // ignora comandos desconhecidos para não poluir o grupo
+  }
+}
+
+async function handlePhoto(buffer, mimetype, reply) {
+  if (!process.env.ANTHROPIC_API_KEY) {
+    return reply({ text: 'A consulta por foto não está configurada (falta ANTHROPIC_API_KEY).' });
+  }
+  const { identifyCard } = require('./vision');
+  const id = await identifyCard(buffer, mimetype);
+  if (!id.found || !id.name) {
+    return reply({ text: 'Não consegui ler a carta 😕 Tenta uma foto mais de perto, reta e com boa luz.' });
+  }
+  const query = id.number ? `${id.name} ${id.number}` : id.name;
+  const cards = await searchCards(query, { total: id.set_total });
+  const intro = `📷 Identifiquei: _${id.name}${id.number ? ` #${id.number}${id.set_total ? `/${id.set_total}` : ''}` : ''}_\n\n`;
+  return sendCardResults(cards, reply, intro);
+}
+
+module.exports = { handleCommand, handlePhoto };

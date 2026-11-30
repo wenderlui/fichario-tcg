@@ -1,0 +1,121 @@
+-- Fichário TCG — esquema do banco (Supabase / Postgres)
+-- Rode este arquivo inteiro no SQL Editor do Supabase.
+
+-- ============ PERFIS ============
+create table if not exists public.profiles (
+  id uuid primary key references auth.users (id) on delete cascade,
+  username text unique not null check (username ~ '^[a-z0-9_]{3,20}$'),
+  display_name text not null,
+  whatsapp text,                -- opcional, só números com DDI (ex: 15085551234)
+  created_at timestamptz not null default now()
+);
+
+-- Cria o perfil automaticamente quando alguém se cadastra no site
+create or replace function public.handle_new_user()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.profiles (id, username, display_name, whatsapp)
+  values (
+    new.id,
+    lower(new.raw_user_meta_data ->> 'username'),
+    coalesce(new.raw_user_meta_data ->> 'display_name', new.raw_user_meta_data ->> 'username'),
+    nullif(new.raw_user_meta_data ->> 'whatsapp', '')
+  );
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute function public.handle_new_user();
+
+-- ============ CARTAS PARA TROCA ============
+create table if not exists public.trade_cards (
+  id bigint generated always as identity primary key,
+  owner_id uuid not null references public.profiles (id) on delete cascade,
+  card_id text not null,          -- id da carta na TCGdex (ex: swsh3-136)
+  name text not null,
+  number text,
+  set_name text,
+  rarity text,
+  image text,
+  price_usd numeric(10, 2),       -- preço de mercado (TCGplayer) quando foi adicionada
+  condition text not null default 'NM'
+    check (condition in ('NM', 'LP', 'MP', 'HP', 'DMG')),
+  quantity int not null default 1 check (quantity > 0),
+  notes text,
+  created_at timestamptz not null default now()
+);
+create index if not exists trade_cards_owner_idx on public.trade_cards (owner_id);
+create index if not exists trade_cards_name_idx on public.trade_cards (lower(name));
+
+-- ============ PEDIDOS DE TROCA ============
+create table if not exists public.trade_requests (
+  id bigint generated always as identity primary key,
+  from_user uuid not null references public.profiles (id) on delete cascade,
+  to_user uuid not null references public.profiles (id) on delete cascade,
+  wanted_card_id bigint not null references public.trade_cards (id) on delete cascade,
+  offered_card_id bigint references public.trade_cards (id) on delete set null,
+  message text,
+  status text not null default 'pendente'
+    check (status in ('pendente', 'aceita', 'recusada', 'cancelada')),
+  notified_status text,           -- último status que o bot já avisou no grupo
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  check (from_user <> to_user)
+);
+create index if not exists trade_requests_to_idx on public.trade_requests (to_user);
+create index if not exists trade_requests_from_idx on public.trade_requests (from_user);
+
+create or replace function public.touch_updated_at()
+returns trigger language plpgsql as $$
+begin
+  new.updated_at = now();
+  return new;
+end;
+$$;
+
+drop trigger if exists trade_requests_touch on public.trade_requests;
+create trigger trade_requests_touch
+  before update on public.trade_requests
+  for each row execute function public.touch_updated_at();
+
+-- ============ REGRAS DE ACESSO (RLS) ============
+alter table public.profiles enable row level security;
+alter table public.trade_cards enable row level security;
+alter table public.trade_requests enable row level security;
+
+-- Perfis e cartas de troca: qualquer pessoa logada vê; cada um edita só o seu
+drop policy if exists "perfis visiveis" on public.profiles;
+create policy "perfis visiveis" on public.profiles
+  for select to authenticated using (true);
+drop policy if exists "edita o proprio perfil" on public.profiles;
+create policy "edita o proprio perfil" on public.profiles
+  for update to authenticated using (auth.uid() = id);
+
+drop policy if exists "cartas visiveis" on public.trade_cards;
+create policy "cartas visiveis" on public.trade_cards
+  for select to authenticated using (true);
+drop policy if exists "adiciona as proprias cartas" on public.trade_cards;
+create policy "adiciona as proprias cartas" on public.trade_cards
+  for insert to authenticated with check (auth.uid() = owner_id);
+drop policy if exists "edita as proprias cartas" on public.trade_cards;
+create policy "edita as proprias cartas" on public.trade_cards
+  for update to authenticated using (auth.uid() = owner_id);
+drop policy if exists "remove as proprias cartas" on public.trade_cards;
+create policy "remove as proprias cartas" on public.trade_cards
+  for delete to authenticated using (auth.uid() = owner_id);
+
+-- Pedidos: só quem participa vê; quem pede cria; os dois podem mudar o status
+drop policy if exists "ve os proprios pedidos" on public.trade_requests;
+create policy "ve os proprios pedidos" on public.trade_requests
+  for select to authenticated using (auth.uid() in (from_user, to_user));
+drop policy if exists "cria pedido" on public.trade_requests;
+create policy "cria pedido" on public.trade_requests
+  for insert to authenticated with check (auth.uid() = from_user and status = 'pendente');
+drop policy if exists "atualiza pedido" on public.trade_requests;
+create policy "atualiza pedido" on public.trade_requests
+  for update to authenticated using (auth.uid() in (from_user, to_user));
+
+-- O bot usa a chave "service_role", que ignora o RLS — guarde essa chave só no servidor do bot.
