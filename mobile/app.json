@@ -1,0 +1,51 @@
+{
+  "expo": {
+    "name": "Fichário TCG",
+    "slug": "fichario-tcg",
+    "scheme": "fichariotcg",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.wenderlui.fichariotcg",
+      "infoPlist": {
+        "NSCameraUsageDescription": "O Fichário TCG usa a câmera para fotografar suas cartas e identificar cada uma.",
+        "NSPhotoLibraryUsageDescription": "O Fichário TCG lê a foto que você escolher para identificar a carta."
+      }
+    },
+    "android": {
+      "package": "com.wenderlui.fichariotcg",
+      "adaptiveIcon": {
+        "backgroundColor": "#DC2F3A",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "permissions": [
+        "CAMERA"
+      ],
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "output": "single",
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "O Fichário TCG usa a câmera para fotografar suas cartas e identificar cada uma.",
+          "photosPermission": "O Fichário TCG lê a foto que você escolher para identificar a carta."
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}

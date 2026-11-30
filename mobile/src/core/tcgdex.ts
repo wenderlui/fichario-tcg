@@ -1,0 +1,143 @@
+// Catálogo de cartas: TCGdex (https://tcgdex.dev), grátis e sem chave. Preços: TCGplayer (US$)
+// e Cardmarket (€). A mesma fonte do site (web/lib/tcgdex.ts) e do bot (bot/src/cards.js).
+import { Card, CardSet, energyFromApi, rarityFromApi, Variant } from './models';
+
+export const TCGDEX = 'https://api.tcgdex.net/v2/en';
+
+export type Fetch = (url: string, init?: { signal?: AbortSignal }) => Promise<{ ok: boolean; status: number; json(): Promise<any> }>;
+
+const VARIANT_KEYS: Record<string, Variant> = {
+  normal: 'normal', unlimited: 'normal', holofoil: 'holo', 'unlimited-holofoil': 'holo', holo: 'holo',
+  'reverse-holofoil': 'reverse', reverse: 'reverse', '1st-edition': 'first', '1st-edition-holofoil': 'first',
+};
+
+/** Imagem da carta em tamanho pequeno ou grande. */
+export const cardImage = (base: string | null | undefined, size: 'low' | 'high' = 'low') => (base ? `${base}/${size}.webp` : null);
+
+export function mapSet(raw: any): CardSet {
+  return {
+    id: String(raw.id),
+    name: String(raw.name ?? raw.id),
+    code: raw.abbreviation?.official ?? raw.tcgOnline ?? null,
+    official: raw.cardCount?.official ?? null,
+    total: raw.cardCount?.total ?? null,
+    year: raw.releaseDate ? Number(String(raw.releaseDate).slice(0, 4)) || null : null,
+    serie: raw.serie?.name ?? null,
+    logo: raw.logo ? `${raw.logo}.webp` : null,
+    symbol: raw.symbol ? `${raw.symbol}.webp` : null,
+  };
+}
+
+/** Converte `/cards/{id}` da TCGdex na nossa carta. */
+export function mapCard(raw: any): Card {
+  const usd: Partial<Record<Variant, number>> = {};
+  const tp = raw.pricing?.tcgplayer ?? {};
+  for (const [k, v] of Object.entries<any>(tp)) {
+    const variant = VARIANT_KEYS[k];
+    if (!variant || !v || typeof v !== 'object') continue;
+    const p = v.marketPrice ?? v.midPrice;
+    if (typeof p === 'number' && p > 0 && usd[variant] == null) usd[variant] = p;
+  }
+  const cm = raw.pricing?.cardmarket;
+  const eur = typeof cm?.trend === 'number' && cm.trend > 0 ? cm.trend : typeof cm?.avg === 'number' && cm.avg > 0 ? cm.avg : null;
+  const hasPrice = Object.keys(usd).length > 0 || eur != null;
+  return {
+    id: String(raw.id),
+    setId: String(raw.set?.id ?? String(raw.id).split('-').slice(0, -1).join('-')),
+    number: String(raw.localId ?? ''),
+    name: String(raw.name ?? ''),
+    type: raw.category === 'Pokemon' ? energyFromApi(raw.types?.[0]) : 'colorless',
+    rarity: rarityFromApi(raw.rarity),
+    image: raw.image ?? null,
+    prices: hasPrice ? { usd, ...(eur != null ? { eur } : {}), ...((tp.updated ?? cm?.updated) ? { updatedAt: tp.updated ?? cm?.updated } : {}) } : null,
+    verified: true,
+  };
+}
+
+/** Carta da lista resumida (dentro da coleção): sem tipo, raridade e preço. */
+export function mapBrief(raw: any, setId: string): Card {
+  return { id: String(raw.id), setId, number: String(raw.localId ?? ''), name: String(raw.name ?? ''), type: 'colorless',
+    rarity: 'R', image: raw.image ?? null, prices: null, verified: true, partial: true };
+}
+
+/** Separa "charizard ex 074/198" em nome + número (igual ao site). */
+export function parseQuery(q: string): { name: string; number: string | null } {
+  const tokens = q.trim().split(/\s+/);
+  const last = tokens[tokens.length - 1] ?? '';
+  const m = last.match(/^#?([a-z]{0,5}\d+[a-z]?)(?:\/\d+)?$/i);
+  if (tokens.length > 1 && m) return { name: tokens.slice(0, -1).join(' '), number: m[1] };
+  return { name: q.trim(), number: null };
+}
+
+const stripZeros = (s: string) => s.replace(/^0+(?=\d)/, '').toLowerCase();
+
+export type Sleep = (ms: number) => Promise<void>;
+
+export class TcgdexClient {
+  constructor(
+    private fetchFn: Fetch = (u, i) => fetch(u, i as RequestInit) as any,
+    private base = TCGDEX,
+    private sleep: Sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
+    private attempts = 3,
+  ) {}
+
+  /** GET com nova tentativa em falhas passageiras (rede, 429, 5xx). 404 vira null. */
+  async get<T = any>(path: string): Promise<T | null> {
+    let lastErr: unknown = null;
+    for (let i = 0; i < this.attempts; i++) {
+      try {
+        const res = await this.fetchFn(this.base + path);
+        if (res.ok) return (await res.json()) as T;
+        if (res.status === 404) return null;
+        lastErr = new Error(`TCGdex respondeu ${res.status}`);
+        if (res.status !== 429 && res.status < 500) break;
+      } catch (e) {
+        lastErr = e;
+      }
+      if (i < this.attempts - 1) await this.sleep(500 * 2 ** i);
+    }
+    throw lastErr ?? new Error('Falha na TCGdex');
+  }
+
+  async card(id: string): Promise<{ card: Card; set: CardSet } | null> {
+    const raw = await this.get(`/cards/${encodeURIComponent(id)}`);
+    return raw ? { card: mapCard(raw), set: mapSet(raw.set ?? { id: raw.id }) } : null;
+  }
+
+  async sets(): Promise<CardSet[]> {
+    const raw = (await this.get<any[]>('/sets')) ?? [];
+    return raw.map(mapSet).reverse(); // a TCGdex lista das mais antigas para as mais novas
+  }
+
+  async set(id: string): Promise<{ set: CardSet; cards: Card[] } | null> {
+    const raw = await this.get(`/sets/${encodeURIComponent(id)}`);
+    if (!raw) return null;
+    const set = mapSet(raw);
+    return { set, cards: (raw.cards ?? []).map((c: any) => mapBrief(c, set.id)) };
+  }
+
+  /** Busca por nome (e número, se tiver). Traz o detalhe (com preço) das `limit` primeiras. */
+  async search(q: string, limit = 12): Promise<{ card: Card; set: CardSet }[]> {
+    const { name, number } = parseQuery(q);
+    if (name.length < 2) return [];
+    const list = (await this.get<any[]>(`/cards?name=${encodeURIComponent(name)}`)) ?? [];
+    let candidates = list;
+    if (number) {
+      const exact = list.filter((c) => stripZeros(String(c.localId)) === stripZeros(number));
+      if (exact.length) candidates = exact;
+    }
+    candidates = [...candidates].reverse().slice(0, limit); // as mais novas vêm no fim
+    const out = await Promise.all(candidates.map((c) => this.card(c.id).catch(() => null)));
+    return out.filter((x): x is { card: Card; set: CardSet } => !!x);
+  }
+
+  /** Acha a carta lida no scan: nome + número (+ total da coleção, quando houver). */
+  async find(name: string, number: string, official: number | null): Promise<{ card: Card; set: CardSet } | null> {
+    if (!name.trim()) return null;
+    const list = (await this.get<any[]>(`/cards?name=${encodeURIComponent(name.trim())}`)) ?? [];
+    const n = stripZeros(number.split('/')[0] ?? '');
+    const hits = list.filter((c) => stripZeros(String(c.localId)) === n).reverse().slice(0, 8);
+    const details = (await Promise.all(hits.map((c) => this.card(c.id).catch(() => null)))).filter((x): x is { card: Card; set: CardSet } => !!x);
+    return (official != null ? details.find((d) => d.set.official === official) : undefined) ?? details[0] ?? null;
+  }
+}

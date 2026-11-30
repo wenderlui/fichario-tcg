@@ -3,13 +3,15 @@
 Fichário inteligente de Pokémon TCG para um grupo de amigos:
 
 - **Site de trocas** (`web/`): cada um cria a conta, cadastra as cartas que tem para troca, vê o perfil dos outros e manda pedidos de troca.
-- **Bot de WhatsApp** (`bot/`): fica no grupo e consulta o preço das cartas por **texto** ou **foto**, mostra as cartas de troca de cada um e avisa no grupo quando chega um pedido.
+- **App Fichário TCG** (`mobile/`): um só código para **web, iPhone e Android** (Expo). Escaneia cartas, monta o álbum por coleção, mostra preços e tem a aba **Trocas** com a galera, ligada ao mesmo banco do site.
+- **Bot de WhatsApp** (`bot/`), o *plus* do app: fica no grupo e consulta o preço das cartas por **texto** ou **foto**, mostra as cartas de troca de cada um e avisa no grupo quando chega um pedido.
 
 Os preços vêm da [TCGdex](https://tcgdex.dev) (grátis, sem chave): TCGplayer em dólar e Cardmarket em euro.
 
 ```
 fichario-tcg/
 ├── supabase/schema.sql   # banco de dados (rode no Supabase)
+├── mobile/               # app Expo: web, iOS e Android
 ├── web/                  # site Next.js (deploy na Vercel)
 └── bot/                  # bot WhatsApp com Baileys (servidor 24h)
 ```
@@ -73,11 +75,38 @@ Teste rápido sem WhatsApp: `npm run teste -- "!carta pikachu 25"`.
 - **Railway** (~$5/mês): crie um serviço a partir deste repositório com **Root Directory** = `bot`, coloque as variáveis do `.env` e adicione um **Volume** montado em `/data` com `AUTH_DIR=/data/auth` (senão o bot perde a conexão a cada deploy).
 - **PC ou notebook velho em casa**: `npm install -g pm2 && pm2 start src/index.js --name fichario-bot && pm2 save`.
 
+### 4. App (web, iPhone e Android)
+
+1. Rode de novo o `supabase/schema.sql` no SQL Editor (ele é seguro para rodar mais de uma vez). Ele cria a tabela `fichario_state`, que guarda a coleção de cada um na nuvem.
+2. Configure o app:
+   ```bash
+   cd mobile
+   cp .env.example .env   # Project URL e chave anon (a mesma do site)
+   npm install
+   npx expo start         # abra no celular com o app Expo Go, ou aperte w para o navegador
+   ```
+3. Login com Google e Apple: em **Authentication > Sign In / Providers**, ligue os provedores. Em **URL Configuration**, adicione `fichariotcg://**` (celular) e o endereço do app na web em **Redirect URLs**.
+4. Publicar:
+   - **Web**: `npm run build:web` gera a pasta `dist/`; suba na Vercel ou Netlify como site estático.
+   - **Lojas**: `npx eas-cli build -p ios` e `-p android` (precisa de conta no Expo, e de conta de desenvolvedor da Apple para o iPhone).
+
+A chave do Claude (para escanear e personalizar) é de cada pessoa: ela salva a própria chave no Perfil, e a chave fica só no aparelho.
+
+**Abas do app**: Álbum · Preços · Escanear · **Trocas** · Perfil. Na aba Trocas:
+
+- **Galera**: busca “quem tem” a carta, cartas da galera que estão na sua lista de desejos, e o perfil de cada amigo.
+- **Pedidos**: os que você recebeu (aceitar ou recusar) e os que enviou (cancelar). Depois de aceita, o botão “Combinar no WhatsApp” abre a conversa.
+- **Minhas**: suas cartas para troca, as repetidas que ainda dá para pôr, e o seu WhatsApp.
+- **Bot do WhatsApp (plus)**: os comandos do grupo, para copiar. Pedidos feitos pelo app aparecem no site, e o bot avisa no grupo como sempre.
+
+Testes do app: `cd mobile && npm test && npm run typecheck`.
+
 ---
 
 ## Como funciona
 
 - **Site** → Next.js 15 + Supabase Auth. O banco tem regras (RLS): todo mundo logado vê perfis e cartas; cada um só mexe nas próprias cartas; pedidos de troca só aparecem para quem participa.
+- **App** → Expo (React Native) com o mesmo Supabase do site (chave anon e RLS). A coleção fica no aparelho e, com conta, também na tabela `fichario_state`.
 - **Bot** → lê o mesmo banco com a chave `service_role`. A cada 30s procura pedidos novos ou aceitos e avisa no grupo.
 - **Foto** → o bot baixa a imagem, o Claude lê nome e número da carta, e o bot busca o preço na TCGdex.
 

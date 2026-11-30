@@ -14,11 +14,23 @@ create table if not exists public.profiles (
 create or replace function public.handle_new_user()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
+  -- Quem entra com Google ou Apple (pelo app) não escolhe username no cadastro:
+  -- geramos um a partir do e-mail, que a pessoa pode trocar depois.
   insert into public.profiles (id, username, display_name, whatsapp)
   values (
     new.id,
-    lower(new.raw_user_meta_data ->> 'username'),
-    coalesce(new.raw_user_meta_data ->> 'display_name', new.raw_user_meta_data ->> 'username'),
+    coalesce(
+      lower(new.raw_user_meta_data ->> 'username'),
+      left(coalesce(nullif(regexp_replace(lower(split_part(coalesce(new.email, ''), '@', 1)), '[^a-z0-9_]', '', 'g'), ''), 'treinador'), 13)
+        || '_' || substr(md5(new.id::text), 1, 6)
+    ),
+    coalesce(
+      new.raw_user_meta_data ->> 'display_name',
+      new.raw_user_meta_data ->> 'full_name',
+      new.raw_user_meta_data ->> 'name',
+      new.raw_user_meta_data ->> 'username',
+      split_part(coalesce(new.email, 'Treinador'), '@', 1)
+    ),
     nullif(new.raw_user_meta_data ->> 'whatsapp', '')
   );
   return new;
@@ -81,10 +93,41 @@ create trigger trade_requests_touch
   before update on public.trade_requests
   for each row execute function public.touch_updated_at();
 
+-- ============ FICHÁRIO DO APP (coleção pessoal) ============
+-- O app (web, iOS e Android) guarda aqui a coleção inteira de cada pessoa: cartas,
+-- estado, variantes, desejos, álbuns inteligentes e personalização. É um documento JSON
+-- por usuário, conferido pelo app ao ler. Só o dono lê e grava.
+create table if not exists public.fichario_state (
+  user_id uuid primary key references public.profiles (id) on delete cascade,
+  state jsonb not null,
+  version int not null default 1,
+  updated_at timestamptz not null default now(),
+  check (pg_column_size(state) < 900000)
+);
+
+drop trigger if exists fichario_state_touch on public.fichario_state;
+create trigger fichario_state_touch
+  before update on public.fichario_state
+  for each row execute function public.touch_updated_at();
+
 -- ============ REGRAS DE ACESSO (RLS) ============
 alter table public.profiles enable row level security;
 alter table public.trade_cards enable row level security;
 alter table public.trade_requests enable row level security;
+alter table public.fichario_state enable row level security;
+
+drop policy if exists "ve o proprio fichario" on public.fichario_state;
+create policy "ve o proprio fichario" on public.fichario_state
+  for select to authenticated using (auth.uid() = user_id);
+drop policy if exists "cria o proprio fichario" on public.fichario_state;
+create policy "cria o proprio fichario" on public.fichario_state
+  for insert to authenticated with check (auth.uid() = user_id);
+drop policy if exists "edita o proprio fichario" on public.fichario_state;
+create policy "edita o proprio fichario" on public.fichario_state
+  for update to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
+drop policy if exists "apaga o proprio fichario" on public.fichario_state;
+create policy "apaga o proprio fichario" on public.fichario_state
+  for delete to authenticated using (auth.uid() = user_id);
 
 -- Perfis e cartas de troca: qualquer pessoa logada vê; cada um edita só o seu
 drop policy if exists "perfis visiveis" on public.profiles;
