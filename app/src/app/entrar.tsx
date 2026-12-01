@@ -6,7 +6,7 @@ import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollVie
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Lens, T, useTheme } from '../components/ui';
 import { useStore } from '../lib/store';
-import { supabaseConfigured } from '../lib/supabase';
+import { loginApple, loginGoogle, supabaseConfigured } from '../lib/supabase';
 import { FIXED } from '../lib/theme';
 
 type Mode = 'choose' | 'signin' | 'signup';
@@ -66,8 +66,8 @@ export default function SignIn() {
           {mode === 'choose' ? (
             <>
               <T size={20} weight="700" style={{ textAlign: 'center', marginBottom: 4 }}>Entre para salvar sua coleção</T>
-              <Button kind="light" icon="logo-google" title="Continuar com Google" disabled={!supabaseConfigured} onPress={() => run(() => signInOAuth('google'))} />
-              {Platform.OS !== 'android' && (
+              {loginGoogle && <Button kind="light" icon="logo-google" title="Continuar com Google" disabled={!supabaseConfigured} onPress={() => run(() => signInOAuth('google'))} />}
+              {loginApple && Platform.OS !== 'android' && (
                 <Pressable accessibilityRole="button" disabled={!supabaseConfigured} onPress={() => run(() => signInOAuth('apple'))}
                   style={{ minHeight: 50, borderRadius: 16, backgroundColor: '#000', flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', opacity: supabaseConfigured ? 1 : 0.45 }}>
                   <Ionicons name="logo-apple" size={20} color="#fff" /><Text style={{ color: '#fff', fontWeight: '800', fontSize: 15.5 }}>Continuar com Apple</Text>

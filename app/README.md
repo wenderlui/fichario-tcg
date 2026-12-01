@@ -14,7 +14,15 @@ Versão para testar no navegador: https://wenderlui.github.io/fichario-tcg/app/
    npm install
    npx expo start         # abra no celular com o app Expo Go, ou aperte w para o navegador
    ```
-3. Login com Google e Apple: em **Authentication > Sign In / Providers**, ligue os provedores. Em **URL Configuration**, adicione `fichariotcg://**` (celular) e o endereço do app na web em **Redirect URLs**.
+3. Login com Google (Apple é opcional e precisa da conta de desenvolvedor da Apple):
+   - No [Google Cloud Console](https://console.cloud.google.com/apis/credentials), crie um **ID do cliente OAuth** do tipo **Aplicativo da Web**. Em **URIs de redirecionamento autorizados**, coloque `https://SEU-PROJETO.supabase.co/auth/v1/callback`.
+   - No Supabase, em **Authentication > Sign In / Providers > Google**, ligue e cole o Client ID e o Client Secret.
+   - Em **Authentication > URL Configuration > Redirect URLs**, adicione:
+     - `https://wenderlui.github.io/fichario-tcg/app/**` (app no navegador)
+     - `fichariotcg://**` (app instalado)
+     - `exp://**` (testes pelo Expo Go)
+     - `http://localhost:8081/**` (testes no computador)
+   - No `.env`, `EXPO_PUBLIC_LOGIN_PROVIDERS` diz quais botões aparecem (`google`, ou `google,apple`).
 4. Publicar:
    - **Web**: `npm run build:web` gera a pasta `dist/`; suba na Vercel ou Netlify como site estático.
    - **GitHub Pages** (versão de teste em `docs/app`): `EXPO_BASE_URL=/fichario-tcg/app npx expo export --platform web --output-dir ../docs/app && cp ../docs/app/index.html ../docs/app/404.html`. Fica em `https://wenderlui.github.io/fichario-tcg/app/`.
