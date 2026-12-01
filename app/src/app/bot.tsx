@@ -20,6 +20,7 @@ const BOT_COMMANDS: { cmd: string; what: string }[] = [
   { cmd: '!troca usuario', what: 'As cartas de troca de alguém' },
   { cmd: '!galera', what: 'Quem está cadastrado' },
   { cmd: '!site', what: 'Link do site de trocas' },
+  { cmd: '!status', what: 'Mostra se o bot, a base de cartas e o banco estão funcionando' },
   { cmd: '!ajuda', what: 'Lista de comandos' },
   { cmd: 'bot, alguém tem pikachu pra trocar?', what: 'Ou só converse: comece com "bot" ou marque o bot com @' },
 ];

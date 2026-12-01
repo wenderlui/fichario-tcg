@@ -1,6 +1,9 @@
 // Comandos do bot. Cada função recebe `reply(conteudo)` para responder.
 const { searchCards, cardCaption, usd } = require('./cards');
 const db = require('./db');
+const { comandoDesconhecido } = require('./seguranca');
+
+const INICIO = Date.now();
 
 const SITE_URL = (process.env.SITE_URL || '').replace(/\/$/, '');
 
@@ -14,6 +17,7 @@ const AJUDA = `🃏 *Fichário TCG — comandos*
 *!quemtem pikachu* — quem tem essa carta pra trocar
 *!galera* — quem está cadastrado
 *!site* — link do site de trocas
+*!status* — ver se o bot, a base de cartas e o banco estão funcionando
 
 💬 *Ou só converse comigo:* comece com "bot" ou me marque com @. Ex.: _bot, quanto vale um charizard ex 199?_ ou _bot, alguém tem pikachu pra trocar?_
 No privado, é só mandar a mensagem ou a foto.`;
@@ -29,14 +33,22 @@ async function sendCardResults(cards, reply, intro = '') {
       '\n\n_Outras versões:_\n' +
       others.slice(0, 4).map((c) => `• ${c.name} — ${c.setName} #${c.number} · ${usd(c.priceUsd)}`).join('\n');
   }
-  if (best.image) return reply({ image: { url: best.image }, caption });
+  if (best.image) {
+    // Se a imagem não carregar (site de imagens fora do ar), manda só o texto.
+    try {
+      return await reply({ image: { url: best.image }, caption });
+    } catch (err) {
+      console.error('Imagem da carta falhou, mandando só o texto:', err.message);
+    }
+  }
   return reply({ text: caption });
 }
 
 async function handleCommand(text, reply) {
   const [rawCmd, ...rest] = text.slice(1).trim().split(/\s+/);
   const cmd = rawCmd.toLowerCase();
-  const arg = rest.join(' ').trim();
+  const arg = rest.join(' ').trim().slice(0, 80);
+  if (!cmd) return reply({ text: 'Faltou o comando depois do *!*. Mande *!ajuda* para ver os comandos.' });
 
   switch (cmd) {
     case 'ajuda':
@@ -97,9 +109,29 @@ async function handleCommand(text, reply) {
       return reply({ text: '👥 *Galera cadastrada*\n\n' + members.map((p) => `• ${p.display_name} — !troca ${p.username}`).join('\n') });
     }
 
+    case 'status':
+      return reply({ text: await statusText() });
+
     default:
-      return; // ignora comandos desconhecidos para não poluir o grupo
+      return reply({ text: comandoDesconhecido(cmd) });
   }
+}
+
+/** !status: o que está funcionando agora. */
+async function statusText() {
+  const { hasClaude, MODEL } = require('./claude');
+  // Mesma busca dos comandos, que já tenta de novo se a primeira falhar.
+  const tcgdex = await require('./cards').getCard('base1-4').then(Boolean).catch(() => false);
+  const banco = await db.ping().catch(() => false);
+  const min = Math.round((Date.now() - INICIO) / 60000);
+  const ligado = min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${min % 60} min`;
+  return [
+    '🩺 *Status do bot*',
+    `• Ligado há ${ligado}`,
+    `• Base de cartas (TCGdex): ${tcgdex ? '✅' : '❌ fora do ar'}`,
+    `• Banco de trocas: ${db.supabase ? (banco ? '✅' : '❌ fora do ar') : '⚪ não configurado'}`,
+    `• Claude (foto e conversa livre): ${hasClaude ? `✅ ${MODEL}` : '⚪ modo grátis'}`,
+  ].join('\n');
 }
 
 async function handlePhoto(buffer, mimetype, reply) {

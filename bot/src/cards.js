@@ -1,4 +1,5 @@
 // Consulta de cartas na TCGdex (gratuita, sem chave): https://tcgdex.dev
+const { ServicoFora } = require('./seguranca');
 const BASE = 'https://api.tcgdex.net/v2/en';
 
 const VARIANT_LABEL = {
@@ -22,10 +23,25 @@ function parseQuery(q) {
   return { name: q.trim(), number: null, total: null };
 }
 
-async function getJson(url) {
-  const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
-  if (!res.ok) return null;
-  return res.json();
+/**
+ * Busca JSON na TCGdex. 404 = não existe (null). Rede fora, demora ou erro 5xx: tenta mais uma vez
+ * e, se falhar de novo, lança ServicoFora (o bot avisa "a TCGdex não respondeu", não "não achei").
+ */
+async function getJson(url, tentativas = 2) {
+  let ultimo;
+  for (let i = 0; i < tentativas; i++) {
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(12000) });
+      if (res.status === 404) return null;
+      if (res.ok) return await res.json();
+      ultimo = new Error(`HTTP ${res.status}`);
+      if (res.status < 500 && res.status !== 429) break;
+    } catch (err) {
+      ultimo = err;
+    }
+    if (i < tentativas - 1) await new Promise((r) => setTimeout(r, 800));
+  }
+  throw new ServicoFora('TCGdex', ultimo);
 }
 
 async function getCard(id) {
@@ -79,7 +95,10 @@ async function searchCards(q, { limit = 6, total = null } = {}) {
     .sort((a, b) => (b.name.toLowerCase() === lower) - (a.name.toLowerCase() === lower))
     .slice(0, parsed.number ? 12 : limit);
 
-  let cards = (await Promise.all(candidates.map((c) => getCard(c.id)))).filter(Boolean);
+  // Se o detalhe de uma carta falhar, segue com as outras; se todas falharem, a TCGdex está fora.
+  const detalhes = await Promise.allSettled(candidates.map((c) => getCard(c.id)));
+  if (detalhes.every((d) => d.status === 'rejected')) throw detalhes[0].reason;
+  let cards = detalhes.filter((d) => d.status === 'fulfilled' && d.value).map((d) => d.value);
   if (setTotal) {
     const sameSet = cards.filter((c) => String(c.setTotal) === String(Number(setTotal)));
     if (sameSet.length) cards = sameSet;
