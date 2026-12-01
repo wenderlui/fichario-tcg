@@ -12,7 +12,7 @@ Páginas: `/` (galera e busca "quem tem"), `/entrar`, `/perfil/[usuario]`, `/min
 3. Em **Environment Variables**, adicione:
    - `NEXT_PUBLIC_SUPABASE_URL` = Project URL
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY` = chave anon
-4. Deploy. O link (ex: `https://fichario-tcg.vercel.app`) é o que vai no `SITE_URL` do bot.
+4. Deploy. O link (ex: `https://fichario-tcg-three.vercel.app`) é o que vai no `SITE_URL` do bot.
 
 ## Rodar no computador
 

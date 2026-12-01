@@ -1,11 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 
 export default function Entrar() {
-  const router = useRouter();
   const supabase = createClient();
   const [mode, setMode] = useState<'login' | 'cadastro'>('login');
   const [error, setError] = useState<string | null>(null);
@@ -22,10 +20,9 @@ export default function Entrar() {
     if (mode === 'login') {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) setError('E-mail ou senha errados.');
-      else {
-        router.push('/');
-        router.refresh();
-      }
+      // Recarrega a página inteira: com router.push o Next usaria a versão da página inicial
+      // guardada antes do login (que manda para /entrar) e a pessoa ficaria presa aqui.
+      else return window.location.assign('/');
     } else {
       const username = String(f.get('username')).toLowerCase().trim();
       if (!/^[a-z0-9_]{3,20}$/.test(username)) {
@@ -49,10 +46,7 @@ export default function Entrar() {
           error.message.includes('Database error') ? 'Esse usuário já existe, escolha outro.' : error.message
         );
       else if (!data.session) setError('Conta criada! Confirme pelo link que chegou no seu e-mail e depois entre.');
-      else {
-        router.push('/minhas-cartas');
-        router.refresh();
-      }
+      else return window.location.assign('/minhas-cartas');
     }
     setBusy(false);
   }

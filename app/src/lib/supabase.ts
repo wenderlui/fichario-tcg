@@ -26,7 +26,7 @@ export const supabase: SupabaseClient | null =
 export const supabaseConfigured = supabase !== null;
 
 /** Endereço do site de trocas (para links). */
-export const SITE_URL = process.env.EXPO_PUBLIC_SITE_URL || 'https://fichario-tcg.vercel.app';
+export const SITE_URL = process.env.EXPO_PUBLIC_SITE_URL || 'https://fichario-tcg-three.vercel.app';
 
 /** Logins sociais ligados no Supabase (EXPO_PUBLIC_LOGIN_PROVIDERS, ex.: "google,apple"). Padrão: só Google. */
 const providers = (process.env.EXPO_PUBLIC_LOGIN_PROVIDERS ?? 'google').toLowerCase().split(/[\s,]+/).filter(Boolean);
