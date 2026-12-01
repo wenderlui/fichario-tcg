@@ -6,6 +6,23 @@ const fs = require('fs');
 const path = require('path');
 
 const DIST = path.resolve(__dirname, '..', 'dist-e2e');
+const FIX = path.resolve(__dirname, '..', 'test', 'fixtures');
+const fixture = (nome) => fs.readFileSync(path.join(FIX, nome), 'utf8');
+
+/** TCGdex falsa com respostas salvas (as mesmas dos testes de regras): o teste não depende da internet. */
+async function tcgdexFalsa(page) {
+  await page.route('https://api.tcgdex.net/**', (route) => {
+    const u = new URL(route.request().url());
+    const json = (body) => route.fulfill({ status: 200, contentType: 'application/json', body });
+    if (u.pathname.endsWith('/cards') && u.searchParams.get('name')?.toLowerCase().startsWith('charizard')) return json(fixture('search-charizard-ex.json'));
+    if (u.pathname.endsWith('/cards/sv03.5-199')) return json(fixture('card-sv03.5-199.json'));
+    if (u.pathname.endsWith('/sets/sv03.5')) return json(fixture('set-sv03.5.json'));
+    if (u.pathname.endsWith('/sets')) return json(fixture('sets.json'));
+    if (u.pathname.endsWith('/cards')) return json('[]');
+    return route.fulfill({ status: 404, body: '' });
+  });
+  await page.route('https://assets.tcgdex.net/**', (route) => route.fulfill({ status: 404, body: '' }));
+}
 let fails = 0;
 const ok = (c, m) => { console.log((c ? 'ok: ' : 'FAIL: ') + m); if (!c) fails++; };
 
@@ -25,6 +42,7 @@ const web = http.createServer((req, res) => {
   const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
+  await tcgdexFalsa(page);
   const guardado = () => page.evaluate(() => JSON.parse(localStorage.getItem('fichario:data:convidado') || '{}'));
 
   await page.goto('http://localhost:8089/');
@@ -32,7 +50,7 @@ const web = http.createServer((req, res) => {
   await page.getByLabel('Buscar carta').waitFor({ timeout: 20000 });
   ok(page.url().endsWith('/precos'), 'sem conta, abre direto na consulta de preços');
 
-  // Consultar uma carta funciona (TCGdex de verdade)
+  // Consultar uma carta funciona (com a TCGdex falsa)
   await page.getByLabel('Buscar carta').fill('charizard ex 199');
   await page.getByRole('button', { name: 'Buscar' }).click();
   await page.getByText(/151 · 199/).first().click({ timeout: 45000 });
