@@ -2,6 +2,7 @@ name: Testes
 
 on:
   push:
+    branches: [main]
   pull_request:
 
 jobs:
@@ -10,14 +11,14 @@ jobs:
     runs-on: ubuntu-24.04
     defaults:
       run:
-        working-directory: mobile
+        working-directory: app
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: mobile/package-lock.json
+          cache-dependency-path: app/package-lock.json
       - run: npm ci
       - run: npm test
       - run: npm run typecheck
@@ -33,7 +34,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: telas-e2e
-          path: mobile/e2e-telas
+          path: app/e2e-telas
           if-no-files-found: ignore
 
   banco:
@@ -57,16 +58,22 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f test-schema.sql
 
   core-linux:
-    name: Lógica do app (swift test, Linux)
+    name: Legado SwiftUI (swift test, Linux)
     runs-on: ubuntu-24.04
     container: swift:6.0
+    defaults:
+      run:
+        working-directory: legado/ios-swiftui
     steps:
       - uses: actions/checkout@v4
       - run: swift test
 
   ios-build:
-    name: App iOS (compilação no simulador)
+    name: Legado SwiftUI (compilação no simulador)
     runs-on: macos-15
+    defaults:
+      run:
+        working-directory: legado/ios-swiftui
     steps:
       - uses: actions/checkout@v4
       - name: Gerar o projeto do Xcode

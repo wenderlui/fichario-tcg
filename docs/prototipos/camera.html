@@ -1,0 +1,1717 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,-apple-system,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
+</head>
+<body>
+<title>Fichário TCG</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;600;700;800&family=VT323&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* Layout: a handheld card-dex. Red device top with lens + LEDs, LCD readout for value, binder sheets of 3×3 pockets below. */
+:root{
+  --dex:#DC2F3A; --dex-deep:#B21E2A; --dex-fg:#FFFFFF; --ball:#DC2F3A;
+  --lens:#2A8FE6; --lcd:#0F2B25; --lcd-fg:#7DF0B6; --lcd-dim:#3E8C6C;
+  --page:#E3E6EE; --bg:#F1F3F8; --surface:#FFFFFF; --sunk:#E6E9F1; --pocket:#D8DCE6;
+  --fg:#1A1C24; --muted:#5F6677; --line:#D7DBE5;
+  --accent:#DC2F3A; --accent-fg:#FFFFFF; --accent-soft:#FCE3E5;
+  --gold:#C9921B; --good:#1C8A57; --bad:#C8332D; --ink:#16171C;
+  --bezel:#1A1D25; --scrim:rgba(14,16,22,.5);
+  --frame-a:#F8DC57; --frame-b:#E4B11F;
+  --t-grass:#4C9A47; --t-fire:#E25B32; --t-water:#3383D6; --t-lightning:#E0A90E;
+  --t-psychic:#9455C2; --t-colorless:#9097A3; --t-fighting:#B86A37; --t-dark:#3F4459;
+  --f-display:Fredoka,"Avenir Next Rounded","Arial Rounded MT Bold",system-ui,sans-serif;
+  --f-body:Nunito,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-lcd:VT323,"Courier New",monospace;
+  --f-mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --dex:#C9293A; --dex-deep:#8E1824;
+  --page:#08090D; --bg:#0F1218; --surface:#181C25; --sunk:#1F2430; --pocket:#262C3A;
+  --fg:#EEF0F5; --muted:#99A1B3; --line:#2A3040;
+  --accent:#F2505D; --accent-soft:#3B1B21; --gold:#E7B54C; --good:#40C78C; --bad:#F26A61;
+  --bezel:#000; --scrim:rgba(0,0,0,.62); color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --dex:#C9293A; --dex-deep:#8E1824;
+  --page:#08090D; --bg:#0F1218; --surface:#181C25; --sunk:#1F2430; --pocket:#262C3A;
+  --fg:#EEF0F5; --muted:#99A1B3; --line:#2A3040;
+  --accent:#F2505D; --accent-soft:#3B1B21; --gold:#E7B54C; --good:#40C78C; --bad:#F26A61;
+  --bezel:#000; --scrim:rgba(0,0,0,.62); color-scheme:dark;
+}
+html,body{height:100%}
+body{background:var(--page);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.45;-webkit-font-smoothing:antialiased}
+*{box-sizing:border-box}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--lens);outline-offset:2px;border-radius:8px}
+.num{font-family:var(--f-mono);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+
+/* ---------- stage ---------- */
+.stage{min-height:100%;display:flex;align-items:center;justify-content:center;gap:52px;padding-block:24px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.notes{max-width:300px;display:flex;flex-direction:column;gap:14px;color:var(--muted);font-size:14.5px}
+.notes h1{font-family:var(--f-display);font-weight:700;font-size:40px;line-height:.95;color:var(--fg);margin:0;letter-spacing:-.01em}
+.notes h1 span{color:var(--accent)}
+.notes p{margin:0}
+.notes ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px}
+.notes .tag{align-self:flex-start;font-family:var(--f-lcd);font-size:18px;color:var(--lcd-fg);background:var(--lcd);padding:2px 10px;border-radius:6px}
+.phone{position:relative;width:390px;height:min(844px,calc(100vh - 48px));min-height:660px;border-radius:54px;background:var(--bezel);padding:12px;box-shadow:0 30px 80px -30px rgba(10,12,20,.6);flex:none}
+.screen{position:relative;width:100%;height:100%;border-radius:43px;overflow:hidden;background:var(--bg);display:flex;flex-direction:column}
+.statusbar{height:46px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 30px;font-weight:800;font-size:14px;background:var(--dex);color:var(--dex-fg);position:relative;z-index:25}
+.statusbar .island{width:112px;height:31px;border-radius:20px;background:#000}
+@media (max-width:760px){.notes{display:none}}
+@media (max-width:500px){
+  .stage{padding:0}
+  .phone{width:100%;height:100%;min-height:0;border-radius:0;padding:0;box-shadow:none}
+  .screen{border-radius:0}
+  .statusbar{height:env(safe-area-inset-top,0px)}
+  .statusbar>*{display:none}
+}
+
+/* ---------- views ---------- */
+.view{flex:1;overflow-y:auto;overflow-x:hidden;padding:0 18px 124px;scrollbar-width:none;position:relative}
+.view::-webkit-scrollbar{display:none}
+
+/* dex header */
+.dex{position:relative;margin:0 -18px;padding:10px 18px 20px;background:linear-gradient(180deg,var(--dex) 0%,var(--dex) 70%,var(--dex-deep) 100%);color:var(--dex-fg);border-radius:0 0 30px 30px;overflow:hidden;box-shadow:inset 0 -4px 0 rgba(0,0,0,.12)}
+.dex::after{content:"";position:absolute;right:-60px;top:-30px;width:210px;height:210px;border-radius:50%;
+  border:16px solid rgba(255,255,255,.09);
+  background:linear-gradient(180deg,transparent 46%,rgba(255,255,255,.09) 46% 54%,transparent 54%);pointer-events:none}
+.dex-top{display:flex;align-items:center;gap:12px;position:relative;z-index:1}
+.lens{width:50px;height:50px;border-radius:50%;flex:none;border:4px solid #fff;
+  background:radial-gradient(circle at 34% 32%,#E2F8FF 0 10%,#7FD0FF 22%,var(--lens) 48%,#0F4FA6 88%);
+  box-shadow:0 0 0 3px rgba(0,0,0,.18),0 0 18px 2px rgba(110,200,255,.55)}
+.leds{display:flex;gap:6px;align-self:flex-start;margin-top:4px}
+.leds i{width:11px;height:11px;border-radius:50%;border:2px solid rgba(0,0,0,.25)}
+.leds i:nth-child(1){background:#FF6B6B}.leds i:nth-child(2){background:#FFD43B}.leds i:nth-child(3){background:#51CF66}
+.dex-top .sp{flex:1}
+.dex h2{font-family:var(--f-display);font-weight:700;font-size:31px;line-height:1;margin:14px 0 0;letter-spacing:-.01em;position:relative;z-index:1;text-wrap:balance}
+.dex .sub{font-size:13.5px;font-weight:700;opacity:.88;margin-top:4px;position:relative;z-index:1}
+.dex-btn{height:36px;min-width:36px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 10px;background:rgba(255,255,255,.18);color:#fff;font-weight:800;font-size:13px;position:relative;z-index:1}
+.dex-btn svg{width:18px;height:18px}
+.sync{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:800;padding:4px 8px;border-radius:999px;background:rgba(0,0,0,.2);color:#fff;position:relative;z-index:1}
+.sync i{width:7px;height:7px;border-radius:50%;background:#51CF66}
+.sync.saving i{background:#FFD43B}.sync.local i{background:#C9CED8}.sync.error i{background:#FF8A8A}
+
+/* LCD */
+.lcd{position:relative;z-index:1;margin-top:14px;border-radius:16px;padding:6px;background:#E9EBEF;box-shadow:inset 0 -3px 0 rgba(0,0,0,.15)}
+.lcd-in{border-radius:11px;background:var(--lcd);color:var(--lcd-fg);padding:10px 12px 8px;position:relative;overflow:hidden;font-family:var(--f-lcd)}
+.lcd-in::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 1px,transparent 1px 3px);pointer-events:none}
+.lcd .lab{font-size:17px;color:var(--lcd-dim);display:flex;justify-content:space-between;line-height:1}
+.lcd .big{font-size:48px;line-height:.95;letter-spacing:.01em;margin-top:2px}
+.lcd .br{font-size:18px;color:var(--lcd-dim);line-height:1}
+.lcd svg{width:100%;height:58px;display:block;margin-top:2px}
+.lcd .axis{display:flex;justify-content:space-between;font-size:15px;color:var(--lcd-dim);line-height:1}
+.lcd .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px;border-top:1px dashed var(--lcd-dim);padding-top:6px}
+.lcd .stats b{display:block;font-size:26px;font-weight:400;line-height:1}
+.lcd .stats span{font-size:15px;color:var(--lcd-dim);line-height:1}
+
+.section-t{display:flex;justify-content:space-between;align-items:center;margin:22px 2px 10px;gap:10px}
+.section-t h3{margin:0;font-family:var(--f-display);font-size:20px;font-weight:600}
+.section-t .r{font-size:13px;color:var(--muted);font-weight:700}
+.pill-btn{border-radius:999px;padding:6px 12px;font-weight:800;font-size:13px;background:var(--sunk);color:var(--fg)}
+.pill-btn.on{background:var(--fg);color:var(--bg)}
+.link{color:var(--accent);font-weight:800;font-size:14px}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+
+/* tab bar */
+.tabbar{position:absolute;left:0;right:0;bottom:0;height:88px;padding:8px 8px calc(18px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:repeat(5,1fr);align-items:start;
+  background:color-mix(in srgb,var(--surface) 90%,transparent);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-top:1px solid var(--line);z-index:20}
+.tab{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:800;color:var(--muted);padding-top:4px}
+.tab svg{width:24px;height:24px}
+.tab[aria-current="page"]{color:var(--accent)}
+.tab.scan{margin-top:-28px}
+.ball{width:66px;height:66px;border-radius:50%;position:relative;border:3.5px solid var(--ink);
+  background:linear-gradient(180deg,var(--ball) 0 45%,var(--ink) 45% 55%,#FFFFFF 55%);box-shadow:0 8px 20px -6px rgba(0,0,0,.45),inset 0 -5px 0 rgba(0,0,0,.08)}
+.ball::before{content:"";position:absolute;left:12px;top:9px;width:14px;height:7px;border-radius:50%;background:rgba(255,255,255,.45);transform:rotate(-25deg)}
+.ball::after{content:"";position:absolute;left:50%;top:50%;width:22px;height:22px;transform:translate(-50%,-50%);border-radius:50%;background:#fff;border:4px solid var(--ink);box-shadow:inset 0 0 0 2px #E3E6EE}
+.tab.scan:active .ball,.tab.scan:hover .ball{animation:wobble .5s ease}
+@keyframes wobble{0%,100%{transform:rotate(0)}25%{transform:rotate(-14deg)}60%{transform:rotate(10deg)}}
+
+/* alerts */
+.alerts{display:flex;gap:10px;overflow-x:auto;margin:0 -18px;padding:0 18px 2px;scrollbar-width:none}
+.alerts::-webkit-scrollbar{display:none}
+.alert{flex:none;width:236px;display:grid;grid-template-columns:44px 1fr;gap:10px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:10px;text-align:left}
+.alert .t{font-weight:800;font-size:14px;line-height:1.2}
+.alert .s{font-size:12px;color:var(--muted);font-weight:600}
+.delta{font-family:var(--f-mono);font-size:11.5px;font-weight:700;padding:2px 6px;border-radius:6px;display:inline-block}
+.delta.up{color:var(--good);background:color-mix(in srgb,var(--good) 15%,transparent)}
+.delta.down{color:var(--bad);background:color-mix(in srgb,var(--bad) 15%,transparent)}
+
+/* collections */
+.sets{display:flex;flex-direction:column;gap:10px}
+.setwrap{display:flex;align-items:center;gap:8px}
+.setrow{flex:1;min-width:0;display:grid;grid-template-columns:58px 1fr auto;gap:12px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:12px;text-align:left}
+.setlogo{width:58px;height:58px;border-radius:16px;display:grid;place-items:center;font-family:var(--f-display);font-weight:700;font-size:16px;color:#fff;position:relative;overflow:hidden}
+.setlogo::after{content:"";position:absolute;inset:auto -10px -26px auto;width:48px;height:48px;border-radius:50%;border:6px solid rgba(255,255,255,.22)}
+.setrow .name{font-weight:800;font-size:15.5px;line-height:1.2}
+.setrow .meta{font-size:12.5px;color:var(--muted);font-weight:600;margin-top:2px}
+.hp{height:8px;border-radius:8px;background:var(--sunk);overflow:hidden;margin-top:8px;box-shadow:inset 0 0 0 1px var(--line)}
+.hp i{display:block;height:100%;border-radius:8px;background:linear-gradient(90deg,#3CC56B,#7BE08F)}
+.setrow .pct{font-family:var(--f-display);font-weight:700;font-size:20px;text-align:right;line-height:1}
+.setrow .pct small{display:block;font-family:var(--f-body);font-weight:700;font-size:11px;color:var(--muted);margin-top:3px}
+.del{width:36px;height:36px;border-radius:50%;background:var(--bad);color:#fff;display:grid;place-items:center;flex:none}
+.del svg{width:18px;height:18px}
+.addset{border:2px dashed var(--line);color:var(--muted);font-weight:800;border-radius:20px;padding:14px;width:100%}
+
+/* set / binder */
+.back{display:inline-flex;align-items:center;gap:2px;color:#fff;font-weight:800;font-size:15px;position:relative;z-index:1}
+.back svg{width:20px;height:20px}
+.prog{position:relative;z-index:1;margin-top:12px;background:rgba(0,0,0,.18);border-radius:14px;padding:10px 12px}
+.prog .row{display:flex;justify-content:space-between;font-weight:800;font-size:13px}
+.prog .hp{background:rgba(255,255,255,.2);box-shadow:none}
+.seg{display:flex;background:var(--sunk);border-radius:14px;padding:4px;gap:3px}
+.seg button{flex:1;padding:8px 6px;border-radius:10px;font-size:13.5px;font-weight:800;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--fg);box-shadow:0 1px 3px rgba(0,0,0,.14)}
+.toolbar{display:flex;gap:8px;align-items:center;margin-top:16px}
+.toolbar .seg{flex:1}
+.editbar{margin-top:10px;background:var(--accent-soft);color:var(--fg);border-radius:14px;padding:10px 12px;font-size:13px;font-weight:700;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.sheetpage{background:var(--sunk);border-radius:22px;padding:12px;margin-top:14px;box-shadow:inset 0 0 0 1px var(--line)}
+.sheetpage .lbl{display:flex;justify-content:space-between;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 2px 10px}
+.pockets{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.pocket{border-radius:9px;background:var(--pocket);padding:3px;display:block;width:100%;text-align:left;position:relative;transition:transform .15s}
+.pocket:active{transform:scale(.97)}
+.badge-q{position:absolute;top:-6px;right:-6px;min-width:24px;height:24px;border-radius:12px;background:var(--ink);color:#fff;font-family:var(--f-mono);font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 5px;z-index:3;border:2px solid var(--bg)}
+.badge-w{position:absolute;top:-6px;left:-6px;width:24px;height:24px;border-radius:12px;background:var(--gold);color:#fff;display:grid;place-items:center;z-index:3;border:2px solid var(--bg)}
+.badge-w svg{width:12px;height:12px}
+.badge-x{position:absolute;top:-7px;left:-7px;width:26px;height:26px;border-radius:13px;background:var(--bad);color:#fff;display:grid;place-items:center;z-index:3;border:2px solid var(--bg);font-weight:900}
+.badge-x svg,.badge-a svg{width:14px;height:14px}
+.badge-a{position:absolute;top:-7px;left:-7px;width:26px;height:26px;border-radius:13px;background:var(--good);color:#fff;display:grid;place-items:center;z-index:3;border:2px solid var(--bg)}
+.editing .pocket{animation:jiggle .32s ease-in-out infinite alternate}
+.editing .pocket:nth-child(2n){animation-delay:.12s}
+@keyframes jiggle{from{transform:rotate(-1deg)}to{transform:rotate(1deg)}}
+.empty-slot{aspect-ratio:63/88;border-radius:7px;border:2px dashed color-mix(in srgb,var(--muted) 50%,transparent);display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:8px 6px;color:var(--muted);text-align:center}
+.empty-slot .n{font-family:var(--f-mono);font-size:10.5px;font-weight:700}
+.empty-slot .sil{width:44%;opacity:.35}
+.empty-slot .sil svg{width:100%;fill:currentColor}
+.empty-slot .nm{font-size:10.5px;line-height:1.15;font-weight:700}
+
+/* ---------- TCG card art (scales with its width) ---------- */
+.card{--tc:var(--t-colorless);container-type:inline-size;aspect-ratio:63/88;border-radius:6%/4.3%;position:relative;overflow:hidden;
+  background:linear-gradient(150deg,var(--frame-a),var(--frame-b) 55%,var(--frame-a));padding:5.5%;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.c-in{height:100%;border-radius:4%;display:flex;flex-direction:column;gap:3cqw;padding:4.5cqw;color:#1B1C22;
+  background:linear-gradient(175deg,color-mix(in srgb,var(--tc) 30%,#fff),color-mix(in srgb,var(--tc) 62%,#fff) 100%)}
+.c-top{display:flex;justify-content:space-between;align-items:center;gap:2cqw}
+.c-name{font-weight:900;font-size:10cqw;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c-hp{display:flex;align-items:center;gap:1.5cqw;font-weight:900;font-size:7cqw;color:#C41F2B;flex:none}
+.c-hp i{width:10cqw;height:10cqw;border-radius:50%;background:var(--tc);display:grid;place-items:center;box-shadow:0 0 0 .8cqw #fff}
+.c-hp i svg{width:62%;height:62%;fill:#fff}
+.c-art{flex:0 0 46%;border-radius:2cqw;border:1.6cqw solid #D9C389;display:grid;place-items:center;
+  background:radial-gradient(circle at 50% 30%,#fff 0,color-mix(in srgb,var(--tc) 40%,#fff) 35%,var(--tc) 100%)}
+.c-art svg{width:42%;fill:#fff;filter:drop-shadow(0 1.5cqw 1.5cqw rgba(0,0,0,.3))}
+.c-lines{display:flex;flex-direction:column;gap:2.6cqw;flex:1;justify-content:center}
+.c-lines i{display:flex;align-items:center;gap:2cqw;height:5cqw}
+.c-lines i::before{content:"";width:5cqw;height:5cqw;border-radius:50%;background:var(--tc);flex:none}
+.c-lines i::after{content:"";height:2.4cqw;border-radius:2cqw;background:rgba(0,0,0,.16);flex:1}
+.c-lines i:nth-child(2)::after{flex:.7}
+.c-foot{display:flex;justify-content:space-between;font-family:var(--f-mono);font-weight:700;font-size:6cqw;line-height:1}
+.card.full{background:linear-gradient(150deg,#ECEEF3,#BFC5D0 50%,#F4F5F8)}
+.card.full .c-in{color:#fff;background:linear-gradient(165deg,color-mix(in srgb,var(--tc) 55%,#fff) 0%,var(--tc) 45%,color-mix(in srgb,var(--tc) 55%,#000) 100%)}
+.card.full .c-art{flex:1;border:0;background:radial-gradient(circle at 50% 45%,rgba(255,255,255,.55) 0,transparent 60%)}
+.card.full .c-art svg{width:60%}
+.card.full .c-lines{flex:none}
+.card.full .c-lines i::after{background:rgba(255,255,255,.35)}
+.card.full .c-hp{color:#fff}
+.card.gold{background:linear-gradient(150deg,#F7DE86,#C08A1C 50%,#F5D56E)}
+.card.gold .c-in{color:#4A3304;background:linear-gradient(165deg,#FBEAB0 0%,#E1B44A 50%,#B98213 100%)}
+.card.gold .c-art{border-color:#F7E3A4;background:radial-gradient(circle at 50% 30%,#FFF6D6 0,#E8BF55 60%,#A8760E 100%)}
+.card.gold .c-hp{color:#7A4A00}
+.card.foil::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 22%,rgba(255,255,255,.65) 38%,rgba(255,220,120,.4) 45%,rgba(120,220,255,.45) 53%,rgba(220,140,255,.35) 60%,transparent 74%);background-size:260% 100%;mix-blend-mode:overlay;animation:foil 4.5s ease-in-out infinite;pointer-events:none}
+@keyframes foil{0%,100%{background-position:100% 0}50%{background-position:0 0}}
+.card.lg{border-radius:5.5%/4%;box-shadow:0 18px 40px -14px rgba(0,0,0,.5)}
+.t-grass{--tc:var(--t-grass)}.t-fire{--tc:var(--t-fire)}.t-water{--tc:var(--t-water)}.t-lightning{--tc:var(--t-lightning)}
+.t-psychic{--tc:var(--t-psychic)}.t-colorless{--tc:var(--t-colorless)}.t-fighting{--tc:var(--t-fighting)}.t-dark{--tc:var(--t-dark)}
+.energy{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--tc);vertical-align:-4px;box-shadow:0 0 0 2px var(--surface)}
+.energy svg{width:12px;height:12px;fill:#fff}
+
+/* ---------- prices ---------- */
+.ask{position:relative;z-index:1;display:flex;align-items:center;gap:8px;background:#fff;color:#1A1C24;border-radius:16px;padding:6px 6px 6px 12px;margin-top:14px;box-shadow:0 4px 14px -6px rgba(0,0,0,.35)}
+.ask svg{width:20px;height:20px;color:var(--dex);flex:none}
+.ask input{flex:1;min-width:0;border:0;background:transparent;outline:none;padding:8px 0;font-size:15px;color:#1A1C24;font-weight:600}
+.ask button{background:var(--ink);color:#fff;border-radius:11px;padding:9px 12px;font-weight:800;font-size:14px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:7px 12px;font-size:13px;font-weight:700}
+.chip[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.dex .chip{background:rgba(255,255,255,.16);border-color:transparent;color:#fff;position:relative;z-index:1}
+.result{margin-top:16px;display:flex;flex-direction:column;gap:12px}
+.rcard{background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:14px}
+.rhead{display:grid;grid-template-columns:96px 1fr;gap:14px;align-items:center}
+.rhead .nm{font-family:var(--f-display);font-weight:700;font-size:24px;line-height:1}
+.rhead .price{font-family:var(--f-mono);font-size:25px;font-weight:700;margin-top:6px}
+.eyebrow{font-size:11px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.ai{display:flex;gap:10px;align-items:flex-start}
+.ai .b{flex:none;width:30px;height:30px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center}
+.ai .b svg{width:16px;height:16px}
+.ai p{margin:0;font-size:14.5px}
+.ptable{width:100%;border-collapse:collapse;font-size:14px}
+.ptable td{padding:8px 0;border-top:1px solid var(--line);font-weight:600}
+.ptable tr:first-child td{border-top:0}
+.ptable td:last-child{text-align:right;font-family:var(--f-mono);font-variant-numeric:tabular-nums;font-weight:700}
+.store{display:grid;grid-template-columns:36px 1fr auto auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line);text-decoration:none;color:inherit}
+.store:first-child{border-top:0}
+.store .lg{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;font-weight:900;font-size:12px;color:#fff}
+.store .p{font-family:var(--f-mono);font-weight:700}
+.store .go{color:var(--muted)}
+.store .go svg{width:16px;height:16px}
+.store .sub{font-size:12px;color:var(--muted);font-weight:600}
+.flag{font-size:10.5px;font-weight:900;letter-spacing:.06em;padding:2px 6px;border-radius:5px;background:#1F9D55;color:#FFE14D;margin-left:6px;vertical-align:1px}
+.chart svg{width:100%;height:110px;display:block}
+.disclaimer{font-size:12px;color:var(--muted);text-align:center;margin:8px 0 0;font-weight:600}
+.bubble{background:var(--sunk);border-radius:18px;padding:12px 14px;font-size:14.5px}
+.bubble.me{background:var(--ink);color:#fff;align-self:flex-end;max-width:85%}
+
+/* ---------- lists ---------- */
+.list{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:20px;overflow:hidden}
+.li{display:grid;grid-template-columns:44px 1fr auto;gap:12px;align-items:center;padding:10px 12px;border-top:1px solid var(--line);width:100%}
+.li:first-child{border-top:0}
+.li .main{display:contents;text-align:left}
+.li .t{font-weight:800;font-size:14.5px;line-height:1.2}
+.li .s{font-size:12.5px;color:var(--muted);font-weight:600}
+.li .end{display:flex;align-items:center;gap:8px}
+.li .p{font-family:var(--f-mono);font-weight:700;font-size:13.5px;text-align:right}
+.x{width:30px;height:30px;border-radius:50%;background:var(--sunk);display:grid;place-items:center;color:var(--muted)}
+.x svg{width:14px;height:14px}
+.empty{padding:28px 18px;text-align:center;color:var(--muted);font-weight:600}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:16px;padding:13px 16px;font-weight:800;font-size:15px}
+.btn.primary{background:var(--accent);color:var(--accent-fg);box-shadow:inset 0 -3px 0 rgba(0,0,0,.18)}
+.btn.ghost{background:var(--sunk)}
+.btn.danger{background:color-mix(in srgb,var(--bad) 14%,transparent);color:var(--bad)}
+.btn.danger.solid{background:var(--bad);color:#fff}
+.btn.block{width:100%}
+.btn svg{width:18px;height:18px}
+
+/* ---------- profile ---------- */
+.trainer{position:relative;z-index:1;display:flex;align-items:center;gap:14px;margin-top:14px}
+.avatar{width:64px;height:64px;border-radius:50%;padding:4px;background:#fff;flex:none}
+.avatar span{width:100%;height:100%;border-radius:50%;background:var(--tc);display:grid;place-items:center}
+.avatar svg{width:56%;fill:#fff}
+.trainer .n{font-family:var(--f-display);font-weight:700;font-size:23px;line-height:1.05}
+.trainer .e{font-size:13px;opacity:.9;font-weight:700;word-break:break-all}
+.group{margin-top:20px}
+.group>.eyebrow{display:block;margin:0 4px 8px}
+.set-li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 14px;border-top:1px solid var(--line);width:100%;text-align:left}
+.set-li:first-child{border-top:0}
+.set-li .t{font-weight:700;font-size:15px}
+.set-li .s{font-size:12.5px;color:var(--muted);margin-top:1px;font-weight:600}
+.set-li .v{color:var(--muted);font-size:14px;display:flex;align-items:center;gap:4px;flex:none;font-weight:700}
+.set-li .v svg{width:16px;height:16px}
+.set-li.danger .t{color:var(--bad)}
+.switch{appearance:none;-webkit-appearance:none;width:52px;height:31px;border-radius:16px;background:var(--pocket);position:relative;flex:none;cursor:pointer;transition:background .2s;margin:0}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:25px;height:25px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .2s}
+.switch:checked{background:var(--good)}
+.switch:checked::after{transform:translateX(21px)}
+.field{width:100%;border:1px solid var(--line);background:var(--surface);border-radius:14px;padding:12px 13px;font-size:15px;font-weight:600;outline:none}
+.field:focus{border-color:var(--lens);box-shadow:0 0 0 3px color-mix(in srgb,var(--lens) 25%,transparent)}
+.field.mono{font-family:var(--f-mono);font-size:13px;background:var(--sunk)}
+.flabel{display:block;font-size:12.5px;font-weight:800;color:var(--muted);margin:12px 2px 6px}
+.err{color:var(--bad);font-size:13px;font-weight:700;margin-top:8px;min-height:1em}
+
+/* ---------- sheet ---------- */
+.scrim{position:absolute;inset:0;background:var(--scrim);z-index:40;opacity:0;transition:opacity .2s}
+.scrim.on{opacity:1}
+.sheet{position:absolute;left:0;right:0;bottom:0;max-height:90%;overflow-y:auto;background:var(--bg);border-radius:28px 28px 0 0;z-index:41;padding:10px 18px calc(24px + env(safe-area-inset-bottom,0px));transform:translateY(100%);transition:transform .28s cubic-bezier(.2,.8,.2,1)}
+.sheet.on{transform:none}
+.grab{width:42px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 12px}
+.sheet h4{font-family:var(--f-display);font-weight:700;font-size:25px;margin:0;line-height:1.05}
+.opt{margin-top:14px}
+.opt>.eyebrow{display:block;margin-bottom:7px}
+.stepper{display:inline-flex;align-items:center;background:var(--sunk);border-radius:14px}
+.stepper button{width:42px;height:40px;font-size:20px;font-weight:800}
+.stepper b{min-width:30px;text-align:center;font-family:var(--f-mono)}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:20px}
+.actions .wide{grid-column:1/-1}
+.code{white-space:pre;overflow-x:auto;font-family:var(--f-mono);font-size:11.5px;background:var(--sunk);border-radius:12px;padding:12px;max-height:240px}
+.typepick{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.typepick button{aspect-ratio:1;border-radius:16px;background:var(--tc);display:grid;place-items:center;border:3px solid transparent}
+.typepick button[aria-pressed="true"]{border-color:var(--fg)}
+.typepick svg{width:44%;fill:#fff}
+
+/* ---------- scanner ---------- */
+.scanner{position:absolute;inset:0;z-index:30;background:#07080B;color:#fff;display:flex;flex-direction:column}
+.scanner .top{display:flex;justify-content:space-between;align-items:center;padding:56px 18px 8px}
+.scanner .top button{background:rgba(255,255,255,.14);border-radius:999px;padding:8px 13px;font-size:13.5px;font-weight:800;color:#fff}
+.scanner .top button[aria-pressed="true"]{background:#fff;color:#07080B}
+.viewport{flex:1;position:relative;display:grid;place-items:center;overflow:hidden;background:radial-gradient(120% 80% at 50% 40%,#2b2f3a 0%,#121419 60%,#07080B 100%)}
+.viewport img,.viewport video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.75}
+.viewport video{opacity:1}
+.frame{position:relative;width:60%;aspect-ratio:63/88}
+.frame i{position:absolute;width:36px;height:36px;border:5px solid #fff;border-radius:8px}
+.frame i:nth-child(1){top:0;left:0;border-right:0;border-bottom:0}
+.frame i:nth-child(2){top:0;right:0;border-left:0;border-bottom:0}
+.frame i:nth-child(3){bottom:0;left:0;border-right:0;border-top:0}
+.frame i:nth-child(4){bottom:0;right:0;border-left:0;border-top:0}
+.frame.reading i{border-color:#FFD43B}
+.frame.found i{border-color:#51CF66}
+.beam{position:absolute;left:4%;right:4%;height:3px;border-radius:2px;background:linear-gradient(90deg,transparent,#FF5D5D,transparent);box-shadow:0 0 16px 3px rgba(255,80,80,.6);top:10%;animation:beam 1.3s ease-in-out infinite alternate}
+@keyframes beam{to{top:88%}}
+.frame .card{position:absolute;inset:8px}
+.hint{position:absolute;bottom:18px;left:0;right:0;text-align:center;font-size:14px;font-weight:700;color:rgba(255,255,255,.88);padding:0 24px}
+.scanner .bottom{padding:16px 22px 34px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px}
+.shutter{width:80px;height:80px;border-radius:50%;padding:5px;border:3px solid #fff}
+.shutter .ball{width:100%;height:100%;border-width:3px}
+.shutter.busy .ball{animation:wobble .45s ease infinite}
+.scanner .side{font-size:13px;font-weight:800;color:#fff;display:flex;flex-direction:column;align-items:center;gap:4px}
+.scanner .side svg{width:24px;height:24px}
+.queue{display:flex;gap:6px;padding:0 18px 8px;overflow-x:auto}
+.queue .card{width:40px;flex:none}
+.found-card{position:absolute;left:12px;right:12px;bottom:12px;background:var(--bg);color:var(--fg);border-radius:22px;padding:14px;display:grid;grid-template-columns:64px 1fr;gap:12px;align-items:center;box-shadow:0 16px 40px rgba(0,0,0,.5)}
+.found-card .nm{font-weight:800;font-size:16px;line-height:1.2}
+.caught{font-family:var(--f-display);font-weight:700;font-size:15px;color:var(--good)}
+.found-card .acts{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+
+/* ---------- login ---------- */
+.login{position:absolute;inset:0;z-index:50;background:var(--bg);display:flex;flex-direction:column;overflow-y:auto}
+.login .hero{background:linear-gradient(180deg,var(--dex),var(--dex-deep));color:#fff;padding:calc(56px + env(safe-area-inset-top,0px)) 24px 70px;position:relative;overflow:hidden;text-align:center}
+.login .hero::after{content:"";position:absolute;left:50%;bottom:-150px;width:300px;height:300px;transform:translateX(-50%);border-radius:50%;border:22px solid rgba(255,255,255,.08)}
+.login .leds{justify-content:center;margin:0 0 18px}
+.login .lens{width:96px;height:96px;margin:0 auto;border-width:6px}
+.login h1{font-family:var(--f-display);font-weight:700;font-size:38px;line-height:1;margin:18px 0 6px}
+.login .hero p{margin:0;font-weight:700;opacity:.9}
+.login .panel{margin:-44px 16px 24px;background:var(--surface);border:1px solid var(--line);border-radius:26px;padding:18px;position:relative;z-index:2;box-shadow:0 18px 40px -20px rgba(0,0,0,.35)}
+.login .panel h2{font-family:var(--f-display);font-weight:600;font-size:21px;margin:0 0 12px;text-align:center}
+.auth{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;border-radius:16px;padding:13px;font-weight:800;font-size:15.5px;margin-top:8px}
+.auth svg{width:20px;height:20px}
+.auth.g{background:#fff;color:#1F1F1F;border:1.5px solid #D5D8DE}
+.auth.a{background:#000;color:#fff}
+.auth.m{background:var(--sunk)}
+.or{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12.5px;font-weight:800;margin:14px 0 4px}
+.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+.guest{display:block;margin:12px auto 0;color:var(--muted);font-weight:800;font-size:14px;text-decoration:underline;text-underline-offset:3px}
+.fine{font-size:12px;color:var(--muted);text-align:center;margin:12px 6px 0;font-weight:600}
+.spin{width:44px;height:44px;margin:10px auto;border-radius:50%;border:4px solid var(--ink);background:linear-gradient(180deg,var(--ball) 0 45%,var(--ink) 45% 55%,#fff 55%);animation:wobble .6s ease infinite}
+
+.toast{position:absolute;left:50%;bottom:102px;transform:translate(-50%,20px);background:var(--ink);color:#fff;padding:10px 12px 10px 16px;border-radius:14px;font-size:14px;font-weight:700;z-index:60;opacity:0;transition:.25s;pointer-events:none;display:flex;align-items:center;gap:12px;width:max-content;max-width:92%}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.toast.act{pointer-events:auto}
+.toast button{color:#FFD43B;font-weight:900;padding:4px 6px}
+/* ---------- v0.3: personalization ---------- */
+.ai-btn{position:relative;z-index:1;margin-top:12px;display:inline-flex;align-items:center;gap:6px;background:#fff;color:var(--dex);font-weight:800;font-size:13.5px;padding:8px 13px;border-radius:999px;box-shadow:0 3px 10px -4px rgba(0,0,0,.35)}
+.ai-btn svg{width:16px;height:16px}
+.lcd.solo{margin-top:18px}
+.setlogo svg{width:26px;height:26px}
+.tagx{display:inline-block;font-size:10.5px;font-weight:900;letter-spacing:.03em;padding:2px 6px;border-radius:5px;vertical-align:2px;margin-left:6px;font-family:var(--f-body)}
+.tagx.smart{background:var(--accent-soft);color:var(--accent)}
+.tagx.unv{background:color-mix(in srgb,var(--gold) 20%,transparent);color:var(--gold)}
+.feature{display:grid;grid-template-columns:118px 1fr;gap:16px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:14px;width:100%;text-align:left}
+.goal{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:14px}
+.goal .hp{height:12px}
+.hintcard{display:flex;gap:8px;align-items:center;border:2px dashed var(--line);border-radius:18px;padding:12px 14px;color:var(--muted);font-weight:700;font-size:13.5px;width:100%;text-align:left}
+.hintcard svg{width:18px;height:18px;flex:none;color:var(--accent)}
+.b-ai{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--accent-soft);color:var(--accent)}
+.b-ai svg{width:18px;height:18px}
+.chat{display:flex;flex-direction:column;gap:8px;margin-top:12px;max-height:34vh;overflow-y:auto}
+.chat .bubble{font-weight:600}
+.plan{margin-top:10px;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:12px 14px}
+.plan ul{margin:8px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:7px}
+.plan li{display:flex;gap:9px;font-weight:700;font-size:14px;line-height:1.3}
+.plan li::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--good);margin-top:5px;flex:none}
+.plan li.req::before{background:var(--gold)}
+.ask.in-sheet{margin-top:12px;border:1px solid var(--line);box-shadow:none}
+.ask.in-sheet svg{color:var(--accent)}
+.sheet .chips{margin-top:10px}
+.pockets.g4{grid-template-columns:repeat(4,1fr);gap:7px}
+.found-card .newset svg{width:15px;height:15px;vertical-align:-3px;color:var(--accent)}
+.found-card .newset{grid-column:1/-1;background:var(--accent-soft);border-radius:12px;padding:9px 11px;font-size:13px;font-weight:700;line-height:1.35}
+.ver{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 0;border-top:1px solid var(--line)}
+.ver:first-of-type{border-top:0}
+.ver .t{font-weight:800;font-size:14px}.ver .s{font-size:12.5px;color:var(--muted);font-weight:600}
+.thinking{display:flex;gap:8px;align-items:center;color:var(--muted);font-weight:700}
+.thinking .spin{width:22px;height:22px;margin:0;border-width:3px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+
+<div class="stage">
+  <aside class="notes">
+    <span class="tag">PROTÓTIPO 0.3</span>
+    <h1>Fichário <span>TCG</span></h1>
+    <p>Um álbum digital para cartas Pokémon TCG. Use o iPhone ao lado como se fosse o app.</p>
+    <ul>
+      <li><b>Entrar:</b> Google, Apple ou e-mail. Com login, a coleção fica salva na nuvem.</li>
+      <li><b>Álbum:</b> toque em <b>Editar</b> para tirar ou pôr cartas e coleções.</li>
+      <li><b>Pokébola:</b> escaneia uma carta, uma foto ou várias em lote.</li>
+      <li><b>Carta:</b> edita estado, variante, graduação e quantidade, ou remove.</li>
+      <li><b>Preços:</b> pergunte à IA e veja onde comprar.</li>
+      <li><b>Personalizar com IA:</b> peça mudanças na tela de início, na cor e nos álbuns.</li>
+      <li><b>Coleção nova:</b> escaneie uma carta de uma coleção que você não tem e ela é criada.</li>
+    </ul>
+    <p class="small">A personalização e a leitura de fotos usam o Claude de verdade quando ele está disponível. O scan pela câmera e os preços são de exemplo. O salvamento na nuvem usa sua conta do claude.ai.</p>
+  </aside>
+  <div class="phone">
+    <div class="screen" id="screen">
+      <div class="statusbar"><span>9:41</span><span class="island"></span><span class="num" style="font-size:12px">100%</span></div>
+      <main class="view" id="view"></main>
+      <nav class="tabbar" id="tabbar"></nav>
+      <div id="overlay"></div>
+      <div id="loginwrap"></div>
+      <div class="scrim" id="scrim" hidden></div>
+      <section class="sheet" id="sheet" role="dialog" aria-modal="true" hidden></section>
+      <div class="toast" id="toast" role="status"><span id="toastmsg"></span></div>
+      <input type="file" id="photo" accept="image/*" hidden>
+      <input type="file" id="camera" accept="image/*" capture="environment" hidden>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ===================== catalog ===================== */
+const BASE_SETS = [
+  {id:'mew', name:'Escarlate e Violeta 151', code:'MEW', year:2023, total:165, color:'linear-gradient(135deg,#F05A3A,#C9283A)'},
+  {id:'bs',  name:'Coleção Básica', code:'BS', year:1999, total:102, color:'linear-gradient(135deg,#3A8BE0,#1F4FA8)'},
+  {id:'pre', name:'Evoluções Prismáticas', code:'PRE', year:2025, total:131, color:'linear-gradient(135deg,#8E6BD8,#3B3F8F)'},
+];
+const RAR = {C:'●',U:'◆',R:'★',H:'★H',RR:'★★',IR:'IR',SIR:'SIR',HR:'HR',P:'PR'};
+const RAR_NAME = {C:'Comum',U:'Incomum',R:'Rara',H:'Rara Holo',RR:'Rara Dupla',IR:'Ilustração Rara',SIR:'Ilustração Rara Especial',HR:'Hiper Rara',P:'Promo'};
+const FOIL = new Set(['H','IR','SIR','HR']);
+const RAW = [
+ ['mew','001','Bulbasaur','grass','C',.25],['mew','002','Ivysaur','grass','C',.2],['mew','003','Venusaur ex','grass','RR',3.5],
+ ['mew','004','Charmander','fire','C',.45],['mew','005','Charmeleon','fire','C',.3],['mew','006','Charizard ex','fire','RR',6.8],
+ ['mew','007','Squirtle','water','C',.4],['mew','008','Wartortle','water','C',.25],['mew','009','Blastoise ex','water','RR',4.1],
+ ['mew','016','Pidgey','colorless','C',.15],['mew','025','Pikachu','lightning','C',1.1],['mew','054','Psyduck','water','C',.2],
+ ['mew','063','Abra','psychic','C',.2],['mew','094','Gengar','dark','R',1.4],['mew','143','Snorlax','colorless','U',.5],
+ ['mew','150','Mewtwo','psychic','R',1.2],['mew','151','Mew ex','psychic','RR',3],['mew','166','Bulbasaur','grass','IR',18],
+ ['mew','168','Charmander','fire','IR',22],['mew','198','Venusaur ex','grass','SIR',38],['mew','199','Charizard ex','fire','SIR',105],
+ ['mew','200','Blastoise ex','water','SIR',52],['mew','205','Mew ex','psychic','HR',34],
+ ['bs','1','Alakazam','psychic','H',60],['bs','2','Blastoise','water','H',120],['bs','3','Chansey','colorless','H',40],
+ ['bs','4','Charizard','fire','H',350],['bs','5','Clefairy','colorless','H',30],['bs','6','Gyarados','water','H',50],
+ ['bs','7','Hitmonchan','fighting','H',30],['bs','8','Machamp','fighting','H',15],['bs','9','Magneton','lightning','H',30],
+ ['bs','10','Mewtwo','psychic','H',45],['bs','11','Nidoking','grass','H',40],['bs','12','Ninetales','fire','H',40],
+ ['bs','13','Poliwrath','water','H',30],['bs','14','Raichu','lightning','H',45],['bs','15','Venusaur','grass','H',110],
+ ['bs','16','Zapdos','lightning','H',45],['bs','44','Bulbasaur','grass','C',3],['bs','46','Charmander','fire','C',8],
+ ['bs','58','Pikachu','lightning','C',6],['bs','63','Squirtle','water','C',5],
+ ['pre','074','Eevee','colorless','C',.6],['pre','155','Espeon ex','psychic','SIR',240],['pre','156','Sylveon ex','psychic','SIR',260],['pre','161','Umbreon ex','dark','SIR',950],
+];
+const BASE_CARDS = RAW.map(([set,num,name,type,rar,price])=>({id:set+'-'+num,set,num,name,type,rar,price}));
+let CARDS=[], BY={}, SETBY={};
+function rebuild(custom){
+  custom=custom||[];
+  SETBY=Object.fromEntries([...BASE_SETS,...custom].map(s=>[s.id,s]));
+  CARDS=[...BASE_CARDS];
+  for(const st of custom) for(const c of st.cards) CARDS.push({...c,set:st.id,id:st.id+'-'+c.num});
+  BY=Object.fromEntries(CARDS.map(c=>[c.id,c]));
+}
+rebuild([]);
+const COND = {NM:1,LP:.85,MP:.7,HP:.5,DMG:.3};
+const COND_NAME = {NM:'Quase nova',LP:'Pouco jogada',MP:'Moderadamente jogada',HP:'Muito jogada',DMG:'Danificada'};
+const VARIANTS = ['Normal','Holo','Reverse Holo','1ª edição'];
+const VAR_MULT = {'Normal':1,'Holo':1,'Reverse Holo':1.3,'1ª edição':3.5};
+const GRADES = ['Sem graduação','PSA 9','PSA 10','CGC 9.5'];
+const GRADE_MULT = {'Sem graduação':1,'PSA 9':1.8,'PSA 10':3.6,'CGC 9.5':2.2};
+const TYPES = ['fire','water','grass','lightning','psychic','fighting','dark','colorless'];
+const TYPE_NAME = {fire:'Fogo',water:'Água',grass:'Planta',lightning:'Elétrico',psychic:'Psíquico',fighting:'Lutador',dark:'Sombrio',colorless:'Incolor'};
+const USD_BRL = 5.80;
+const BLOCKS = {value:'Valor da coleção',alerts:'Alertas de preço',collections:'Minhas coleções',wish:'Lista de desejos',recent:'Últimas adicionadas',goal:'Meta',favorite:'Carta em destaque'};
+const DEFAULT_HOME = ['value','alerts','collections'];
+const THEMES = {fire:['#DC2F3A','#B21E2A'],water:['#2C72D6','#1B4FA0'],grass:['#2C9450','#1D6B37'],lightning:['#C98A0A','#8F6200'],psychic:['#8A47BF','#62308E'],dark:['#3A3F55','#23263A'],fighting:['#B4602F','#86421C'],colorless:['#6D7584','#4C5361']};
+const setQ = c => ({bs:'Base Set',mew:'151',pre:'Prismatic Evolutions'}[c.set]||'');
+function sanitizeLayout(l){
+  const out={home:[...DEFAULT_HOME],theme:'fire',grid:3};
+  if(l&&typeof l==='object'){
+    if(Array.isArray(l.home)) out.home=[...new Set(l.home.filter(b=>BLOCKS[b]))];
+    if(THEMES[l.theme]) out.theme=l.theme;
+    if(+l.grid===4||+l.grid===3) out.grid=+l.grid;
+  }
+  return out;
+}
+function sanitizeSmart(a){
+  if(!a||typeof a!=='object'||typeof a.name!=='string'||!a.name.trim()) return null;
+  const f=(a.filter&&typeof a.filter==='object')?a.filter:{}; const o={};
+  if(typeof f.name==='string'&&f.name.trim()) o.name=f.name.trim().slice(0,30);
+  if(TYPES.includes(f.type)) o.type=f.type;
+  if(Array.isArray(f.rarity)){const r=[...new Set(f.rarity.filter(x=>RAR[x]))]; if(r.length) o.rarity=r;}
+  if(typeof f.minPrice==='number'&&f.minPrice>=0) o.minPrice=f.minPrice;
+  if(typeof f.maxPrice==='number'&&f.maxPrice>0) o.maxPrice=f.maxPrice;
+  if(typeof f.set==='string'&&SETBY[f.set]) o.set=f.set;
+  if(f.owned==='have'||f.owned==='miss') o.owned=f.owned;
+  if(['PT','EN','JP'].includes(f.lang)) o.lang=f.lang;
+  return {name:a.name.trim().slice(0,40),filter:o};
+}
+function sanitizeGoal(g){
+  if(!g||typeof g!=='object'||typeof g.set!=='string'||!SETBY[g.set]||SETBY[g.set].custom) return null;
+  return {set:g.set,deadline:typeof g.deadline==='string'?g.deadline.trim().slice(0,30):''};
+}
+function sanitizeCustomSet(x){
+  if(!x||typeof x!=='object'||typeof x.id!=='string'||!/^c[a-z0-9]{1,20}$/.test(x.id)||!Array.isArray(x.cards)) return null;
+  return {id:x.id,name:String(x.name||'Minha coleção').slice(0,40),code:String(x.code||'EXT').replace(/[^A-Za-z0-9]/g,'').toUpperCase().slice(0,5)||'EXT',
+    year:+x.year||new Date().getFullYear(),total:'?',color:'linear-gradient(135deg,#5B6474,#2E3440)',custom:true,
+    cards:x.cards.filter(c=>c&&typeof c==='object').slice(0,300).map(c=>({num:String(c.num||'0').replace(/[^A-Za-z0-9-]/g,'').slice(0,12)||'0',name:String(c.name||'Carta').slice(0,30),type:TYPES.includes(c.type)?c.type:'colorless',rar:RAR[c.rar]?c.rar:'P',price:null,unverified:true}))};
+}
+
+/* ===================== state ===================== */
+const o_ = (qty,cond,variant,lang,grade='Sem graduação')=>({qty,cond,variant,grade,lang});
+const DEMO = () => ({
+  v:2,
+  sets:['mew','bs'],
+  owned:{
+    'mew-001':o_(1,'NM','Normal','PT'),'mew-004':o_(1,'NM','Normal','PT'),'mew-005':o_(1,'LP','Reverse Holo','PT'),
+    'mew-006':o_(2,'NM','Holo','EN'),'mew-007':o_(1,'NM','Normal','PT'),'mew-016':o_(3,'NM','Normal','PT'),
+    'mew-025':o_(2,'NM','Normal','JP'),'mew-054':o_(1,'MP','Normal','PT'),'mew-063':o_(1,'NM','Normal','PT'),
+    'mew-143':o_(1,'NM','Normal','EN'),'mew-151':o_(1,'NM','Holo','EN'),'mew-166':o_(1,'NM','Holo','EN','PSA 10'),
+    'bs-2':o_(1,'LP','Holo','EN'),'bs-5':o_(1,'MP','Holo','EN'),'bs-7':o_(1,'LP','Holo','EN'),
+    'bs-44':o_(1,'NM','Normal','EN'),'bs-46':o_(2,'LP','Normal','EN'),'bs-58':o_(1,'MP','Normal','EN'),'bs-63':o_(1,'NM','Normal','EN'),
+  },
+  wish:['mew-199','bs-4','mew-205'],
+  settings:{br:false,backup:true,alerts:true,lang:'PT',cond:'NM'},
+  profile:{name:'',partner:'fire'},
+  layout:{home:[...DEFAULT_HOME],theme:'fire',grid:3}, smart:[], goal:null, favorite:null, customSets:[], recent:[], requests:[], history:[],
+});
+function normalize(d){
+  const s=DEMO();
+  if(!d||typeof d!=='object') d=s;
+  const custom=Array.isArray(d.customSets)?d.customSets.map(sanitizeCustomSet).filter(Boolean).slice(0,30):[];
+  rebuild(custom);
+  return {v:3,sets:Array.isArray(d.sets)?[...new Set(d.sets.filter(x=>SETBY[x]))]:s.sets,
+    owned:(d.owned&&typeof d.owned==='object')?Object.fromEntries(Object.entries(d.owned).filter(([k,o])=>BY[k]&&o&&o.qty>0)):{},
+    wish:Array.isArray(d.wish)?d.wish.filter(x=>BY[x]):[],
+    settings:Object.assign({},s.settings,d.settings||{}),
+    profile:Object.assign({},s.profile,d.profile||{}),
+    layout:sanitizeLayout(d.layout),
+    smart:Array.isArray(d.smart)?d.smart.map(sanitizeSmart).filter(Boolean).slice(0,20):[],
+    goal:sanitizeGoal(d.goal), favorite:BY[d.favorite]?d.favorite:null, customSets:custom,
+    recent:Array.isArray(d.recent)?d.recent.filter(x=>BY[x]).slice(0,12):[],
+    requests:Array.isArray(d.requests)?d.requests.filter(x=>typeof x==='string').slice(-20):[],
+    history:Array.isArray(d.history)?d.history.filter(h=>h&&typeof h==='object').slice(-10):[]};
+}
+const ls = {get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}}, set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}, del(k){try{localStorage.removeItem(k)}catch(e){}}};
+let AUTH = ls.get('fichario-auth') || null;   // {provider, email?, cloud:boolean}
+let DATA = normalize(ls.get('fichario-guest') || DEMO());
+let CLOUD = null;                               // {ref, me}
+let SYNC = 'local';                             // local | connecting | saving | synced | error
+const S = {tab:'album', setId:null, filter:'all', seg:'want', q:'Charizard ex 151 SIR', thread:[], scan:null, draft:null, scanIdx:0, edit:false, editSets:false, login:!AUTH, loginStep:'choose', busy:false, chat:[], plan:null, thinking:false, unk:null};
+
+/* ===================== cloud save ===================== */
+const withTimeout=(p,ms)=>Promise.race([p,new Promise(r=>setTimeout(()=>r('__timeout'),ms))]);
+async function connectCloud(){
+  SYNC='connecting'; paintSync();
+  try{
+    if(!window.claude||!window.claude.use) throw 0;
+    const pair=await withTimeout(Promise.all([window.claude.use('db'),window.claude.use('user')]),10000);
+    if(pair==='__timeout') throw 0;
+    const [db,user]=pair; if(!db||!user) throw 0;
+    const id=await user.id(); if(!id) throw 0;
+    const me=await user.me();
+    const ref=db.doc('data/users/'+id+'/state');
+    const snap=await withTimeout(ref.get(),10000); if(snap==='__timeout') throw 0;
+    CLOUD={ref,me};
+    if(snap.exists && snap.data() && snap.data().state){ DATA=normalize(snap.data().state); }
+    else { await ref.set({state:DATA,updatedAt:Date.now()}); }
+    SYNC='synced'; return true;
+  }catch(e){ CLOUD=null; SYNC='local'; return false; }
+}
+let saveT=null, writing=false, dirty=false;
+function save(){
+  if(CLOUD){ dirty=true; SYNC='saving'; paintSync(); clearTimeout(saveT); saveT=setTimeout(flush,700); }
+  else ls.set('fichario-guest',DATA);
+}
+async function flush(){
+  if(writing||!dirty||!CLOUD)return; writing=true; dirty=false;
+  try{ await CLOUD.ref.set({state:DATA,updatedAt:Date.now()}); SYNC='synced'; }
+  catch(e){ SYNC='error'; }
+  writing=false; paintSync(); if(dirty) flush();
+}
+function syncLabel(){return {local:'Só neste aparelho',connecting:'Conectando…',saving:'Salvando…',synced:'Salvo na nuvem',error:'Falha ao salvar'}[SYNC]}
+function syncPill(){return `<span class="sync ${SYNC==='synced'?'':SYNC==='saving'||SYNC==='connecting'?'saving':SYNC==='error'?'error':'local'}" data-syncpill><i></i>${syncLabel()}</span>`}
+function paintSync(){document.querySelectorAll('[data-syncpill]').forEach(el=>{el.outerHTML=syncPill()})}
+
+/* ===================== helpers ===================== */
+const usd = new Intl.NumberFormat('pt-BR',{style:'currency',currency:'USD'});
+const brl = new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
+const fmt = v => v==null?'Sem preço':usd.format(v);
+const fmtBR = v => v==null?'Sem preço':brl.format(v*USD_BRL);
+const esc = s => String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+function hash(s){let h=2166136261;for(const ch of s){h^=ch.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0}
+function rng(seed){let s=seed%2147483647||1;return()=>((s=s*16807%2147483647)-1)/2147483646}
+const trend = c => ((hash(c.id)%31)-9);
+const unitValue=(c,o)=>(c.price||0)*COND[o.cond]*(VAR_MULT[o.variant]||1)*(GRADE_MULT[o.grade]||1);
+function totals(){let v=0,n=0,u=0;for(const[id,o]of Object.entries(DATA.owned)){const c=BY[id];if(!c)continue;v+=unitValue(c,o)*o.qty;n+=o.qty;u++}return{v,n,u}}
+function setProgress(s){const have=CARDS.filter(c=>c.set===s.id&&DATA.owned[c.id]).length;return{have,pct:have/s.total}}
+const num = c => SETBY[c.set]?`${c.num}/${SETBY[c.set].total}`:c.num;
+const hpOf = c => (c.rar==='RR'||c.rar==='SIR'||c.rar==='HR'?180:40)+(hash(c.id)%9)*10;
+const displayName = () => DATA.profile.name || (CLOUD&&CLOUD.me&&CLOUD.me.name) || 'Treinador(a)';
+const displayEmail = () => (AUTH&&AUTH.provider==='email'&&AUTH.email) || (CLOUD&&CLOUD.me&&CLOUD.me.email) || '';
+let undoSnap=null;
+const snapshot=()=>JSON.parse(JSON.stringify(DATA));
+
+const ICON = {
+  grass:'<path d="M4 20C4 10 10 4 20 4c0 10-6 16-16 16z"/>',
+  fire:'<path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 2-8 1 1 2 2 2 4 1-2 2-5 2-8z"/>',
+  water:'<path d="M12 2C9 7 6 10 6 14a6 6 0 0 0 12 0c0-4-3-7-6-12z"/>',
+  lightning:'<path d="M13 2 4 14h7l-2 8 9-12h-7l2-8z"/>',
+  psychic:'<path fill-rule="evenodd" d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zm10 3.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/>',
+  colorless:'<path d="M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.3 5.9 20.6l1.4-6.8L2.2 9.1l6.9-.8z"/>',
+  fighting:'<path d="M7 3h10l5 9-5 9H7l-5-9z"/>',
+  dark:'<path d="M15 3a9 9 0 1 0 6 15A8 8 0 0 1 15 3z"/>',
+};
+const sv = (p,extra='') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ${extra}>${p}</svg>`;
+const UI = {
+  album:sv('<rect x="3" y="3" width="7.5" height="7.5" rx="1.6"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.6"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.6"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.6"/>'),
+  price:sv('<path d="M3 17l5-5 4 4 8-8"/><path d="M15 8h5v5"/>'),
+  trade:sv('<path d="M7 4 3 8l4 4"/><path d="M3 8h13a4 4 0 0 1 4 4"/><path d="m17 20 4-4-4-4"/><path d="M21 16H8a4 4 0 0 1-4-4"/>'),
+  user:sv('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'),
+  back:sv('<path d="m15 18-6-6 6-6"/>','stroke-width="2.6"'),
+  chev:sv('<path d="m9 18 6-6-6-6"/>'),
+  ext:sv('<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>'),
+  spark:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>',
+  heart:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-8-5.3-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.7-8 11-8 11z"/></svg>',
+  img:sv('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>'),
+  stack:sv('<rect x="7" y="3" width="13" height="16" rx="2"/><path d="M4 7v12a2 2 0 0 0 2 2h10"/>'),
+  share:sv('<path d="M12 3v13M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>'),
+  pen:sv('<path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="m13.5 6.5 4 4"/>'),
+  minus:sv('<path d="M5 12h14"/>','stroke-width="3.4"'),
+  plus:sv('<path d="M12 5v14M5 12h14"/>','stroke-width="3.4"'),
+  x:sv('<path d="M6 6l12 12M18 6 6 18"/>','stroke-width="2.6"'),
+  trash:sv('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'),
+  mail:sv('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>'),
+  google:'<svg viewBox="0 0 24 24"><path fill="#4285F4" d="M22.5 12.3c0-.8-.1-1.5-.2-2.2H12v4.2h5.9a5 5 0 0 1-2.2 3.3v2.7h3.5c2.1-1.9 3.3-4.7 3.3-8z"/><path fill="#34A853" d="M12 23c3 0 5.5-1 7.2-2.7l-3.5-2.7c-1 .7-2.2 1.1-3.7 1.1-2.9 0-5.3-1.9-6.2-4.6H2.2v2.8A11 11 0 0 0 12 23z"/><path fill="#FBBC05" d="M5.8 14.1a6.6 6.6 0 0 1 0-4.2V7.1H2.2a11 11 0 0 0 0 9.8z"/><path fill="#EA4335" d="M12 5.4c1.6 0 3.1.6 4.2 1.7l3.1-3.1A11 11 0 0 0 2.2 7.1l3.6 2.8C6.7 7.3 9.1 5.4 12 5.4z"/></svg>',
+  apple:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.4 12.6c0-2.4 2-3.6 2.1-3.6-1.1-1.7-2.9-1.9-3.5-1.9-1.5-.2-2.9.9-3.7.9s-1.9-.9-3.2-.8c-1.6 0-3.1 1-4 2.4-1.7 2.9-.4 7.3 1.2 9.7.8 1.2 1.8 2.5 3 2.4 1.2 0 1.7-.8 3.1-.8s1.9.8 3.2.8 2.1-1.2 2.9-2.4c.9-1.4 1.3-2.7 1.3-2.8 0 0-2.4-1-2.4-3.9zM14 5.5c.7-.8 1.1-1.9 1-3-1 0-2.1.7-2.8 1.5-.6.7-1.2 1.8-1 2.9 1 .1 2.1-.6 2.8-1.4z"/></svg>',
+};
+const ltd = `<div class="leds"><i></i><i></i><i></i></div>`;
+function dexTop(right=''){return `<div class="dex-top"><span class="lens" aria-hidden="true"></span>${ltd}<span class="sp"></span>${right}</div>`}
+
+function art(c,cls=''){
+  const full=c.rar==='IR'||c.rar==='SIR', gold=c.rar==='HR';
+  return `<div class="card t-${c.type} ${full?'full':''} ${gold?'gold':''} ${FOIL.has(c.rar)?'foil':''} ${cls}" aria-hidden="true"><div class="c-in">
+    <div class="c-top"><span class="c-name">${esc(c.name)}</span><span class="c-hp">${hpOf(c)}<i><svg viewBox="0 0 24 24">${ICON[c.type]}</svg></i></span></div>
+    <div class="c-art"><svg viewBox="0 0 24 24">${ICON[c.type]}</svg></div>
+    <div class="c-lines"><i></i><i></i></div>
+    <div class="c-foot"><span>${num(c)}</span><span>${RAR[c.rar]}</span></div></div></div>`;
+}
+const energy = t => `<span class="energy t-${t}"><svg viewBox="0 0 24 24">${ICON[t]}</svg></span>`;
+function sparkline(vals,w,h,{lcd=false}={}){
+  const mn=Math.min(...vals),mx=Math.max(...vals),pad=6;
+  const x=i=>pad+i*(w-2*pad)/(vals.length-1), y=v=>h-pad-(v-mn)/((mx-mn)||1)*(h-2*pad);
+  const d=vals.map((v,i)=>`${i?'L':'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(' ');
+  const up=vals[vals.length-1]>=vals[0], col=lcd?'var(--lcd-fg)':up?'var(--good)':'var(--bad)';
+  const grid=[.25,.5,.75].map(f=>`<line x1="0" x2="${w}" y1="${h*f}" y2="${h*f}" stroke="${lcd?'var(--lcd-dim)':'var(--line)'}" stroke-width="1" stroke-dasharray="2 4" vector-effect="non-scaling-stroke"/>`).join('');
+  return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="Histórico de preço">${grid}
+    <path d="${d} L${x(vals.length-1)} ${h} L${x(0)} ${h}Z" fill="${col}" opacity="${lcd?.18:.12}"/>
+    <path d="${d}" fill="none" stroke="${col}" stroke-width="2.4" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
+    <circle cx="${x(vals.length-1)}" cy="${y(vals[vals.length-1])}" r="4" fill="${col}"/></svg>`;
+}
+function history(c,n=30){const r=rng(hash(c.id)),t=trend(c)/100,start=c.price/(1+t);const out=[];for(let i=0;i<n;i++){const f=i/(n-1);out.push((start+(c.price-start)*f)*(1+(r()-.5)*.08*(1-f)))}return out}
+
+/* ===================== album ===================== */
+function blockValue(inHeader){
+  const t=totals(); const hist=[.74,.79,.83,.81,.9,.95,1].map(f=>t.v*f);
+  const delta=t.v?(1-hist[0]/t.v)*100:0;
+  return `<div class="lcd ${inHeader?'':'solo'}"><div class="lcd-in">
+      <div class="lab"><span>VALOR DA COLEÇÃO</span><span>${delta>=0?'▲':'▼'} ${Math.abs(delta).toFixed(1).replace('.',',')}% 6M</span></div>
+      <div class="big">${fmt(t.v)}</div>
+      ${DATA.settings.br?`<div class="br">≈ ${fmtBR(t.v)}</div>`:''}
+      ${t.v?sparkline(hist,320,58,{lcd:true}):''}
+      <div class="axis"><span>JUN</span><span>JUL</span><span>AGO</span><span>SET</span><span>OUT</span><span>NOV</span></div>
+      <div class="stats"><div><b>${t.n}</b><span>CARTAS</span></div><div><b>${t.u}</b><span>DIFERENTES</span></div><div><b>${DATA.wish.length}</b><span>DESEJOS</span></div></div>
+    </div></div>`;
+}
+function miniCard(c,extra=''){
+  return `<button class="alert" data-act="card:${c.id}"><div>${art(c)}</div>
+    <div><div class="t">${esc(c.name)}</div><div class="s">${SETBY[c.set].code} ${esc(num(c))} ${extra}</div>
+    <div class="s"><span class="num" style="color:var(--fg);font-weight:700">${fmt(c.price)}</span></div></div></button>`;
+}
+function blockAlerts(){
+  const movers=[...new Set(Object.keys(DATA.owned).concat(DATA.wish))].map(id=>BY[id]).filter(c=>c&&c.price!=null)
+    .sort((a,b)=>Math.abs(trend(b))*b.price-Math.abs(trend(a))*a.price).slice(0,4);
+  if(!movers.length) return '';
+  return `<div class="section-t"><h3>Alertas de preço</h3><span class="r">30 dias</span></div>
+  <div class="alerts">${movers.map(c=>{const tr=trend(c);return `
+    <button class="alert" data-act="price:${c.id}"><div>${art(c)}</div>
+      <div><div class="t">${esc(c.name)}</div>
+      <div class="s">${SETBY[c.set].code} ${num(c)} ${DATA.wish.includes(c.id)?'· desejo':''}</div>
+      <div class="s"><span class="num" style="color:var(--fg);font-weight:700">${fmt(c.price)}</span> <span class="delta ${tr>=0?'up':'down'}">${tr>=0?'+':''}${tr}%</span></div></div>
+    </button>`}).join('')}</div>`;
+}
+function blockWish(){
+  const cs=DATA.wish.map(id=>BY[id]).filter(Boolean);
+  return `<div class="section-t"><h3>Lista de desejos</h3><span class="r num">${fmt(cs.reduce((a,c)=>a+(c.price||0),0))}</span></div>
+  ${cs.length?`<div class="alerts">${cs.map(c=>miniCard(c)).join('')}</div>`:`<div class="hintcard">Nenhuma carta na lista ainda. Abra uma carta que falta e toque em “Quero esta”.</div>`}`;
+}
+function blockRecent(){
+  const cs=DATA.recent.map(id=>BY[id]).filter(c=>c&&DATA.owned[c.id]).slice(0,8);
+  return `<div class="section-t"><h3>Últimas adicionadas</h3></div>
+  ${cs.length?`<div class="alerts">${cs.map(c=>miniCard(c)).join('')}</div>`:`<div class="hintcard">As cartas que você escanear ou adicionar aparecem aqui.</div>`}`;
+}
+function blockGoal(){
+  const g=DATA.goal;
+  if(!g) return `<div class="section-t"><h3>Meta</h3></div><button class="hintcard" data-act="csug:Quero completar a 151 até dezembro">${UI.spark} Peça à IA: “Quero completar a 151 até dezembro”</button>`;
+  const st=SETBY[g.set], p=setProgress(st);
+  return `<div class="section-t"><h3>Meta</h3><span class="r">${g.deadline?'até '+esc(g.deadline):''}</span></div>
+  <div class="goal"><div style="display:flex;justify-content:space-between;font-weight:800;gap:8px"><span>Completar ${esc(st.name)}</span><span class="num">${p.have}/${st.total}</span></div>
+  <div class="hp"><i style="width:${Math.max(3,p.pct*100)}%"></i></div>
+  <div class="small muted" style="margin-top:6px;font-weight:700">Faltam ${st.total-p.have} cartas${g.deadline?' · prazo: '+esc(g.deadline):''}</div></div>`;
+}
+function blockFavorite(){
+  const c=BY[DATA.favorite];
+  if(!c) return `<div class="section-t"><h3>Carta em destaque</h3></div><button class="hintcard" data-act="csug:Coloque minha carta mais valiosa em destaque">${UI.spark} Peça à IA: “Coloque minha carta mais valiosa em destaque”</button>`;
+  return `<div class="section-t"><h3>Carta em destaque</h3></div>
+  <button class="feature" data-act="card:${c.id}"><div>${art(c,'lg')}</div>
+    <div><div class="eyebrow">${SETBY[c.set].code} ${esc(num(c))} · ${RAR_NAME[c.rar]}</div>
+    <div style="font-family:var(--f-display);font-weight:700;font-size:24px;line-height:1;margin-top:4px">${esc(c.name)}</div>
+    <div class="num" style="font-size:22px;font-weight:700;margin-top:8px">${fmt(c.price)}</div>
+    <div class="small muted" style="font-weight:700">${DATA.owned[c.id]?'Na sua coleção':'Você ainda não tem'}</div></div></button>`;
+}
+function describeFilter(f){
+  const p=[];
+  if(f.name)p.push(`nome com “${f.name}”`);
+  if(f.type)p.push(`tipo ${TYPE_NAME[f.type]}`);
+  if(f.rarity&&f.rarity.length)p.push(f.rarity.map(r=>RAR_NAME[r]).join(' ou '));
+  if(f.minPrice!=null)p.push(`acima de ${fmt(f.minPrice)}`);
+  if(f.maxPrice!=null)p.push(`até ${fmt(f.maxPrice)}`);
+  if(f.set&&SETBY[f.set])p.push(SETBY[f.set].name);
+  if(f.owned==='have')p.push('que você tem');
+  if(f.owned==='miss')p.push('que faltam');
+  if(f.lang)p.push({PT:'em português',EN:'em inglês',JP:'em japonês'}[f.lang]);
+  return p.join(', ')||'todas as cartas';
+}
+function smartCards(a){
+  const f=a.filter||{};
+  return CARDS.filter(c=>{
+    if(f.name&&!norm(c.name).includes(norm(f.name)))return false;
+    if(f.type&&c.type!==f.type)return false;
+    if(f.rarity&&f.rarity.length&&!f.rarity.includes(c.rar))return false;
+    if(f.minPrice!=null&&!(c.price>=f.minPrice))return false;
+    if(f.maxPrice!=null&&!(c.price!=null&&c.price<=f.maxPrice))return false;
+    if(f.set&&c.set!==f.set)return false;
+    const o=DATA.owned[c.id];
+    if(f.owned==='have'&&!o)return false;
+    if(f.owned==='miss'&&o)return false;
+    if(f.lang&&(!o||o.lang!==f.lang))return false;
+    return true;
+  });
+}
+function blockCollections(){
+  const mine=DATA.sets.map(id=>SETBY[id]).filter(Boolean);
+  const any=mine.length||DATA.smart.length;
+  return `<div class="section-t"><h3>Minhas coleções</h3>
+    ${any?`<button class="pill-btn ${S.editSets?'on':''}" data-act="editsets">${S.editSets?'Concluir':'Editar'}</button>`:''}</div>
+  <div class="sets">${mine.map(st=>{const p=setProgress(st);return `
+    <div class="setwrap">
+      ${S.editSets?`<button class="del" data-act="delset:${st.id}" aria-label="Remover ${esc(st.name)}">${UI.minus}</button>`:''}
+      <button class="setrow" data-act="set:${st.id}">
+        <div class="setlogo" style="background:${st.color}">${esc(st.code)}</div>
+        <div><div class="name">${esc(st.name)}${st.custom?'<span class="tagx unv">não verificada</span>':''}</div>
+          <div class="meta">${st.custom?`Criada por você · ${p.have} carta${p.have===1?'':'s'}`:`${st.year} · ${p.have} de ${st.total} cartas`}</div>
+          ${st.custom?'':`<div class="hp"><i style="width:${Math.max(3,p.pct*100)}%"></i></div>`}</div>
+        <div class="pct">${st.custom?p.have:Math.round(p.pct*100)+'%'}<small>${st.custom?'cartas':'completo'}</small></div>
+      </button></div>`}).join('')}
+    ${DATA.smart.map((a,i)=>{const cs=smartCards(a);const have=cs.filter(c=>DATA.owned[c.id]).length;return `
+    <div class="setwrap">
+      ${S.editSets?`<button class="del" data-act="delsmart:${i}" aria-label="Apagar ${esc(a.name)}">${UI.minus}</button>`:''}
+      <button class="setrow" data-act="smart:${i}">
+        <div class="setlogo" style="background:linear-gradient(135deg,var(--dex),var(--dex-deep))">${UI.spark}</div>
+        <div><div class="name">${esc(a.name)}<span class="tagx smart">inteligente</span></div><div class="meta">${esc(describeFilter(a.filter))}</div></div>
+        <div class="pct">${have}<small>de ${cs.length}</small></div>
+      </button></div>`}).join('')}
+    ${any?'':`<div class="empty">Seu fichário está vazio. Adicione uma coleção ou escaneie uma carta com a Pokébola.</div>`}
+    <button class="addset" data-act="addset">+ Adicionar coleção</button>
+  </div>`;
+}
+const BLOCK_FN={value:()=>blockValue(false),alerts:blockAlerts,collections:blockCollections,wish:blockWish,recent:blockRecent,goal:blockGoal,favorite:blockFavorite};
+function viewAlbum(){
+  if(S.setId) return viewSet();
+  const home=DATA.layout.home, first=home[0]==='value';
+  return `
+  <header class="dex">
+    ${dexTop(syncPill())}
+    <h2>Olá, ${esc(displayName())}</h2>
+    <div class="sub">Seu fichário de cartas Pokémon</div>
+    <button class="ai-btn" data-act="custom">${UI.spark} Personalizar com IA</button>
+    ${first?blockValue(true):''}
+  </header>
+  ${home.map((b,i)=>i===0&&first?'':BLOCK_FN[b]()).join('')}
+  ${home.includes('collections')?'':`<div class="section-t"><h3>Minhas coleções</h3></div><button class="hintcard" data-act="csug:Mostre minhas coleções na tela de início">${UI.spark} As coleções estão escondidas da tela de início. Toque para mostrar de novo.</button>`}`;
+}
+function pocket(c){
+  const o=DATA.owned[c.id];const w=DATA.wish.includes(c.id);
+  return `<button class="pocket" data-act="${S.edit?(o?'quickdel:':'quickadd:'):'card:'}${c.id}" aria-label="${S.edit?(o?'Remover ':'Adicionar '):''}${esc(c.name)} ${esc(num(c))}${o?'':', falta'}">
+    ${S.edit?(o?`<span class="badge-x">${UI.minus}</span>`:`<span class="badge-a">${UI.plus}</span>`):''}
+    ${o&&o.qty>1?`<span class="badge-q">×${o.qty}</span>`:''}
+    ${!S.edit&&!o&&w?`<span class="badge-w">${UI.heart}</span>`:''}
+    ${o?art(c):`<div class="empty-slot"><span class="n">${esc(num(c))}</span><span class="sil"><svg viewBox="0 0 24 24">${ICON[c.type]}</svg></span><span class="nm">${esc(c.name)}</span></div>`}
+  </button>`;
+}
+function binder(cards,range){
+  const per=DATA.layout.grid===4?16:9; const pages=[];
+  for(let i=0;i<cards.length;i+=per)pages.push(cards.slice(i,i+per));
+  if(!pages.length) return `<div class="empty">Nada por aqui com esse filtro.</div>`;
+  return `<div class="${S.edit?'editing':''}">${pages.map((pg,i)=>`
+    <div class="sheetpage"><div class="lbl"><span>Página ${i+1}</span><span>${range?`${esc(pg[0].num)}–${esc(pg[pg.length-1].num)}`:`${pg.length} cartas`}</span></div>
+    <div class="pockets ${per===16?'g4':''}">${pg.map(pocket).join('')}</div></div>`).join('')}</div>`;
+}
+function filterBar(){
+  return `<div class="toolbar"><div class="seg" role="group" aria-label="Filtro">
+    ${[['all','Todas'],['have','Tenho'],['miss','Faltam']].map(([k,l])=>`<button data-act="filter:${k}" aria-pressed="${S.filter===k}">${l}</button>`).join('')}
+  </div></div>`;
+}
+function applyFilter(cards){
+  if(S.filter==='have') return cards.filter(c=>DATA.owned[c.id]);
+  if(S.filter==='miss') return cards.filter(c=>!DATA.owned[c.id]);
+  return cards;
+}
+function viewSet(){
+  if(S.setId.startsWith('smart:')) return viewSmart(+S.setId.slice(6));
+  const st=SETBY[S.setId]; if(!st){S.setId=null;return viewAlbum()}
+  const p=setProgress(st);
+  const all=CARDS.filter(c=>c.set===st.id);
+  const val=all.filter(c=>DATA.owned[c.id]).reduce((a,c)=>a+unitValue(c,DATA.owned[c.id])*DATA.owned[c.id].qty,0);
+  return `
+  <header class="dex">
+    <div class="dex-top"><button class="back" data-act="back">${UI.back} Início</button><span class="sp"></span>
+      <button class="dex-btn" data-act="edit">${S.edit?'Concluir':`${UI.pen} Editar`}</button></div>
+    <h2>${esc(st.name)}</h2>
+    <div class="sub">${st.custom?'Criada por você a partir do scan · não verificada':`${st.code} · ${st.year} · ${st.total} cartas`}</div>
+    <div class="prog"><div class="row"><span>${st.custom?`${p.have} carta${p.have===1?'':'s'}`:`${p.have}/${st.total} capturadas`}</span><span class="num">${fmt(val)}</span></div>
+      ${st.custom?'':`<div class="hp"><i style="width:${Math.max(3,p.pct*100)}%"></i></div>`}</div>
+  </header>
+  ${filterBar()}
+  ${S.edit?`<div class="editbar"><span>Toque em <b style="color:var(--bad)">−</b> para tirar e em <b style="color:var(--good)">+</b> para pôr.</span>
+    ${p.have?`<button class="link" data-act="clearset">Esvaziar</button>`:''}</div>`:''}
+  ${binder(applyFilter(all),true)}
+  <p class="disclaimer">${st.custom?'Estas cartas ainda não têm preço. No app, a IA procura o preço quando a carta aparecer à venda.':`O protótipo mostra uma amostra de ${all.length} cartas. O app terá a lista completa.`}</p>`;
+}
+function viewSmart(i){
+  const a=DATA.smart[i]; if(!a){S.setId=null;return viewAlbum()}
+  const all=smartCards(a), have=all.filter(c=>DATA.owned[c.id]);
+  const val=have.reduce((s,c)=>s+unitValue(c,DATA.owned[c.id])*DATA.owned[c.id].qty,0);
+  return `
+  <header class="dex">
+    <div class="dex-top"><button class="back" data-act="back">${UI.back} Início</button><span class="sp"></span>
+      <button class="dex-btn" data-act="delsmart:${i}">${UI.trash} Apagar</button></div>
+    <h2>${esc(a.name)}</h2>
+    <div class="sub">Álbum inteligente · ${esc(describeFilter(a.filter))}</div>
+    <div class="prog"><div class="row"><span>${have.length} de ${all.length} cartas</span><span class="num">${fmt(val)}</span></div></div>
+  </header>
+  ${filterBar()}
+  ${binder(applyFilter(all),false)}
+  <p class="disclaimer">Este álbum se atualiza sozinho quando você adiciona ou tira cartas.</p>`;
+}
+
+/* ===================== prices ===================== */
+function aiAnswer(c){
+  const tr=trend(c), sold=Math.round(8+hash(c.id)%40);
+  const dir = tr>=3?`subiu ${tr}%`:tr<=-3?`caiu ${Math.abs(tr)}%`:'ficou estável';
+  const grade = c.price>=20?`Uma cópia PSA 10 costuma sair por volta de ${fmt(c.price*GRADE_MULT['PSA 10'])}, então vale graduar se a centralização e as bordas estiverem perfeitas.`
+    :`Com esse valor, a graduação custa mais do que acrescenta. É melhor guardar em sleeve e toploader.`;
+  return `${esc(c.name)} (${SETBY[c.set].code} ${num(c)}, ${RAR_NAME[c.rar]}) está saindo por cerca de <b>${fmt(c.price)}</b> em estado NM. Nos últimos 30 dias o preço ${dir}, com ${sold} vendas registradas. ${grade}`;
+}
+function stores(c){
+  const q=encodeURIComponent(`${c.name} ${setQ(c)} ${c.num}`);
+  const list=[
+    {n:'TCGplayer',s:'Preço de mercado',p:c.price,bg:'#1B4FA8',ab:'TCG',u:`https://www.tcgplayer.com/search/pokemon/product?q=${q}`},
+    {n:'eBay',s:'Média das vendas concluídas',p:c.price*1.04,bg:'#C4302B',ab:'eB',u:`https://www.ebay.com/sch/i.html?_nkw=${q}+pokemon&LH_Sold=1`},
+    {n:'PriceCharting',s:'Histórico e graduadas',p:c.price*1.01,bg:'#2E7D4F',ab:'PC',u:`https://www.pricecharting.com/search-products?q=${q}&type=prices`},
+    {n:'Cardmarket',s:'Tendência na Europa, em US$',p:c.price*.93,bg:'#13355E',ab:'CM',u:`https://www.cardmarket.com/en/Pokemon/Products/Search?searchString=${q}`},
+  ];
+  if(DATA.settings.br) list.push(
+    {n:'Liga Pokémon',s:'Menor preço no Brasil',p:c.price*1.1,bg:'#E07B12',ab:'LP',u:`https://www.ligapokemon.com.br/?view=cards/search&card=${q}`,br:true},
+    {n:'Mercado Livre',s:'Anúncios no Brasil',p:c.price*1.22,bg:'#C9A800',ab:'ML',u:`https://lista.mercadolivre.com.br/${q}`,br:true});
+  return list;
+}
+const norm=s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+function findCard(q){
+  const toks=norm(q).split(/\s+/).filter(Boolean); const key=toks.find(t=>t.length>3)||'';
+  let best=null,score=0;
+  for(const c of CARDS){
+    if(c.price==null) continue;
+    const hay=norm(`${c.name} ${SETBY[c.set].name} ${SETBY[c.set].code} ${c.num} ${c.rar} ${setQ(c)} ${FOIL.has(c.rar)?'holo':''} ${c.rar==='HR'?'dourada gold':''}`);
+    let sc=0;for(const t of toks) if(hay.includes(t)) sc+=t.length>2?2:1;
+    if(key&&!hay.includes(key)) sc-=3;
+    sc+=c.price/1000;
+    if(sc>score){score=sc;best=c}
+  }
+  return score>=2?best:null;
+}
+function viewPrices(){
+  const c=findCard(S.q);
+  const recent=['Charizard base set holo','Mew ex dourada','Umbreon ex prismáticas','Blastoise ex SIR'];
+  let body='';
+  if(!c){
+    body=`<div class="rcard ai"><span class="b">${UI.spark}</span><p>Não achei “${esc(S.q)}” no catálogo do protótipo. No app, a IA consulta o catálogo completo e também identifica a carta por foto.</p></div>`;
+  } else {
+    const o=DATA.owned[c.id];
+    body=`
+    <div class="rcard">
+      <div class="rhead"><div>${art(c)}</div>
+        <div><div class="eyebrow">${SETBY[c.set].code} ${num(c)} · ${RAR_NAME[c.rar]}</div>
+          <div class="nm">${esc(c.name)} ${energy(c.type)}</div>
+          <div class="price">${fmt(c.price)}</div>
+          ${DATA.settings.br?`<div class="small muted" style="font-weight:700">≈ ${fmtBR(c.price)}</div>`:''}
+          <div style="margin-top:4px"><span class="delta ${trend(c)>=0?'up':'down'}">${trend(c)>=0?'+':''}${trend(c)}% · 30 dias</span></div>
+        </div></div>
+      <div class="chart" style="margin-top:10px">${sparkline(history(c),320,110)}</div>
+    </div>
+    <div class="rcard ai"><span class="b">${UI.spark}</span><p>${aiAnswer(c)}</p></div>
+    ${S.thread.map(m=>`<div class="bubble ${m.me?'me':''}">${m.me?esc(m.t):m.t}</div>`).join('')}
+    <div class="chips" style="margin-top:0">${['Vale a pena graduar?','Qual versão vale mais?','Onde está mais barato?'].map(k=>`<button class="chip" data-act="follow:${k}">${k}</button>`).join('')}</div>
+    <div class="rcard"><span class="eyebrow">Preço por estado</span>
+      <table class="ptable" style="margin-top:6px"><tbody>
+        ${[['NM · quase nova',1],['LP · pouco jogada',.85],['MP · moderadamente jogada',.7],['PSA 9',1.8],['PSA 10',3.6]].map(([l,m])=>`<tr><td>${l}</td><td>${fmt(c.price*m)}</td></tr>`).join('')}
+      </tbody></table></div>
+    <div class="rcard"><span class="eyebrow">Onde comprar</span>
+      <div style="margin-top:4px">${stores(c).map(s=>`
+        <a class="store" href="${s.u}" target="_blank" rel="noopener">
+          <span class="lg" style="background:${s.bg}">${s.ab}</span>
+          <span><b>${s.n}</b>${s.br?'<span class="flag">BR</span>':''}<div class="sub">${s.s}</div></span>
+          <span class="p">${s.br?fmtBR(s.p):fmt(s.p)}</span><span class="go">${UI.ext}</span></a>`).join('')}</div>
+      ${DATA.settings.br?'':`<button class="link small" data-act="tab:profile" style="margin-top:8px">Ativar lojas do Brasil em Perfil</button>`}
+    </div>
+    <div class="actions" style="margin-top:0">
+      <button class="btn ghost" data-act="wish:${c.id}">${DATA.wish.includes(c.id)?'Tirar dos desejos':'Quero esta'}</button>
+      <button class="btn primary" data-act="card:${c.id}">${o?`Editar · tenho ×${o.qty}`:'Adicionar ao álbum'}</button>
+    </div>
+    <p class="disclaimer">Preços de exemplo. No app, eles vêm das APIs das lojas e a IA faz o resumo.</p>`;
+  }
+  return `
+  <header class="dex">
+    ${dexTop()}
+    <h2>Preços com IA</h2>
+    <div class="sub">Pergunte quanto vale qualquer carta</div>
+    <form class="ask" id="askform">${UI.spark}
+      <input id="q" name="q" value="${esc(S.q)}" placeholder="Quanto vale o Charizard da Coleção Básica?" autocomplete="off" aria-label="Pergunte o preço de uma carta">
+      <button type="submit">Perguntar</button></form>
+    <div class="chips">${recent.map(r=>`<button class="chip" data-act="q:${r}">${r}</button>`).join('')}</div>
+  </header>
+  <div class="result">${body}</div>`;
+}
+function follow(k,c){
+  if(k.startsWith('Vale'))return c.price>=20
+    ?`Se a sua cópia estiver NM com boa centralização, sim. PSA 10 fica em torno de ${fmt(c.price*3.6)} e PSA 9 em ${fmt(c.price*1.8)}. A graduação mais o frete sai entre US$ 25 e 40, então compensa a partir da nota 9.`
+    :`Provavelmente não. A carta vale ${fmt(c.price)} e a graduação custa a partir de US$ 25. Só compensa em uma cópia especial, como um erro de impressão.`;
+  if(k.startsWith('Qual'))return `Para ${esc(c.name)}, a ordem costuma ser: 1ª edição (quando existe), depois Holo ou Reverse Holo, depois Normal. As versões em japonês costumam ser mais baratas, exceto as promos. A arte especial (IR/SIR) vale várias vezes a versão comum.`;
+  const st=stores(c).sort((a,b)=>a.p-b.p)[0];
+  return `Agora o menor preço está no ${st.n}: ${st.br?fmtBR(st.p):fmt(st.p)}. Some o frete e as taxas de importação antes de decidir${DATA.settings.br?'.':'. Ative as lojas do Brasil em Perfil para comparar em R$.'}`;
+}
+
+/* ===================== trades ===================== */
+function rowCard(c,right,removeAct){return `<div class="li"><button class="main" data-act="card:${c.id}"><div>${art(c)}</div>
+  <div><div class="t">${esc(c.name)}</div><div class="s">${SETBY[c.set].code} ${num(c)} · ${RAR_NAME[c.rar]}</div></div></button>
+  <div class="end"><div class="p">${right}</div>${removeAct?`<button class="x" data-act="${removeAct}" aria-label="Remover ${esc(c.name)}">${UI.x}</button>`:''}</div></div>`}
+function viewTrades(){
+  const want=DATA.wish.map(id=>BY[id]).filter(Boolean);
+  const dup=Object.entries(DATA.owned).filter(([,o])=>o.qty>1).map(([id,o])=>({c:BY[id],o}));
+  const miss=CARDS.filter(c=>DATA.sets.includes(c.set)&&!DATA.owned[c.id]);
+  let list='';
+  if(S.seg==='want') list=want.length?`<div class="list">${want.map(c=>rowCard(c,fmt(c.price),'wishdel:'+c.id)).join('')}</div>
+      <p class="small muted" style="margin:10px 4px;font-weight:600">Total da lista: <b class="num" style="color:var(--fg)">${fmt(want.reduce((a,c)=>a+c.price,0))}</b>. Você recebe um aviso quando alguma baixar de preço.</p>`
+    :`<div class="empty">Nenhuma carta na lista. Abra uma carta que falta e toque em “Quero esta”.</div>`;
+  if(S.seg==='dup') list=dup.length?`<div class="list">${dup.map(({c,o})=>rowCard(c,`×${o.qty-1}`,'dupdel:'+c.id)).join('')}</div>
+      <p class="small muted" style="margin:10px 4px;font-weight:600">O × tira uma repetida. Toque na carta para editar a quantidade.</p>`
+    :`<div class="empty">Você não tem repetidas.</div>`;
+  if(S.seg==='miss') list=miss.length?`<div class="list">${miss.slice(0,12).map(c=>rowCard(c,fmt(c.price))).join('')}</div>
+      <p class="small muted" style="margin:10px 4px;font-weight:600">Completar a amostra custaria <b class="num" style="color:var(--fg)">${fmt(miss.reduce((a,c)=>a+c.price,0))}</b>.</p>`:`<div class="empty">Nada faltando nas suas coleções.</div>`;
+  return `
+  <header class="dex">
+    ${dexTop(`<button class="dex-btn" data-act="sharelist" aria-label="Compartilhar lista">${UI.share}</button>`)}
+    <h2>Desejos e trocas</h2><div class="sub">O que você quer e o que tem sobrando</div>
+  </header>
+  <div class="seg" role="group" aria-label="Lista" style="margin-top:16px">
+    ${[['want',`Quero · ${want.length}`],['dup',`Repetidas · ${dup.reduce((a,d)=>a+d.o.qty-1,0)}`],['miss','Faltam']].map(([k,l])=>`<button data-act="seg:${k}" aria-pressed="${S.seg===k}">${l}</button>`).join('')}
+  </div>
+  <div style="margin-top:14px">${list}</div>
+  <button class="btn ghost block" data-act="sharelist" style="margin-top:8px">${UI.share} Copiar lista para mandar a um amigo</button>`;
+}
+
+/* ===================== profile ===================== */
+function toggle(key,label,sub){return `<label class="set-li" for="s-${key}"><span><div class="t">${label}</div>${sub?`<div class="s">${sub}</div>`:''}</span>
+  <input type="checkbox" class="switch" role="switch" id="s-${key}" data-set="${key}" ${DATA.settings[key]?'checked':''}></label>`}
+function row(label,val,act,sub,cls=''){return `<button class="set-li ${cls}" data-act="${act}"><span><div class="t">${label}</div>${sub?`<div class="s">${sub}</div>`:''}</span><span class="v">${val}${UI.chev}</span></button>`}
+function viewProfile(){
+  const t=totals(), st=DATA.settings;
+  const done=DATA.sets.filter(id=>setProgress(SETBY[id]).pct>=1).length;
+  const prov={google:'Google',apple:'Apple',email:'E-mail'}[AUTH&&AUTH.provider]||'';
+  return `
+  <header class="dex">
+    ${dexTop(`<button class="dex-btn" data-act="editprofile">${UI.pen} Editar</button>`)}
+    <div class="trainer"><div class="avatar t-${DATA.profile.partner}"><span><svg viewBox="0 0 24 24">${ICON[DATA.profile.partner]}</svg></span></div>
+      <div style="min-width:0"><div class="n">${esc(displayName())}</div>
+      <div class="e">${CLOUD?`${esc(displayEmail()||'Conta conectada')}${prov?' · '+prov:''}`:'Sem conta, só neste aparelho'}</div>
+      <div style="margin-top:6px">${syncPill()}</div></div></div>
+    <div class="lcd"><div class="lcd-in"><div class="stats" style="border:0;margin:0;padding:0">
+      <div><b>${t.n}</b><span>CARTAS</span></div><div><b>${DATA.sets.length}</b><span>COLEÇÕES</span></div><div><b>${done}</b><span>COMPLETAS</span></div></div></div></div>
+  </header>
+  <div class="group"><span class="eyebrow">Conta</span><div class="list">
+    ${CLOUD
+      ?`${row('Sincronizar agora',SYNC==='synced'?'Em dia':syncLabel(),'syncnow','Seus dados ficam salvos na conta e voltam em qualquer aparelho')}
+        ${row('Sair da conta','','logout','Seus dados continuam salvos na nuvem')}
+        ${row('Excluir conta e dados na nuvem','','delaccount','','danger')}`
+      :`${row('Entrar ou criar conta','','login','Google, Apple ou e-mail. Salva a coleção na nuvem para você não perder nada')}`}
+  </div></div>
+  <div class="group"><span class="eyebrow">Personalização</span><div class="list">
+    ${row('Personalizar com IA','','custom','Mude a tela de início, a cor e crie álbuns conversando')}
+    ${row('Versões anteriores',String(DATA.history.length),'history','Volte para uma personalização antiga')}
+    ${row('Voltar ao padrão','','layoutreset','Tela de início, cor e fichário originais')}
+    ${row('Sugestões anotadas',String(DATA.requests.length),'requests','Pedidos que o app ainda não faz')}
+  </div></div>
+  <div class="group"><span class="eyebrow">Preços</span><div class="list">
+    ${row('Moeda principal','US$','toast:Por enquanto os preços principais ficam em dólar','Mercados dos EUA: TCGplayer, eBay e PriceCharting')}
+    ${toggle('br','Mostrar preços do Brasil','Valores em R$ e as lojas Liga Pokémon e Mercado Livre')}
+    ${toggle('alerts','Alertas de preço','Aviso quando uma carta sua ou da lista de desejos varia mais de 10%')}
+  </div></div>
+  <div class="group"><span class="eyebrow">Cartas</span><div class="list">
+    ${row('Estado padrão ao escanear',st.cond,'cyclecond',COND_NAME[st.cond])}
+    ${row('Idioma padrão',{PT:'Português',EN:'Inglês',JP:'Japonês'}[st.lang],'cyclelang')}
+  </div></div>
+  <div class="group"><span class="eyebrow">Dados</span><div class="list">
+    ${toggle('backup','Backup no iCloud',st.backup?'Cópia extra no seu iCloud, além da conta':'Desligado')}
+    ${row('Exportar planilha','CSV','export','Todas as cartas com estado, variante e valor')}
+    ${row('Apagar coleção','','reset','Tira todas as cartas, coleções e desejos','danger')}
+  </div></div>
+  <div class="group"><span class="eyebrow">Inteligência artificial</span><div class="list">
+    <div class="set-li" style="flex-direction:column;align-items:stretch;gap:8px"><span><div class="t">Chave da API do Claude</div><div class="s">Usada para identificar as cartas e responder sobre preços. No app, fica no Keychain do iPhone.</div></span>
+      <input class="field mono" id="apikey" type="password" placeholder="sk-ant-…" autocomplete="off"></div>
+  </div></div>
+  <p class="disclaimer">Fichário TCG · protótipo 0.2. Pokémon é marca da Nintendo, Creatures e Game Freak. Este app não é oficial.</p>`;
+}
+
+/* ===================== login ===================== */
+function renderLogin(){
+  const w=document.getElementById('loginwrap');
+  if(!S.login){w.innerHTML='';return}
+  let panel='';
+  if(S.busy) panel=`<h2>Conectando…</h2><div class="spin" aria-hidden="true"></div><p class="fine">Buscando sua coleção na nuvem.</p>`;
+  else if(S.loginStep==='email') panel=`
+    <h2>${S.emailMode==='signup'?'Criar conta':'Entrar com e-mail'}</h2>
+    <form id="emailform" novalidate>
+      ${S.emailMode==='signup'?`<label class="flabel" for="lg-name">Nome de treinador(a)</label><input class="field" id="lg-name" autocomplete="nickname" placeholder="Ash, Misty…">`:''}
+      <label class="flabel" for="lg-email">E-mail</label><input class="field" id="lg-email" type="email" autocomplete="email" placeholder="voce@exemplo.com">
+      <label class="flabel" for="lg-pass">Senha</label><input class="field" id="lg-pass" type="password" autocomplete="${S.emailMode==='signup'?'new-password':'current-password'}" placeholder="Pelo menos 6 caracteres">
+      <div class="err" id="lg-err" role="alert"></div>
+      <button class="btn primary block" type="submit" style="margin-top:6px">${S.emailMode==='signup'?'Criar conta':'Entrar'}</button>
+    </form>
+    <div style="display:flex;justify-content:space-between;margin-top:12px">
+      <button class="link small" data-act="emailmode">${S.emailMode==='signup'?'Já tenho conta':'Criar conta'}</button>
+      ${S.emailMode==='signup'?'':`<button class="link small" data-act="forgot">Esqueci a senha</button>`}
+    </div>
+    <button class="guest" data-act="loginback">Voltar</button>`;
+  else panel=`
+    <h2>Entre para salvar sua coleção</h2>
+    <button class="auth g" data-act="auth:google">${UI.google} Continuar com Google</button>
+    <button class="auth a" data-act="auth:apple">${UI.apple} Continuar com Apple</button>
+    <div class="or">ou</div>
+    <button class="auth m" data-act="emailstart">${UI.mail} Entrar com e-mail</button>
+    <button class="guest" data-act="guest">Usar sem conta</button>
+    <p class="fine">Sem conta, a coleção fica só neste aparelho. No protótipo, qualquer opção usa sua conta do claude.ai para salvar na nuvem.</p>`;
+  w.innerHTML=`<section class="login" aria-label="Entrar">
+    <div class="hero">${ltd}<div class="lens" aria-hidden="true"></div>
+      <h1>Fichário TCG</h1><p>Escaneie, organize e acompanhe o valor das suas cartas Pokémon.</p></div>
+    <div class="panel">${panel}</div></section>`;
+}
+async function doLogin(provider,email,name){
+  S.busy=true; renderLogin();
+  const guestData=DATA;
+  const ok=await connectCloud();
+  S.busy=false;
+  if(!ok){
+    AUTH={provider:'',cloud:false}; ls.set('fichario-auth',AUTH);
+    DATA=guestData; S.login=false; S.loginStep='choose'; render();
+    toast('Não consegui conectar à nuvem aqui. A coleção fica neste aparelho.');
+    return;
+  }
+  AUTH={provider,email:email||'',cloud:true}; ls.set('fichario-auth',AUTH);
+  if(name){ DATA.profile.name=name; save(); }
+  S.login=false; S.loginStep='choose'; render();
+  toast(`Bem-vindo(a), ${displayName()}! Coleção salva na nuvem.`);
+}
+
+/* ===================== scanner ===================== */
+const SCAN_ORDER=['pre-161','__unknown','mew-199','mew-009','bs-4','mew-150','pre-156','mew-003','bs-16','mew-094','mew-205','bs-10'];
+const DEMO_UNKNOWN={name:'Pikachu',type:'lightning',num:'EVT01',rar:'P',setName:'Promos de evento',code:'EVT',note:'Carta promocional com carimbo de evento. Não aparece no catálogo oficial.'};
+function renderScanner(){
+  const sc=S.scan, ov=document.getElementById('overlay');
+  if(!sc){ov.innerHTML='';return}
+  const c=sc.result?BY[sc.result]:null, u=sc.unknown;
+  const showFound=sc.phase==='found'&&!sc.batch&&(c||u);
+  let found='';
+  if(showFound&&c){
+    const isNew=!DATA.sets.includes(c.set);
+    found=`<div class="found-card"><div>${art(c)}</div>
+      <div><div class="caught">Carta capturada! · ${Math.round((sc.conf||.97)*100)}%</div><div class="nm">${esc(c.name)} ${energy(c.type)}</div>
+      <div class="small muted" style="font-weight:600">${SETBY[c.set].code} ${esc(num(c))} · ${RAR_NAME[c.rar]}</div><div class="num" style="font-weight:700;margin-top:2px">${fmt(c.price)}</div></div>
+      ${isNew?`<div class="newset">${UI.spark} Coleção nova! <b>${esc(SETBY[c.set].name)}</b> (${SETBY[c.set].code}${SETBY[c.set].custom?'':` · ${SETBY[c.set].total} cartas`}) ainda não está no seu fichário. Ela será criada agora.</div>`:''}
+      <div class="acts"><button class="btn ghost" data-act="rescan">Não é esta</button><button class="btn primary" data-act="scanadd">${isNew?'Criar coleção':DATA.owned[c.id]?'Somar +1':'Adicionar'}</button></div></div>`;
+  } else if(showFound&&u){
+    const tmp={id:'tmp',set:'',num:u.num,name:u.name,type:u.type,rar:u.rar};
+    found=`<div class="found-card"><div>${art(tmp)}</div>
+      <div><div class="caught" style="color:var(--gold)">Fora do catálogo</div><div class="nm">${esc(u.name)} ${energy(u.type)}</div>
+      <div class="small muted" style="font-weight:600">${esc(u.note||'A IA leu a carta, mas ela não está no catálogo oficial.')}</div></div>
+      <div class="newset">A IA pode criar a coleção personalizada <b>“${esc(u.setName)}”</b> com esta carta. Ela fica marcada como não verificada.</div>
+      <div class="acts"><button class="btn ghost" data-act="rescan">Tentar de novo</button><button class="btn primary" data-act="newcustom">Criar coleção</button></div></div>`;
+  }
+  ov.innerHTML=`<section class="scanner" aria-label="Escanear carta">
+    <div class="top"><button data-act="scanclose">Fechar</button>
+      <button data-act="batch" aria-pressed="${sc.batch}">${sc.batch?`Lote · ${sc.queue.length}`:'Modo lote'}</button></div>
+    ${sc.batch&&sc.queue.length?`<div class="queue">${sc.queue.map(id=>art(BY[id])).join('')}</div>`:''}
+    <div class="viewport">
+      ${sc.photo?`<img src="${sc.photo}" alt="">`:''}
+      <div class="frame ${sc.phase}"><i></i><i></i><i></i><i></i>
+        ${sc.phase==='reading'?'<div class="beam"></div>':''}
+        ${showFound&&c?art(c):''}</div>
+      ${showFound?found:`<div class="hint">${sc.phase==='reading'?(sc.ai?'O Claude está lendo a foto…':'Lendo nome, número e símbolo da coleção…'):sc.batch?'Aponte para uma carta por vez. Cada leitura entra na fila.':(sc.live?'Enquadre a carta inteira, sem reflexo, e toque na Pokébola.':'Toque na Pokébola para abrir a câmera, ou em Galeria para escolher uma foto.')}</div>`}
+    </div>
+    <div class="bottom">
+      <button class="side" data-act="pickphoto">${UI.img}<span>Galeria</span></button>
+      <button class="shutter ${sc.phase==='reading'?'busy':''}" data-act="capture" aria-label="Tirar foto da carta"><div class="ball"></div></button>
+      ${sc.batch?`<button class="side" data-act="batchadd" ${sc.queue.length?'':'disabled style="opacity:.4"'}>${UI.stack}<span>Salvar ${sc.queue.length}</span></button>`:`<button class="side" data-act="shoot">${UI.spark}<span>Exemplo</span></button>`}
+    </div></section>`;
+  mountCamera();
+}
+/* ---- câmera ao vivo (quando o navegador permite) ---- */
+let CAM=null; // {stream, video}
+async function startCamera(){
+  if(CAM||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia) return;
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});
+    if(!S.scan){ stream.getTracks().forEach(t=>t.stop()); return; }
+    const video=document.createElement('video');
+    video.setAttribute('playsinline',''); video.muted=true; video.autoplay=true; video.srcObject=stream;
+    CAM={stream,video}; S.scan.live=true;
+    renderScanner(); try{ await video.play(); }catch(e){}
+  }catch(e){ CAM=null; if(S.scan){ S.scan.live=false; renderScanner(); } }
+}
+function stopCamera(){ if(CAM){ CAM.stream.getTracks().forEach(t=>t.stop()); CAM=null; } }
+function mountCamera(){
+  if(!CAM||!S.scan) return;
+  const vp=document.querySelector('#overlay .viewport');
+  if(vp&&CAM.video.parentNode!==vp){ vp.prepend(CAM.video); CAM.video.play().catch(()=>{}); }
+  CAM.video.style.display=S.scan.photo?'none':'';
+}
+function captureFrame(){
+  const v=CAM&&CAM.video; if(!v||!v.videoWidth) return null;
+  const scale=Math.min(1,1500/Math.max(v.videoWidth,v.videoHeight));
+  const c=document.createElement('canvas'); c.width=Math.round(v.videoWidth*scale); c.height=Math.round(v.videoHeight*scale);
+  c.getContext('2d').drawImage(v,0,0,c.width,c.height);
+  return c;
+}
+function capture(){
+  const sc=S.scan; if(!sc||sc.phase==='reading') return;
+  const c=captureFrame();
+  if(!c){ document.getElementById('camera').click(); return; }  // sem câmera ao vivo: abre a câmera do celular
+  sc.photo=c.toDataURL('image/jpeg',0.85); renderScanner();
+  c.toBlob(b=>{ if(b&&S.scan) identifyPhoto(b); else shoot(); },'image/jpeg',0.85);
+}
+function shoot(){
+  const sc=S.scan; if(!sc||sc.phase==='reading')return;
+  sc.phase='reading'; sc.result=null; sc.unknown=null; sc.conf=null; sc.ai=false; renderScanner();
+  setTimeout(()=>{ if(!S.scan)return;
+    let id=SCAN_ORDER[S.scanIdx++%SCAN_ORDER.length];
+    if(id==='__unknown'){
+      if(sc.batch) id=SCAN_ORDER[S.scanIdx++%SCAN_ORDER.length];
+      else { sc.unknown={...DEMO_UNKNOWN}; sc.phase='found'; renderScanner(); return; }
+    }
+    foundId(id);
+  },1300);
+}
+function foundId(id,conf){
+  const sc=S.scan; if(!sc)return;
+  sc.result=id; sc.conf=conf||null; sc.phase='found'; sc.ai=false;
+  if(sc.batch){ sc.queue.push(id); sc.phase='aim'; toast(`${BY[id].name} entrou na fila`) }
+  renderScanner();
+}
+const IDENTIFY_PROMPT=`A imagem anexada é uma foto tirada pelo usuário de um app de coleção de cartas Pokémon TCG. Identifique a carta.
+Responda SOMENTE com um objeto JSON, sem texto fora dele:
+{"is_card": true ou false, "name": "nome do Pokémon como impresso, em inglês quando houver (ex.: Charizard ex)", "number": "número antes da barra, ex.: 006", "set_total": "número depois da barra ou vazio", "set_name": "nome da coleção se você reconhecer, senão vazio", "rarity": "C|U|R|H|RR|IR|SIR|HR|P", "type": "fire|water|grass|lightning|psychic|fighting|dark|colorless", "language": "PT|EN|JP", "confidence": número entre 0 e 1}
+Se não for uma carta Pokémon, responda {"is_card": false}.`;
+async function identifyPhoto(file){
+  const sc=S.scan; if(!sc)return;
+  const s=await getSample(); const canImg=s?await sampleImages():false;
+  if(!s||!canImg){ toast('Sem IA disponível aqui: mostrando um resultado de exemplo'); shoot(); return; }
+  sc.phase='reading'; sc.ai=true; sc.result=null; sc.unknown=null; renderScanner();
+  try{
+    const r=await s.json(IDENTIFY_PROMPT,{images:[file],modelTier:'default',cache:false});
+    if(!S.scan)return;
+    if(!r||typeof r!=='object'||r.is_card===false){ sc.phase='aim'; sc.ai=false; renderScanner(); toast('Não achei uma carta Pokémon nesta foto. Tente outra.'); return; }
+    const name=String(r.name||'').trim(), number=String(r.number||'').trim(), n=parseInt(number,10);
+    const tot=parseInt(r.set_total,10);
+    const pool=CARDS.filter(c=>norm(c.name)===norm(name)&&parseInt(c.num,10)===n);
+    const match=pool.find(c=>!tot||+SETBY[c.set].total===tot)||pool[0];
+    if(match){ foundId(match.id,Math.max(0,Math.min(1,+r.confidence||0))||null); return; }
+    sc.ai=false;
+    sc.unknown={name:name.slice(0,30)||'Carta',type:TYPES.includes(r.type)?r.type:'colorless',
+      num:number.replace(/[^A-Za-z0-9-]/g,'').slice(0,12)||'1',rar:RAR[r.rarity]?r.rarity:'P',
+      setName:String(r.set_name||'Minhas cartas extras').trim().slice(0,40)||'Minhas cartas extras',
+      code:String(r.set_name||'EXT').replace(/[^A-Za-z]/g,'').slice(0,3).toUpperCase()||'EXT',
+      note:`O Claude leu: ${name||'carta'}${number?' nº '+number:''}${r.set_total?'/'+r.set_total:''}${r.set_name?' · '+r.set_name:''}. Ela não está no catálogo do protótipo.`};
+    sc.phase='found'; renderScanner();
+  }catch(e){
+    if(!S.scan)return; sc.ai=false; sc.phase='aim'; renderScanner();
+    toast(e&&e.code==='not_granted'?'O uso do Claude não foi liberado nesta página.':'Não consegui ler a foto com a IA agora. Tente de novo.');
+  }
+}
+function addOwned(id){
+  const st=DATA.settings, cur=DATA.owned[id], c=BY[id];
+  if(cur) cur.qty+=1; else DATA.owned[id]={qty:1,cond:st.cond,variant:FOIL.has(c.rar)?'Holo':'Normal',grade:'Sem graduação',lang:st.lang};
+  if(!DATA.sets.includes(c.set)) DATA.sets.push(c.set);
+  DATA.wish=DATA.wish.filter(w=>w!==id);
+  DATA.recent=[id,...DATA.recent.filter(x=>x!==id)].slice(0,12);
+}
+
+/* ===================== sheets ===================== */
+function openSheet(html){
+  const sh=document.getElementById('sheet'),sc=document.getElementById('scrim');
+  sh.innerHTML=`<div class="grab"></div>`+html; sh.hidden=false; sc.hidden=false;
+  requestAnimationFrame(()=>{sh.classList.add('on');sc.classList.add('on')});
+}
+function closeSheet(){
+  const sh=document.getElementById('sheet'),sc=document.getElementById('scrim');
+  sh.classList.remove('on');sc.classList.remove('on');S.draft=null;
+  setTimeout(()=>{if(!sh.classList.contains('on')){sh.hidden=true;sc.hidden=true}},280);
+}
+function confirmSheet(title,text,okLabel,okAct){
+  openSheet(`<h4>${title}</h4><p class="muted" style="font-weight:600">${text}</p>
+    <div class="actions"><button class="btn ghost" data-act="closesheet">Cancelar</button><button class="btn danger solid" data-act="${okAct}">${okLabel}</button></div>`);
+}
+function cardSheet(){
+  const d=S.draft,c=BY[d.id],had=!!DATA.owned[d.id];
+  const each=unitValue(c,d);
+  const chips=(key,opts,labels)=>`<div class="chips" style="margin-top:0">${opts.map(o=>`<button class="chip" data-act="d:${key}:${o}" aria-pressed="${d[key]===o}">${labels?labels[o]:o}</button>`).join('')}</div>`;
+  if(d.confirm){
+    openSheet(`<div style="display:grid;grid-template-columns:90px 1fr;gap:14px;align-items:center"><div>${art(c)}</div>
+      <div><h4>Remover ${esc(c.name)}?</h4><p class="muted small" style="font-weight:600;margin:6px 0 0">Sai do álbum com ${DATA.owned[d.id].qty>1?`as ${DATA.owned[d.id].qty} cópias`:'a cópia que você tem'}. Você pode desfazer logo depois.</p></div></div>
+      <div class="actions"><button class="btn ghost" data-act="d:confirm:0">Voltar</button><button class="btn danger solid" data-act="removecard">${UI.trash} Remover</button></div>`);
+    return;
+  }
+  openSheet(`
+    <div style="display:grid;grid-template-columns:128px 1fr;gap:16px;align-items:end">
+      <div>${art(c,'lg')}</div>
+      <div><div class="eyebrow">${had?'Editar carta':'Nova carta'}</div><h4>${esc(c.name)}</h4>
+        <div class="small muted" style="margin-top:3px;font-weight:700">${SETBY[c.set].code} ${num(c)} · ${RAR_NAME[c.rar]}</div>
+        <div class="small" style="margin-top:6px;font-weight:700">${energy(c.type)} ${TYPE_NAME[c.type]}</div>
+        <div class="num" style="font-size:23px;font-weight:700;margin-top:8px">${c.price==null?'Sem preço ainda':fmt(each)}</div>
+        ${DATA.settings.br&&c.price!=null?`<div class="small muted" style="font-weight:700">≈ ${fmtBR(each)}</div>`:''}
+        <div class="small muted" style="font-weight:600">cada, neste estado</div></div>
+    </div>
+    <div class="opt"><span class="eyebrow">Estado</span>${chips('cond',Object.keys(COND))}<div class="small muted" style="margin-top:5px;font-weight:600">${COND_NAME[d.cond]}</div></div>
+    <div class="opt"><span class="eyebrow">Variante</span>${chips('variant',VARIANTS)}</div>
+    <div class="opt"><span class="eyebrow">Graduação</span>${chips('grade',GRADES)}</div>
+    <div class="opt"><span class="eyebrow">Idioma</span>${chips('lang',['PT','EN','JP'],{PT:'Português',EN:'Inglês',JP:'Japonês'})}</div>
+    <div class="opt" style="display:flex;justify-content:space-between;align-items:center"><span><span class="eyebrow">Quantidade</span><div class="small muted" style="font-weight:600">${d.qty>1?`${d.qty-1} vai para Repetidas`:'Sem repetidas'}</div></span>
+      <span class="stepper"><button data-act="d:qty:-1" aria-label="Menos">−</button><b>${d.qty}</b><button data-act="d:qty:1" aria-label="Mais">+</button></span></div>
+    <div class="actions">
+      ${c.price==null?`<button class="btn ghost" data-act="closesheet">Fechar</button>`:`<button class="btn ghost" data-act="pricego:${c.id}">Ver preços</button>`}
+      <button class="btn primary" data-act="savecard">${had?'Salvar':'Adicionar'}</button>
+      ${had?`<button class="btn danger wide" data-act="d:confirm:1">${UI.trash} Remover do álbum</button>`
+        :`<button class="btn ghost wide" data-act="wish:${c.id}">${DATA.wish.includes(c.id)?'Tirar da lista de desejos':`${UI.heart} Quero esta`}</button>`}
+    </div>`);
+}
+function profileSheet(){
+  const p=S.pdraft;
+  openSheet(`<h4>Editar perfil</h4>
+    <label class="flabel" for="pf-name">Nome de treinador(a)</label>
+    <input class="field" id="pf-name" value="${esc(p.name)}" placeholder="${esc((CLOUD&&CLOUD.me&&CLOUD.me.name)||'Treinador(a)')}" maxlength="30">
+    <span class="flabel">Tipo favorito (cor do avatar)</span>
+    <div class="typepick">${TYPES.map(t=>`<button class="t-${t}" data-act="pd:${t}" aria-pressed="${p.partner===t}" aria-label="${TYPE_NAME[t]}"><svg viewBox="0 0 24 24">${ICON[t]}</svg></button>`).join('')}</div>
+    <div class="actions"><button class="btn ghost" data-act="closesheet">Cancelar</button><button class="btn primary" data-act="saveprofile">Salvar</button></div>`);
+}
+function addSetSheet(){
+  const avail=Object.values(SETBY).filter(s=>!DATA.sets.includes(s.id));
+  openSheet(`<h4>Adicionar coleção</h4><p class="muted small" style="font-weight:600">No app aparecem todas as coleções do Pokémon TCG, da Coleção Básica às mais novas.</p>
+    <div class="sets" style="margin-top:12px">${avail.length?avail.map(s=>`<button class="setrow" data-act="addsetgo:${s.id}"><div class="setlogo" style="background:${s.color}">${s.code}</div>
+      <div><div class="name">${esc(s.name)}</div><div class="meta">${s.year} · ${s.total} cartas</div></div><div class="pct" style="color:var(--accent)">+</div></button>`).join('')
+      :`<div class="empty">Você já acompanha todas as coleções do protótipo.</div>`}</div>`);
+}
+
+/* ===================== AI personalization ===================== */
+let DEMO_FN, DEMO_IMG, AI_MODE='';
+async function getSample(){
+  if(DEMO_FN!==undefined) return DEMO_FN;
+  DEMO_FN=null;
+  try{ if(window.claude&&window.claude.use){ const s=await withTimeout(window.claude.use('sample'),10000); DEMO_FN=(s&&s!=='__timeout')?s:null; } }catch(e){ DEMO_FN=null; }
+  return DEMO_FN;
+}
+async function sampleImages(){
+  if(DEMO_IMG!==undefined) return DEMO_IMG;
+  try{ const l=await DEMO_FN.limits(); DEMO_IMG=!!(l&&l.images); }catch(e){ DEMO_IMG=false; }
+  return DEMO_IMG;
+}
+const SUGGEST=['Comece pela minha lista de desejos','Deixe o app com a cor do tipo Água','Crie um álbum só com Charizards','Álbum com cartas acima de US$ 50','Fichário 4×4','Quero completar a 151 até dezembro','Coloque meu Bulbasaur IR em destaque','Esconda os alertas de preço','Mostrar preços em reais','Quero um modo de batalha'];
+function buildPrompt(text){
+  const cat=CARDS.map(c=>`${c.id}: ${c.name} | ${c.type} | ${c.rar} | ${c.price==null?'sem preço':'US$ '+c.price}${DATA.owned[c.id]?' | tenho':''}`).join('\n');
+  const sets=Object.values(SETBY).map(st=>`${st.id}: ${st.name}${st.custom?' (personalizada, não serve para meta)':''}`).join('\n');
+  const state={home:DATA.layout.home,theme:DATA.layout.theme,grid:DATA.layout.grid,br:DATA.settings.br,smart:DATA.smart.map(a=>a.name),goal:DATA.goal,favorite:DATA.favorite};
+  return `Você é o assistente de personalização do app "Fichário TCG", um álbum de cartas Pokémon. O usuário pede mudanças em português. Você só pode usar as ações abaixo, e o app confere cada uma antes de aplicar.
+Responda SOMENTE com JSON: {"reply":"uma ou duas frases curtas em português do Brasil, sem markdown, dizendo o que vai mudar","actions":[...]}
+
+Ações permitidas:
+- {"op":"set_home","blocks":[...]} define quais blocos aparecem na tela de início e em que ordem. Blocos: value (valor da coleção), alerts (alertas de preço), collections (minhas coleções), wish (lista de desejos), recent (últimas adicionadas), goal (meta), favorite (carta em destaque). Mande sempre a lista final completa, partindo do estado atual.
+- {"op":"set_theme","type":"fire|water|grass|lightning|psychic|dark|fighting|colorless"} muda a cor do app pelo tipo de energia.
+- {"op":"set_grid","cols":3 ou 4} cartas por linha no fichário.
+- {"op":"set_br","on":true ou false} mostra ou esconde preços em reais e lojas do Brasil.
+- {"op":"create_smart_album","name":"...","filter":{"name":"trecho do nome","type":"tipo","rarity":["H","SIR"],"minPrice":número em US$,"maxPrice":número em US$,"set":"id da coleção","owned":"have|miss","lang":"PT|EN|JP"}} cria um álbum que se atualiza sozinho. Use só os campos necessários. Raridades: C comum, U incomum, R rara, H holo, RR rara dupla, IR ilustração rara, SIR ilustração rara especial, HR hiper rara (dourada), P promo. Preços em reais devem ser convertidos para US$ dividindo por ${USD_BRL}.
+- {"op":"delete_smart_album","name":"nome exato de um álbum existente"}
+- {"op":"set_goal","set":"id","deadline":"texto curto, ex.: dezembro"} meta de completar uma coleção.
+- {"op":"set_favorite","card":"id da carta"} carta em destaque na tela de início.
+- {"op":"set_name","name":"..."} nome de treinador(a).
+- {"op":"reset"} volta tela de início, cor e fichário ao padrão.
+- {"op":"feature_request","text":"resumo do pedido"} use quando o pedido não cabe em nenhuma ação (ex.: modo de batalha, trocar fonte, mudar o código). No reply diga que isso ainda não existe e que foi anotado como sugestão.
+
+Regras: nunca invente ids; use só ids das listas. Não use set_home se o usuário não pediu mudança de blocos. Se pedir "minha carta mais valiosa", escolha a de maior preço entre as que ele tem.
+
+Estado atual: ${JSON.stringify(state)}
+Coleções:
+${sets}
+Cartas (id: nome | tipo | raridade | preço | se o usuário tem):
+${cat}
+
+Pedido do usuário (entre <<< e >>>): <<<${text}>>>`;
+}
+function validateActions(arr){
+  if(!Array.isArray(arr)) return [];
+  const out=[];
+  for(const a of arr.slice(0,8)){
+    if(!a||typeof a!=='object') continue;
+    switch(a.op){
+      case 'set_home': if(Array.isArray(a.blocks)) out.push({op:'set_home',blocks:[...new Set(a.blocks.filter(b=>BLOCKS[b]))]}); break;
+      case 'set_theme': if(THEMES[a.type]) out.push({op:'set_theme',type:a.type}); break;
+      case 'set_grid': if(+a.cols===3||+a.cols===4) out.push({op:'set_grid',cols:+a.cols}); break;
+      case 'set_br': out.push({op:'set_br',on:a.on===true||a.on==='true'}); break;
+      case 'create_smart_album': { const sm=sanitizeSmart(a); if(sm) out.push({op:'create_smart_album',...sm}); break; }
+      case 'delete_smart_album': { const hit=typeof a.name==='string'&&DATA.smart.find(x=>norm(x.name)===norm(a.name)); if(hit) out.push({op:'delete_smart_album',name:hit.name}); break; }
+      case 'set_goal': { const g=sanitizeGoal(a); if(g) out.push({op:'set_goal',...g}); break; }
+      case 'set_favorite': if(typeof a.card==='string'&&BY[a.card]) out.push({op:'set_favorite',card:a.card}); break;
+      case 'set_name': if(typeof a.name==='string'&&a.name.trim()) out.push({op:'set_name',name:a.name.trim().slice(0,30)}); break;
+      case 'reset': out.push({op:'reset'}); break;
+      case 'feature_request': if(typeof a.text==='string'&&a.text.trim()) out.push({op:'feature_request',text:a.text.trim().slice(0,200)}); break;
+    }
+  }
+  return out;
+}
+function describeAction(a){
+  switch(a.op){
+    case 'set_home': return 'Tela de início: '+(a.blocks.length?a.blocks.map(b=>BLOCKS[b]).join(' → '):'vazia');
+    case 'set_theme': return `Cor do app: ${TYPE_NAME[a.type]}`;
+    case 'set_grid': return `Fichário com ${a.cols} cartas por linha`;
+    case 'set_br': return a.on?'Mostrar preços em R$ e lojas do Brasil':'Esconder os preços do Brasil';
+    case 'create_smart_album': return `Novo álbum inteligente “${a.name}”: ${describeFilter(a.filter)} (${smartCards(a).length} cartas hoje)`;
+    case 'delete_smart_album': return `Apagar o álbum “${a.name}”`;
+    case 'set_goal': return `Meta: completar ${SETBY[a.set].name}${a.deadline?' até '+a.deadline:''}`;
+    case 'set_favorite': { const c=BY[a.card]; return `Carta em destaque: ${c.name} (${SETBY[c.set].code} ${num(c)})`; }
+    case 'set_name': return `Nome de treinador(a): ${a.name}`;
+    case 'reset': return 'Voltar tela de início, cor e fichário ao padrão';
+    case 'feature_request': return `Sugestão anotada: “${a.text}”`;
+  }
+  return '';
+}
+function localParse(text){
+  const t=norm(text), has=re=>re.test(t), acts=[];
+  const typeWords={water:/\b(agua|azul)\b/,fire:/\b(fogo|vermelh[oa])\b/,grass:/\b(planta|grama|verde)\b/,lightning:/\b(eletric[oa]|amarel[oa]|raio)\b/,psychic:/\b(psiquic[oa]|rox[oa]|lilas)\b/,dark:/\b(sombri[oa]|escur[oa]|noturn[oa]|pret[oa])\b/,fighting:/\b(lutador|marrom|luta)\b/,colorless:/\b(incolor|cinza|neutr[oa])\b/};
+  const blockWords={value:/\bvalor\b/,alerts:/\balertas?\b/,collections:/\bcolec(ao|oes)\b/,wish:/\b(desejos?|wishlist)\b/,recent:/\b(recentes?|ultimas)\b/,goal:/\bmetas?\b/,favorite:/\b(destaque|favorit[ao])\b/};
+  if(has(/\b(padrao|resetar|reset|original)\b/)) return {reply:'Vou voltar a tela de início, a cor e o fichário ao padrão.',actions:[{op:'reset'}]};
+  let typeFound=null; for(const [k,re] of Object.entries(typeWords)) if(re.test(t)){typeFound=k;break}
+  if(has(/\balbum\b/)){
+    const f={};
+    const names=[...new Set(BASE_CARDS.map(c=>c.name.replace(/ ex$/,'')))].sort((a,b)=>b.length-a.length);
+    const nameHit=names.find(n=>t.includes(norm(n)));
+    if(nameHit) f.name=nameHit; else if(typeFound) f.type=typeFound;
+    const rar=[]; if(has(/\bholo/))rar.push('H'); if(has(/ilustra/))rar.push('IR','SIR'); else if(has(/\bsir\b|especial/))rar.push('SIR'); if(has(/dourad|\bgold\b|hiper/))rar.push('HR'); if(has(/\bpromo/))rar.push('P');
+    if(rar.length) f.rarity=[...new Set(rar)];
+    const mMin=t.match(/(acima de|mais de|maior que|a partir de|valendo mais de)\s*(us\$|\$|r\$)?\s*(\d+)\s*(reais)?/);
+    if(mMin) f.minPrice=(mMin[2]==='r$'||mMin[4])?Math.round(+mMin[3]/USD_BRL):+mMin[3];
+    const mMax=t.match(/(abaixo de|menos de|ate)\s*(us\$|\$|r\$)?\s*(\d+)\s*(reais)?/);
+    if(mMax) f.maxPrice=(mMax[2]==='r$'||mMax[4])?Math.round(+mMax[3]/USD_BRL):+mMax[3];
+    const setHit=t.includes('151')?'mew':has(/basica|base set/)?'bs':has(/prismat/)?'pre':null; if(setHit) f.set=setHit;
+    if(has(/japon/)) f.lang='JP';
+    if(has(/\bfalta/)) f.owned='miss'; else if(has(/\b(tenho|minhas|meus)\b/)&&!nameHit) f.owned='have';
+    if(Object.keys(f).length){
+      const RN={H:'Holos',IR:'Ilustrações',SIR:'Ilustrações especiais',HR:'Douradas',P:'Promos',RR:'Raras duplas',R:'Raras',U:'Incomuns',C:'Comuns'};
+      const brl=mMin&&(mMin[2]==='r$'||mMin[4]);
+      let name=nameHit?`Meus ${nameHit}s`:f.type?`Tipo ${TYPE_NAME[f.type]}`:f.minPrice!=null?(brl?`Acima de R$ ${mMin[3]}`:`Acima de US$ ${f.minPrice}`):f.rarity?RN[f.rarity[0]]:f.lang==='JP'?'Japonesas':f.owned==='miss'?'O que falta':f.set?SETBY[f.set].name:'Meu álbum';
+      if(f.owned==='miss'&&f.set&&!nameHit) name=`Falta em ${SETBY[f.set].name}`;
+      return {reply:`Vou criar o álbum “${name}”. Ele se atualiza sozinho quando você adiciona cartas.`,actions:[{op:'create_smart_album',name,filter:f}]};
+    }
+  }
+  if(typeFound&&has(/\b(tema|cor|cores|visual|deix|mud|troc|estilo|app)/)) acts.push({op:'set_theme',type:typeFound});
+  if(has(/4\s*(x|×|por)\s*4|quatro (por|cartas)/)) acts.push({op:'set_grid',cols:4});
+  else if(has(/3\s*(x|×|por)\s*3|tres (por|cartas)/)) acts.push({op:'set_grid',cols:3});
+  if(has(/\b(reais|real|brasil)\b|r\$/)) acts.push({op:'set_br',on:!has(/\b(sem|tir\w*|escond\w*|deslig\w*|remov\w*)\b/)});
+  if(has(/\b(meta|completar)\b/)){
+    const st=t.includes('151')?'mew':has(/basica|base set/)?'bs':has(/prismat/)?'pre':null;
+    const dl=(t.match(/\bate\s+(o fim d[eo] |o final d[eo] )?([a-z0-9]+( de [0-9]{4})?)/)||[])[2];
+    if(st) acts.push({op:'set_goal',set:st,deadline:dl||''});
+  }
+  if(has(/\b(destaque|favorit)/)){
+    const owned=CARDS.filter(c=>c.price!=null);
+    let c=null;
+    if(has(/valios|cara|mais cara/)) c=owned.filter(x=>DATA.owned[x.id]).sort((a,b)=>unitValue(b,DATA.owned[b.id])-unitValue(a,DATA.owned[a.id]))[0];
+    if(!c){ const cands=owned.filter(x=>t.includes(norm(x.name.replace(/ ex$/,'')))); const rw=x=>new RegExp('\\b'+norm(x.rar)+'\\b').test(t); c=cands.find(x=>rw(x)&&DATA.owned[x.id])||cands.find(rw)||cands.find(x=>DATA.owned[x.id])||cands[0]; }
+    if(c) acts.push({op:'set_favorite',card:c.id});
+  }
+  let home=[...DATA.layout.home], touched=false;
+  const hide=has(/\b(escond\w*|tir\w*|remov\w*|ocult\w*|sem|nao quero)\b/);
+  const top=has(/\b(comec\w*|primeiro|topo|em cima|antes|inicio com)\b/);
+  const show=has(/\b(mostr\w*|adicion\w*|coloc\w*|inclu\w*|bot\w*|quero ver|volt\w*)\b/);
+  for(const [b,re] of Object.entries(blockWords)){
+    if(!re.test(t)) continue;
+    if(b==='collections'&&/valor d[ao]s? colec/.test(t)&&!/\b(minhas|as) colec/.test(t)) continue;
+    if((b==='goal'&&acts.some(a=>a.op==='set_goal'))||(b==='favorite'&&acts.some(a=>a.op==='set_favorite'))) continue;
+    if(top){ home=[b,...home.filter(x=>x!==b)]; touched=true; }
+    else if(hide&&!show){ if(home.includes(b)){home=home.filter(x=>x!==b); touched=true;} }
+    else if(show||hide===false){ if(!home.includes(b)){home.push(b); touched=true;} }
+  }
+  if(touched) acts.push({op:'set_home',blocks:home});
+  if(!acts.length) return {reply:'Isso ainda não dá para fazer no app. Anotei como sugestão para as próximas versões.',actions:[{op:'feature_request',text:text.trim().slice(0,200)}]};
+  return {reply:'Preparei estas mudanças. Confira e toque em Aplicar.',actions:acts};
+}
+async function runCustom(text){
+  text=String(text||'').trim(); if(!text||S.thinking) return;
+  S.chat.push({me:true,t:text}); S.thinking=true; S.plan=null; openCustom();
+  let res=null;
+  const s=await getSample();
+  if(s){
+    try{ res=await s.json(buildPrompt(text),{modelTier:'quick',cache:false}); AI_MODE='claude'; }
+    catch(e){ res=null; }
+  }
+  if(!res||typeof res!=='object'){ res=localParse(text); AI_MODE='local'; }
+  let actions=validateActions(res.actions);
+  if(!actions.length&&AI_MODE==='claude'){ const lp=localParse(text); const la=validateActions(lp.actions); if(la.length&&la.some(a=>a.op!=='feature_request')){ res=lp; actions=la; AI_MODE='local'; } }
+  S.thinking=false;
+  S.chat.push({ai:true,t:String(res.reply||'').slice(0,400)||(actions.length?'Preparei estas mudanças:':'Não entendi bem. Pode dizer de outro jeito?')});
+  S.plan=actions.length?actions:null;
+  openCustom();
+}
+function openCustom(){
+  const msgs=S.chat.length?S.chat:[{ai:true,t:'Oi! Diga o que você quer mudar no app. Por exemplo: “comece pela lista de desejos e deixe tudo azul”.'}];
+  openSheet(`<h4 style="display:flex;gap:10px;align-items:center"><span class="b-ai">${UI.spark}</span>Personalizar com IA</h4>
+    <p class="muted small" style="font-weight:600;margin:8px 0 0">Peça em português. A IA mostra o que vai mudar e você decide se aplica. Tudo pode ser desfeito.</p>
+    <div class="chat" id="chatlog">${msgs.map(m=>`<div class="bubble ${m.me?'me':'ai'}">${esc(m.t)}</div>`).join('')}
+      ${S.thinking?`<div class="thinking"><span class="spin" aria-hidden="true"></span>Pensando…</div>`:''}</div>
+    ${S.plan?`<div class="plan"><span class="eyebrow">O que vai mudar</span><ul>${S.plan.map(a=>`<li class="${a.op==='feature_request'?'req':''}">${esc(describeAction(a))}</li>`).join('')}</ul>
+      <div class="actions" style="margin-top:12px"><button class="btn ghost" data-act="cdiscard">Descartar</button><button class="btn primary" data-act="capply">${S.plan.every(a=>a.op==='feature_request')?'Anotar':'Aplicar'}</button></div></div>`:''}
+    <div class="chips">${SUGGEST.map(k=>`<button class="chip" data-act="csug:${esc(k)}">${esc(k)}</button>`).join('')}</div>
+    <form class="ask in-sheet" id="customform">${UI.spark}<input id="cq" name="cq" placeholder="O que você quer mudar?" autocomplete="off" aria-label="Pedido de personalização" ${S.thinking?'disabled':''}><button type="submit" ${S.thinking?'disabled':''}>Enviar</button></form>
+    <p class="fine">${AI_MODE==='claude'?'Interpretado pelo Claude.':AI_MODE==='local'?'O Claude não está disponível aqui, então o app interpretou o pedido sozinho, de forma mais simples.':''}</p>`);
+  const log=document.getElementById('chatlog'); if(log) log.scrollTop=log.scrollHeight;
+}
+function applyActions(acts){
+  if(!acts||!acts.length) return;
+  undoSnap=snapshot();
+  const onlyReq=acts.every(a=>a.op==='feature_request');
+  if(!onlyReq){
+    DATA.history.push({at:Date.now(),layout:JSON.parse(JSON.stringify(DATA.layout)),smart:JSON.parse(JSON.stringify(DATA.smart)),goal:DATA.goal,favorite:DATA.favorite,br:DATA.settings.br});
+    DATA.history=DATA.history.slice(-10);
+  }
+  const ensure=[];
+  for(const a of acts){
+    switch(a.op){
+      case 'set_home': DATA.layout.home=[...a.blocks]; break;
+      case 'set_theme': DATA.layout.theme=a.type; break;
+      case 'set_grid': DATA.layout.grid=a.cols; break;
+      case 'set_br': DATA.settings.br=a.on; break;
+      case 'create_smart_album': DATA.smart=DATA.smart.filter(x=>norm(x.name)!==norm(a.name)); DATA.smart.push({name:a.name,filter:a.filter}); ensure.push('collections'); break;
+      case 'delete_smart_album': DATA.smart=DATA.smart.filter(x=>norm(x.name)!==norm(a.name)); break;
+      case 'set_goal': DATA.goal={set:a.set,deadline:a.deadline}; ensure.push('goal'); break;
+      case 'set_favorite': DATA.favorite=a.card; ensure.push('favorite'); break;
+      case 'set_name': DATA.profile.name=a.name; break;
+      case 'reset': DATA.layout={home:[...DEFAULT_HOME],theme:'fire',grid:3}; break;
+      case 'feature_request': DATA.requests.push(a.text); DATA.requests=DATA.requests.slice(-20); break;
+    }
+  }
+  for(const b of ensure) if(!DATA.layout.home.includes(b)) DATA.layout.home.splice(DATA.layout.home[0]==='value'?1:0,0,b);
+  S.chat.push({ai:true,t:onlyReq?'Anotado! Obrigado pela sugestão.':'Pronto, mudanças aplicadas.'});
+  if(!onlyReq){ S.tab='album'; S.setId=null; S.edit=false; }
+  changed(onlyReq?'Sugestão anotada':'Personalização aplicada', !onlyReq);
+}
+function historySheet(){
+  const h=DATA.history.map((v,i)=>({v,i})).reverse();
+  openSheet(`<h4>Versões anteriores</h4><p class="muted small" style="font-weight:600">Cada vez que você aplica uma personalização, a versão anterior fica guardada aqui. As 10 mais recentes ficam salvas.</p>
+    <div style="margin-top:8px">${h.length?h.map(({v,i})=>{const L=sanitizeLayout(v.layout);return `<div class="ver"><div><div class="t">${esc(new Date(v.at).toLocaleString('pt-BR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}))}</div>
+      <div class="s">Cor ${TYPE_NAME[L.theme]} · ${L.home.map(b=>BLOCKS[b]).join(', ')||'tela vazia'} · ${(v.smart||[]).length} álbum(ns)</div></div>
+      <button class="pill-btn" data-act="restore:${i}">Restaurar</button></div>`}).join(''):`<div class="empty">Nenhuma versão guardada ainda.</div>`}</div>`);
+}
+function restoreVersion(i){
+  const v=DATA.history[i]; if(!v) return;
+  undoSnap=snapshot();
+  DATA.layout=sanitizeLayout(v.layout); DATA.smart=(v.smart||[]).map(sanitizeSmart).filter(Boolean);
+  DATA.goal=sanitizeGoal(v.goal); DATA.favorite=BY[v.favorite]?v.favorite:null; DATA.settings.br=!!v.br;
+  closeSheet(); S.tab='album'; S.setId=null; changed('Versão restaurada');
+}
+function requestsSheet(){
+  openSheet(`<h4>Sugestões anotadas</h4><p class="muted small" style="font-weight:600">Pedidos que a IA ainda não consegue fazer. No app, eles chegam para a equipe e ajudam a decidir o que construir.</p>
+    <div class="list" style="margin-top:10px">${DATA.requests.length?DATA.requests.slice().reverse().map(r=>`<div class="set-li"><span class="t">${esc(r)}</span></div>`).join(''):`<div class="empty">Nenhuma sugestão ainda.</div>`}</div>`);
+}
+function customCardSheet(){
+  const u=S.unk;
+  openSheet(`<h4>Criar coleção personalizada</h4><p class="muted small" style="font-weight:600">Esta carta não está no catálogo oficial. Confira o que a IA leu e corrija se precisar. A coleção fica marcada como “não verificada”.</p>
+  <form id="unkform">
+    <label class="flabel" for="u-set">Nome da coleção</label><input class="field" id="u-set" value="${esc(u.setName)}" maxlength="40">
+    <label class="flabel" for="u-name">Carta</label><input class="field" id="u-name" value="${esc(u.name)}" maxlength="30">
+    <label class="flabel" for="u-num">Número</label><input class="field" id="u-num" value="${esc(u.num)}" maxlength="12">
+    <span class="flabel">Tipo</span>
+    <div class="typepick">${TYPES.map(t=>`<button type="button" class="t-${t}" data-act="utype:${t}" aria-pressed="${u.type===t}" aria-label="${TYPE_NAME[t]}"><svg viewBox="0 0 24 24">${ICON[t]}</svg></button>`).join('')}</div>
+    <div class="actions"><button type="button" class="btn ghost" data-act="closesheet">Cancelar</button><button type="submit" class="btn primary">Criar e adicionar</button></div>
+  </form>`);
+}
+function readUnk(){
+  const g=id=>document.getElementById(id); if(!g('u-set')||!S.unk) return;
+  S.unk.setName=g('u-set').value.trim()||'Minhas cartas extras';
+  S.unk.name=g('u-name').value.trim()||'Carta';
+  S.unk.num=g('u-num').value.trim();
+}
+function createCustom(){
+  const u=S.unk; if(!u) return;
+  undoSnap=snapshot();
+  let st=DATA.customSets.find(x=>norm(x.name)===norm(u.setName));
+  if(!st){
+    st={id:'c'+Date.now().toString(36),name:u.setName.slice(0,40),code:(u.code&&u.setName===DEMO_UNKNOWN.setName?u.code:u.setName).replace(/[^A-Za-z0-9]/g,'').toUpperCase().slice(0,5)||'EXT',year:new Date().getFullYear(),total:'?',color:'linear-gradient(135deg,#5B6474,#2E3440)',custom:true,cards:[]};
+    DATA.customSets.push(st);
+  }
+  let n=(u.num||'').split('/')[0].replace(/[^A-Za-z0-9-]/g,'').slice(0,12)||String(st.cards.length+1);
+  while(st.cards.some(c=>c.num===n)) n+='b';
+  st.cards.push({num:n,name:u.name.slice(0,30),type:u.type,rar:u.rar||'P',price:null,unverified:true});
+  rebuild(DATA.customSets);
+  addOwned(st.id+'-'+n);
+  closeSheet(); S.unk=null;
+  if(S.scan){ S.scan.phase='aim'; S.scan.unknown=null; S.scan.photo=null; }
+  changed(`Coleção “${st.name}” criada`);
+}
+function applyTheme(){
+  const th=THEMES[DATA.layout.theme]||THEMES.fire, el=document.getElementById('screen');
+  el.style.setProperty('--dex',th[0]); el.style.setProperty('--dex-deep',th[1]); el.style.setProperty('--accent',th[0]);
+}
+
+/* ===================== render + events ===================== */
+function renderTabs(){
+  const t=(k,label,icon)=>`<button class="tab" data-act="tab:${k}" ${S.tab===k?'aria-current="page"':''}>${icon}<span>${label}</span></button>`;
+  document.getElementById('tabbar').innerHTML=
+    t('album','Álbum',UI.album)+t('prices','Preços',UI.price)+
+    `<button class="tab scan" data-act="scan" aria-label="Escanear carta"><span class="ball"></span><span>Escanear</span></button>`+
+    t('trades','Trocas',UI.trade)+t('profile','Perfil',UI.user);
+}
+function render(keepScroll){
+  rebuild(DATA.customSets||[]); applyTheme();
+  const v=document.getElementById('view'),top=v.scrollTop;
+  v.innerHTML={album:viewAlbum,prices:viewPrices,trades:viewTrades,profile:viewProfile}[S.tab]();
+  v.scrollTop=keepScroll?top:0;
+  renderTabs(); renderScanner(); renderLogin();
+}
+let tt;
+function toast(m,undo){
+  const t=document.getElementById('toast');
+  t.innerHTML=`<span></span>${undo?'<button data-act="undo">Desfazer</button>':''}`;
+  t.firstChild.textContent=m; t.classList.toggle('act',!!undo); t.classList.add('on');
+  clearTimeout(tt); tt=setTimeout(()=>{t.classList.remove('on','act')},undo?4500:2600);
+}
+function changed(msg,undoable=true){ save(); render(true); toast(msg,undoable); }
+async function copy(text,msg){try{await navigator.clipboard.writeText(text);toast(msg)}catch(e){openSheet(`<h4>Copie o texto</h4><p class="small muted">Selecione e copie.</p><div class="code" tabindex="0">${esc(text)}</div>`)}}
+const priceQuery = id => `${BY[id].name} ${setQ(BY[id])} ${BY[id].rar}`;
+
+document.addEventListener('click',e=>{
+  const a=e.target.closest('[data-act]'); if(!a)return;
+  const [act,...rest]=a.dataset.act.split(':'); const arg=rest.join(':');
+  switch(act){
+    case 'tab': closeSheet(); S.tab=arg; S.edit=false; S.editSets=false; if(arg==='album')S.setId=null; render(); break;
+    case 'set': if(S.editSets)break; S.setId=arg; S.filter='all'; S.edit=false; render(); break;
+    case 'back': S.setId=null; S.edit=false; render(); break;
+    case 'filter': S.filter=arg; render(true); break;
+    case 'seg': S.seg=arg; render(true); break;
+    case 'edit': S.edit=!S.edit; render(true); break;
+    case 'editsets': S.editSets=!S.editSets; render(true); break;
+    case 'quickdel': { undoSnap=snapshot(); delete DATA.owned[arg]; changed(`${BY[arg].name} removida`); break; }
+    case 'quickadd': { undoSnap=snapshot(); addOwned(arg); changed(`${BY[arg].name} adicionada`); break; }
+    case 'clearset': confirmSheet('Esvaziar esta coleção?','Todas as cartas desta coleção saem do álbum. A coleção continua na lista.','Esvaziar','doclearset'); break;
+    case 'doclearset': { undoSnap=snapshot(); CARDS.filter(c=>c.set===S.setId).forEach(c=>delete DATA.owned[c.id]); closeSheet(); changed('Coleção esvaziada'); break; }
+    case 'delset': { const s=SETBY[arg], n=CARDS.filter(c=>c.set===arg&&DATA.owned[c.id]).length;
+      confirmSheet(`Remover ${esc(s.name)}?`,`A coleção sai do fichário${n?` junto com as ${n} cartas que você tem dela`:''}. Você pode desfazer logo depois.`,'Remover','dodelset:'+arg); break; }
+    case 'dodelset': { undoSnap=snapshot(); DATA.sets=DATA.sets.filter(x=>x!==arg); CARDS.filter(c=>c.set===arg).forEach(c=>{delete DATA.owned[c.id]}); DATA.wish=DATA.wish.filter(w=>BY[w].set!==arg); closeSheet(); if(!DATA.sets.length)S.editSets=false; changed('Coleção removida'); break; }
+    case 'addset': addSetSheet(); break;
+    case 'addsetgo': { DATA.sets.push(arg); closeSheet(); changed(`${SETBY[arg].name} adicionada`,false); break; }
+    case 'undo': if(undoSnap){DATA=undoSnap; undoSnap=null; save(); render(true); toast('Desfeito')} break;
+    case 'card': { const o=DATA.owned[arg]; S.draft=Object.assign({id:arg},o?{...o}:{qty:1,cond:DATA.settings.cond,variant:FOIL.has(BY[arg].rar)?'Holo':'Normal',grade:'Sem graduação',lang:DATA.settings.lang}); cardSheet(); break; }
+    case 'd': { const [k,v]=arg.split(':'); if(k==='qty') S.draft.qty=Math.max(1,Math.min(99,S.draft.qty+Number(v))); else if(k==='confirm') S.draft.confirm=v==='1'; else S.draft[k]=v; cardSheet(); break; }
+    case 'savecard': { const {id,confirm,...o}=S.draft; const isNew=!DATA.owned[id]; undoSnap=snapshot(); DATA.owned[id]=o; DATA.wish=DATA.wish.filter(w=>w!==id); if(!DATA.sets.includes(BY[id].set))DATA.sets.push(BY[id].set); closeSheet(); changed(isNew?`${BY[id].name} entrou no álbum`:'Alterações salvas'); break; }
+    case 'removecard': { const id=S.draft.id; undoSnap=snapshot(); delete DATA.owned[id]; closeSheet(); changed(`${BY[id].name} removida do álbum`); break; }
+    case 'wish': { const i=DATA.wish.indexOf(arg); if(i>=0)DATA.wish.splice(i,1); else DATA.wish.push(arg); save(); if(S.draft)cardSheet(); render(true); toast(i>=0?'Removida da lista de desejos':'Adicionada à lista de desejos'); break; }
+    case 'wishdel': { undoSnap=snapshot(); DATA.wish=DATA.wish.filter(w=>w!==arg); changed('Removida da lista de desejos'); break; }
+    case 'dupdel': { undoSnap=snapshot(); const o=DATA.owned[arg]; if(o&&o.qty>1)o.qty-=1; changed(`Uma ${BY[arg].name} a menos`); break; }
+    case 'price': S.tab='prices'; S.q=priceQuery(arg); S.thread=[]; render(); break;
+    case 'pricego': closeSheet(); S.tab='prices'; S.q=priceQuery(arg); S.thread=[]; render(); break;
+    case 'q': S.q=arg; S.thread=[]; render(); break;
+    case 'follow': { const c=findCard(S.q); if(c){S.thread.push({me:true,t:arg},{t:follow(arg,c)}); render(true)} break; }
+    case 'scan': closeSheet(); S.scan={phase:'aim',batch:false,queue:[],result:null,photo:null,live:false}; renderScanner(); startCamera(); break;
+    case 'scanclose': S.scan=null; stopCamera(); renderScanner(); break;
+    case 'capture': capture(); break;
+    case 'batch': S.scan.batch=!S.scan.batch; S.scan.phase='aim'; S.scan.result=null; renderScanner(); break;
+    case 'shoot': shoot(); break;
+    case 'rescan': S.scan.phase='aim'; S.scan.result=null; S.scan.unknown=null; S.scan.photo=null; renderScanner(); break;
+    case 'pickphoto': document.getElementById('photo').click(); break;
+    case 'scanadd': { const id=S.scan.result; undoSnap=snapshot(); addOwned(id); S.scan.phase='aim'; S.scan.result=null; S.scan.photo=null; changed(`${BY[id].name} entrou no álbum`); break; }
+    case 'batchadd': { const n=S.scan.queue.length; undoSnap=snapshot(); S.scan.queue.forEach(addOwned); S.scan=null; stopCamera(); changed(`${n} cartas adicionadas ao álbum`); break; }
+    case 'toast': toast(arg); break;
+    case 'cyclecond': { const ks=Object.keys(COND); DATA.settings.cond=ks[(ks.indexOf(DATA.settings.cond)+1)%ks.length]; save(); render(true); break; }
+    case 'cyclelang': { const ks=['PT','EN','JP']; DATA.settings.lang=ks[(ks.indexOf(DATA.settings.lang)+1)%3]; save(); render(true); break; }
+    case 'editprofile': S.pdraft={...DATA.profile}; profileSheet(); break;
+    case 'pd': S.pdraft.name=document.getElementById('pf-name').value; S.pdraft.partner=arg; profileSheet(); break;
+    case 'saveprofile': { DATA.profile={name:document.getElementById('pf-name').value.trim().slice(0,30),partner:S.pdraft.partner}; closeSheet(); changed('Perfil atualizado',false); break; }
+    case 'export': { const rows=[['colecao','numero','carta','raridade','quantidade','estado','variante','graduacao','idioma','valor_usd']];
+      for(const[id,o]of Object.entries(DATA.owned)){const c=BY[id];if(c)rows.push([SETBY[c.set].name,c.num,c.name,RAR_NAME[c.rar],o.qty,o.cond,o.variant,o.grade,o.lang,(unitValue(c,o)*o.qty).toFixed(2)])}
+      const csv=rows.map(r=>r.map(x=>/[",]/.test(String(x))?`"${String(x).replace(/"/g,'""')}"`:x).join(',')).join('\n');
+      S._csv=csv;
+      openSheet(`<h4>Exportar planilha</h4><p class="small muted" style="font-weight:600">No app isto vira um arquivo .csv para abrir no Numbers, Excel ou Google Planilhas.</p><div class="code" tabindex="0">${esc(csv)}</div>
+        <div class="actions"><button class="btn ghost" data-act="closesheet">Fechar</button><button class="btn primary" data-act="copycsv">Copiar CSV</button></div>`); break; }
+    case 'copycsv': copy(S._csv,'CSV copiado'); break;
+    case 'closesheet': closeSheet(); break;
+    case 'sharelist': { const want=DATA.wish.map(id=>BY[id]).filter(Boolean), dup=Object.entries(DATA.owned).filter(([,o])=>o.qty>1);
+      const txt=`Minha lista do Fichário TCG\n\nQuero:\n${want.map(c=>`• ${c.name} ${RAR[c.rar]} (${SETBY[c.set].code} ${num(c)})`).join('\n')||'—'}\n\nTenho para trocar:\n${dup.map(([id,o])=>`• ${BY[id].name} ${RAR[BY[id].rar]} ×${o.qty-1} (${o.cond})`).join('\n')||'—'}`;
+      copy(txt,'Lista copiada. É só colar no WhatsApp'); break; }
+    case 'reset': confirmSheet('Apagar a coleção?',`Saem todas as cartas, coleções e desejos${CLOUD?', aqui e na nuvem':''}. Você pode desfazer logo depois.`,'Apagar tudo','doreset'); break;
+    case 'doreset': { undoSnap=snapshot(); DATA={...DATA,owned:{},wish:[],sets:[]}; closeSheet(); S.setId=null; changed('Coleção apagada'); break; }
+    case 'syncnow': if(CLOUD){dirty=true;SYNC='saving';paintSync();flush().then(()=>render(true))} break;
+    case 'smart': if(S.editSets)break; S.setId='smart:'+arg; S.filter='all'; S.edit=false; render(); break;
+    case 'delsmart': { const a=DATA.smart[+arg]; if(a) confirmSheet(`Apagar o álbum ${esc(a.name)}?`,'Só o álbum some. As cartas continuam na sua coleção.','Apagar','dodelsmart:'+arg); break; }
+    case 'dodelsmart': { undoSnap=snapshot(); DATA.smart.splice(+arg,1); closeSheet(); S.setId=null; if(!DATA.smart.length&&!DATA.sets.length)S.editSets=false; changed('Álbum apagado'); break; }
+    case 'custom': openCustom(); break;
+    case 'csug': runCustom(arg); break;
+    case 'capply': { const p=S.plan; S.plan=null; closeSheet(); applyActions(p); break; }
+    case 'cdiscard': S.plan=null; S.chat.push({ai:true,t:'Tudo bem, nada foi alterado.'}); openCustom(); break;
+    case 'history': historySheet(); break;
+    case 'restore': restoreVersion(+arg); break;
+    case 'layoutreset': applyActions([{op:'reset'}]); break;
+    case 'requests': requestsSheet(); break;
+    case 'newcustom': if(S.scan&&S.scan.unknown){ S.unk={...S.scan.unknown}; customCardSheet(); } break;
+    case 'utype': readUnk(); if(S.unk){ S.unk.type=arg; customCardSheet(); } break;
+    /* auth */
+    case 'login': S.login=true; S.loginStep='choose'; renderLogin(); break;
+    case 'auth': doLogin(arg); break;
+    case 'emailstart': S.loginStep='email'; S.emailMode='login'; renderLogin(); break;
+    case 'emailmode': S.emailMode=S.emailMode==='signup'?'login':'signup'; renderLogin(); break;
+    case 'forgot': { const el=document.getElementById('lg-err'); el.textContent='No app você receberá um link para criar uma senha nova.'; break; }
+    case 'loginback': S.loginStep='choose'; renderLogin(); break;
+    case 'guest': AUTH={provider:'',cloud:false}; ls.set('fichario-auth',AUTH); S.login=false; render(); toast('Sua coleção fica só neste aparelho'); break;
+    case 'logout': confirmSheet('Sair da conta?','Sua coleção continua salva na nuvem. Para ver de novo, é só entrar com a mesma conta.','Sair','dologout'); break;
+    case 'dologout': { closeSheet(); CLOUD=null; SYNC='local'; AUTH=null; ls.del('fichario-auth'); DATA=normalize(ls.get('fichario-guest')||DEMO()); S.tab='album'; S.setId=null; S.login=true; S.loginStep='choose'; render(); break; }
+    case 'delaccount': confirmSheet('Excluir conta?','A coleção salva na nuvem é apagada para sempre. Isso não pode ser desfeito.','Excluir','dodelaccount'); break;
+    case 'dodelaccount': { closeSheet(); const ref=CLOUD&&CLOUD.ref; CLOUD=null; SYNC='local'; AUTH=null; ls.del('fichario-auth');
+      (ref?ref.delete():Promise.resolve()).then(()=>toast('Conta excluída'),()=>toast('Não consegui apagar da nuvem. Tente de novo.'));
+      DATA=normalize(ls.get('fichario-guest')||DEMO()); S.tab='album'; S.login=true; S.loginStep='choose'; render(); break; }
+  }
+});
+document.getElementById('scrim').addEventListener('click',closeSheet);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!document.getElementById('sheet').hidden)closeSheet();else if(S.scan){S.scan=null;stopCamera();renderScanner()}}});
+document.addEventListener('submit',e=>{
+  e.preventDefault();
+  if(e.target.id==='customform'){const v=e.target.cq.value.trim(); if(v) runCustom(v); return}
+  if(e.target.id==='unkform'){readUnk(); createCustom(); return}
+  if(e.target.id==='askform'){const v=e.target.q.value.trim();if(v){S.q=v;S.thread=[];render()}}
+  if(e.target.id==='emailform'){
+    const em=document.getElementById('lg-email').value.trim(), pw=document.getElementById('lg-pass').value, nm=document.getElementById('lg-name');
+    const err=document.getElementById('lg-err');
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){err.textContent='Digite um e-mail válido, como voce@exemplo.com.';return}
+    if(pw.length<6){err.textContent='A senha precisa ter pelo menos 6 caracteres.';return}
+    doLogin('email',em,nm?nm.value.trim().slice(0,30):'');
+  }
+});
+document.addEventListener('change',e=>{
+  const k=e.target.dataset&&e.target.dataset.set;
+  if(k){DATA.settings[k]=e.target.checked;save();render(true);
+    if(k==='br')toast(e.target.checked?'Preços em R$ e lojas do Brasil ativados':'Preços do Brasil desligados');}
+  if(e.target.id==='apikey'){e.target.value='';toast('O protótipo não guarda a chave. No app ela fica no Keychain')}
+  if((e.target.id==='photo'||e.target.id==='camera')&&e.target.files[0]&&S.scan){const file=e.target.files[0];const r=new FileReader();r.onload=()=>{if(!S.scan)return;S.scan.photo=r.result;renderScanner();identifyPhoto(file)};r.readAsDataURL(file);e.target.value=''}
+});
+
+render();
+if(AUTH&&AUTH.cloud){ connectCloud().then(ok=>{ if(!ok){AUTH.cloud=false; ls.set('fichario-auth',AUTH); toast('Sem conexão com a nuvem. Mostrando os dados deste aparelho.')} render(true); }); }
+</script>
+
+</body>
+</html>

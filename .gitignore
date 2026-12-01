@@ -21,4 +21,4 @@ npm-debug.log*
 *.xcodeproj/
 xcuserdata/
 DerivedData/
-App/GoogleService-Info.plist
+legado/ios-swiftui/App/GoogleService-Info.plist

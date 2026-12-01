@@ -120,7 +120,7 @@ const web = http.createServer((req, res) => {
 
   // Desejos virou tela própria
   await page.getByText('Minha lista de desejos e repetidas').click();
-  await page.getByText('Desejos e repetidas').waitFor();
+  await page.getByText('Desejos e repetidas', { exact: true }).waitFor();
   ok(true, 'tela de desejos e repetidas abre pela aba Trocas');
   ok(!(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)), 'sem rolagem lateral');
 
