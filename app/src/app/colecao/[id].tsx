@@ -9,10 +9,11 @@ import * as C from '../../core/collection';
 import { Card, CardSet, collectible } from '../../core/models';
 import { money, numberLess } from '../../core/text';
 import { useStore } from '../../lib/store';
+import { PrecisaConta } from '../../components/PrecisaConta';
 
 type Filter = 'all' | 'have' | 'miss';
 
-export default function SetBinder() {
+function SetBinderConteudo() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data, change, loadSet, catalogSets } = useStore();
   const { bg, muted, top } = useTheme();
@@ -81,4 +82,10 @@ export default function SetBinder() {
       </View>
     </ScrollView>
   );
+}
+
+/** Sem conta só dá para consultar cartas: esta tela salva no álbum, então pede para entrar. */
+export default function SetBinder() {
+  const { consulta } = useStore();
+  return consulta ? <PrecisaConta titulo="Fichário da coleção" texto="O fichário mostra as cartas que você tem e as que faltam. Para isso, precisa de uma conta." voltar /> : <SetBinderConteudo />;
 }

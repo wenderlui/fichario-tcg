@@ -74,11 +74,11 @@ export default function SignIn() {
                 </Pressable>
               )}
               <Button kind="ghost" icon="mail" title="Entrar com e-mail" disabled={!supabaseConfigured} onPress={() => { setMode('signin'); setError(null); }} />
-              <Pressable accessibilityRole="button" onPress={() => { setGuest(true); router.replace('/'); }} style={{ alignSelf: 'center', padding: 8 }}>
-                <Text style={{ color: muted, fontWeight: '800', textDecorationLine: 'underline' }}>Usar sem conta</Text>
+              <Pressable accessibilityRole="button" onPress={() => { setGuest(true); router.replace(supabaseConfigured ? '/precos' : '/'); }} style={{ alignSelf: 'center', padding: 8 }}>
+                <Text style={{ color: muted, fontWeight: '800', textDecorationLine: 'underline' }}>{supabaseConfigured ? 'Só consultar cartas (sem conta)' : 'Usar sem conta'}</Text>
               </Pressable>
               <T size={12} muted style={{ textAlign: 'center' }}>
-                {supabaseConfigured ? 'É a mesma conta do site de trocas da galera. Sem conta, a coleção fica só neste aparelho e vai junto quando você entrar.'
+                {supabaseConfigured ? 'É a mesma conta do site de trocas da galera. Sem conta, você só consulta cartas e preços: para montar o álbum, entre.'
                   : 'O login ainda não foi configurado neste app (falta o Supabase). Você pode usar sem conta.'}
               </T>
             </>

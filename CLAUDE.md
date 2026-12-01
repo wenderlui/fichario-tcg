@@ -5,7 +5,7 @@ Responda e escreva textos de interface em **português do Brasil**.
 
 ## Estrutura
 - `supabase/schema.sql` — tabelas `profiles`, `trade_cards`, `trade_requests`, `fichario_state`, RLS e triggers (inclusive a trava de status dos pedidos). Teste em `supabase/test-schema.sql`. Mudanças no banco: edite este arquivo de forma idempotente (`if not exists`, `drop policy if exists`).
-- `web/` — Next.js 15 (App Router, TypeScript), `@supabase/ssr`. Páginas: `/` (galera + busca "quem tem"), `/entrar`, `/perfil/[username]`, `/minhas-cartas`, `/trocas`. API: `/api/cartas?q=` (busca na TCGdex).
+- `web/` — Next.js 15 (App Router, TypeScript), `@supabase/ssr`. Páginas: `/cartas` (consulta aberta sem conta), `/` (galera + busca "quem tem"), `/entrar`, `/perfil/[username]`, `/minhas-cartas`, `/trocas`. API: `/api/cartas?q=` (busca na TCGdex).
 - `app/` — app Expo SDK 58 (web, iOS e Android), expo-router em `src/app/`. Abas: Álbum, Preços, Escanear, Trocas, Perfil. A lógica pura fica em `src/core/` (com testes em `test/`, vitest); o banco e o login em `src/lib/` (`store.tsx`, `trades.ts`). A coleção vai para a tabela `fichario_state`; as trocas usam `trade_cards` e `trade_requests`, iguais ao site.
 - `docs/` — GitHub Pages: `index.html` (início), `app/` (build web do app, gerado — veja `app/README.md`), `prototipos/`.
 - `legado/ios-swiftui/` — primeira versão, só iPhone (SwiftUI + Firebase). Guardada como referência; o app principal é o `app/`.
@@ -26,4 +26,5 @@ Os comandos do bot aparecem também na tela `app/src/app/bot.tsx`: ao mudar um c
 - Nunca colocar a chave `service_role` no site nem no app; ela só fica no `.env` do bot.
 - No app, a chave do Claude é de cada usuário e fica só no aparelho (expo-secure-store).
 - A pasta `bot/auth/` guarda a sessão do WhatsApp — não versionar.
+- Sem conta, app e site só consultam cartas: nada do álbum é salvo (`change()` no `app/src/lib/store.tsx`, `middleware.ts` no site).
 - Ao mudar o app, gere de novo `docs/app` (comando no `app/README.md`) para o link do GitHub Pages ficar em dia.

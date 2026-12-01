@@ -11,10 +11,11 @@ import { Card } from '../core/models';
 import { headlineUSD } from '../core/pricing';
 import { money } from '../core/text';
 import { useStore } from '../lib/store';
+import { PrecisaConta } from '../components/PrecisaConta';
 
 type Seg = 'want' | 'dup';
 
-export default function Wishes() {
+function WishesConteudo() {
   const { data, change, show } = useStore();
   const { bg, surface, line, muted } = useTheme();
   const [seg, setSeg] = useState<Seg>('want');
@@ -76,4 +77,10 @@ export default function Wishes() {
       </View>
     </ScrollView>
   );
+}
+
+/** Sem conta só dá para consultar cartas: esta tela salva no álbum, então pede para entrar. */
+export default function Wishes() {
+  const { consulta } = useStore();
+  return consulta ? <PrecisaConta titulo="Desejos e repetidas" texto="A lista de desejos e as repetidas ficam na sua conta." voltar /> : <WishesConteudo />;
 }

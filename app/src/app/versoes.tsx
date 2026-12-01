@@ -7,8 +7,9 @@ import { Row, T, useTheme } from '../components/ui';
 import { BLOCK_NAME, TYPE_NAME } from '../core/models';
 import { restore } from '../core/personalization';
 import { useStore } from '../lib/store';
+import { PrecisaConta } from '../components/PrecisaConta';
 
-export default function Versions() {
+function VersionsConteudo() {
   const { data, change } = useStore();
   const { bg, surface, line, muted, top } = useTheme();
   const insets = useSafeAreaInsets();
@@ -35,4 +36,10 @@ export default function Versions() {
       ))}
     </ScrollView>
   );
+}
+
+/** Sem conta só dá para consultar cartas: esta tela salva no álbum, então pede para entrar. */
+export default function Versions() {
+  const { consulta } = useStore();
+  return consulta ? <PrecisaConta titulo="Versões anteriores" texto="As versões da personalização ficam na sua conta." voltar /> : <VersionsConteudo />;
 }

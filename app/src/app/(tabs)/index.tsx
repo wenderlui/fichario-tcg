@@ -13,6 +13,7 @@ import { headlineUSD } from '../../core/pricing';
 import { money } from '../../core/text';
 import { useStore } from '../../lib/store';
 import { FIXED } from '../../lib/theme';
+import { PrecisaConta } from '../../components/PrecisaConta';
 
 
 const openCard = (c: TCard) => router.push({ pathname: '/carta/[id]', params: { id: c.id } });
@@ -137,7 +138,7 @@ function Collections() {
   );
 }
 
-export default function Album() {
+function AlbumConteudo() {
   const { data, change } = useStore();
   const { top, bg } = useTheme();
   const home = data.layout.home;
@@ -219,4 +220,10 @@ export default function Album() {
       </View>
     </ScrollView>
   );
+}
+
+/** Sem conta só dá para consultar cartas: esta tela salva no álbum, então pede para entrar. */
+export default function Album() {
+  const { consulta } = useStore();
+  return consulta ? <PrecisaConta titulo="Monte o seu álbum" texto="Com uma conta, você monta o fichário das suas coleções, vê quanto ele vale e acessa de qualquer aparelho." /> : <AlbumConteudo />;
 }

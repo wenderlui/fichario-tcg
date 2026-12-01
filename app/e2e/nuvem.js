@@ -63,6 +63,18 @@ const CARD = { id: 'sv03.5-199', setId: 'sv03.5', number: '199', name: 'Charizar
   await page.goto('http://localhost:8089/');
   await page.getByText('Charizard ex').first().waitFor({ timeout: 15000 }).then(() => ok(true, 'a carta da nuvem aparece no app')).catch(() => ok(false, 'a carta da nuvem aparece no app'));
 
+  // Muda e recarrega na hora (antes de dar tempo de salvar na nuvem): a mudança não pode sumir
+  await page.goto('http://localhost:8089/personalizar');
+  await page.getByLabel('Pedido de personalização').fill('Fichário 4×4');
+  await page.getByLabel('Enviar').click();
+  await page.getByRole('button', { name: 'Aplicar' }).click();
+  await page.reload();
+  await page.getByText('Pedido de personalização').first().waitFor({ timeout: 20000 }).catch(() => {});
+  const fim2 = Date.now() + 20000;
+  while (Date.now() < fim2 && fake.db.fichario_state[0]?.state?.layout?.grid !== 4) await page.waitForTimeout(500);
+  ok(fake.db.fichario_state[0]?.state?.layout?.grid === 4, 'mudança feita logo antes de recarregar chega na nuvem');
+  ok(!!fake.db.fichario_state[0]?.state?.owned?.[CARD.id], 'e o Charizard ex continua salvo');
+
   console.log('erros no console:', errors.length ? errors : 'nenhum');
   console.log('FALHAS:', fails);
   await browser.close(); web.close(); fake.server.close();

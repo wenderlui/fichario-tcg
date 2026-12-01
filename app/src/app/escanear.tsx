@@ -17,6 +17,7 @@ import { ScanOutcome } from '../core/scan';
 import { money } from '../core/text';
 import { useStore } from '../lib/store';
 import { FIXED } from '../lib/theme';
+import { PrecisaConta } from '../components/PrecisaConta';
 
 /** Reduz para no máximo 1.500 px de largura e devolve o JPEG em base64. */
 async function prepare(uri: string, width: number): Promise<string | null> {
@@ -31,7 +32,7 @@ async function prepare(uri: string, width: number): Promise<string | null> {
   }
 }
 
-export default function Scanner() {
+function ScannerConteudo() {
   const { identify, change, claudeKey, data, show } = useStore();
   const { surface, text, muted, top } = useTheme();
   const insets = useSafeAreaInsets();
@@ -195,4 +196,10 @@ export default function Scanner() {
       </Row>
     </View>
   );
+}
+
+/** Sem conta só dá para consultar cartas: esta tela salva no álbum, então pede para entrar. */
+export default function Scanner() {
+  const { consulta } = useStore();
+  return consulta ? <PrecisaConta titulo="Escanear cartas" texto="Escanear guarda a carta no seu álbum, então precisa de uma conta." voltar /> : <ScannerConteudo />;
 }

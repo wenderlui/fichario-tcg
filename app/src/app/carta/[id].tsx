@@ -35,7 +35,7 @@ function Options<K extends string>({ title, keys, names, value, onChange, captio
 export default function CardSheet() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const store = useStore();
-  const { data, change, lookupCard, fetchCard, account, putForTrade, show } = store;
+  const { data, change, lookupCard, fetchCard, account, putForTrade, show, consulta, setGuest } = store;
   const { bg, line, muted } = useTheme();
   const insets = useSafeAreaInsets();
   const initial = lookupCard(id);
@@ -97,6 +97,14 @@ export default function CardSheet() {
         </View>
       </Row>
 
+      {consulta ? (
+        <Box style={{ gap: 10 }}>
+          <T size={15} weight="700">Quer guardar esta carta?</T>
+          <T size={13} muted>Com uma conta você põe a carta no seu álbum, na lista de desejos ou para troca com a galera.</T>
+          <Button icon="log-in-outline" title="Entrar para salvar" onPress={() => { setGuest(false); router.push('/entrar'); }} />
+        </Box>
+      ) : (
+        <>
       <Options title="Estado" keys={CONDITIONS} names={Object.fromEntries(CONDITIONS.map((c) => [c, c])) as any} value={draft.condition}
         onChange={(condition) => setDraft({ ...draft, condition })} caption={CONDITION_NAME[draft.condition]} />
       <Options title="Variante" keys={['normal', 'holo', 'reverse', 'first'] as Variant[]} names={VARIANT_NAME} value={draft.variant} onChange={(variant) => setDraft({ ...draft, variant })} />
@@ -132,6 +140,8 @@ export default function CardSheet() {
           }} />
         )}
       </View>
+        </>
+      )}
 
       {card.prices && (
         <View style={{ gap: 10 }}>

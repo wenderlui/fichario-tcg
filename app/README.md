@@ -30,6 +30,11 @@ Versão para testar no navegador: https://wenderlui.github.io/fichario-tcg/app/
 
 A chave do Claude (para escanear e personalizar) é de cada pessoa: ela salva a própria chave no Perfil, e a chave fica só no aparelho.
 
+## Sem conta: só consulta
+
+Sem conta, a pessoa busca cartas e vê preços (aba Preços e a tela da carta). Álbum, escanear, desejos, personalização e trocas pedem para entrar: as telas mostram "Precisa de uma conta" e nada do álbum é salvo. A regra fica no `change()` do `src/lib/store.tsx`; só ajustes de consulta, como preços em reais, passam (`{ semConta: true }`).
+Sem Supabase configurado (testes locais), o app funciona inteiro no aparelho.
+
 ## Abas
 
 Álbum · Preços · Escanear · **Trocas** · Perfil. Na aba Trocas:
@@ -43,7 +48,7 @@ A chave do Claude (para escanear e personalizar) é de cada pessoa: ela salva a 
 
 - `npm test`: regras do app (coleção, preços, personalização, trocas).
 - `npm run typecheck` e `npm run lint`.
-- `npm run e2e`: abre o app num navegador e faz uma troca inteira contra um Supabase falso, sem internet.
+- `npm run e2e`: no navegador, contra um Supabase falso: troca inteira, nuvem fora do ar sem perder cartas, personalização (pedidos estranhos, desfazer, Claude travado) e o modo sem conta (só consulta).
 - `npm run e2e:album`: álbum, preços, personalização e scan com a TCGdex de verdade (precisa de internet).
 
 ## Pastas

@@ -8,8 +8,9 @@ import { follow } from '../core/collection';
 import { collectible } from '../core/models';
 import { fold } from '../core/text';
 import { useStore } from '../lib/store';
+import { PrecisaConta } from '../components/PrecisaConta';
 
-export default function AddSet() {
+function AddSetConteudo() {
   const { catalogSets, loadSets, change, data } = useStore();
   const { bg, surface, line, sunk, text, muted, top } = useTheme();
   const insets = useSafeAreaInsets();
@@ -44,4 +45,10 @@ export default function AddSet() {
       )}
     </View>
   );
+}
+
+/** Sem conta só dá para consultar cartas: esta tela salva no álbum, então pede para entrar. */
+export default function AddSet() {
+  const { consulta } = useStore();
+  return consulta ? <PrecisaConta titulo="Seguir uma coleção" texto="As coleções que você segue ficam no seu álbum, que precisa de uma conta." voltar /> : <AddSetConteudo />;
 }

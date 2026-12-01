@@ -30,7 +30,9 @@ export type Plan = { reply: string; actions: P.Action[]; viaClaude: boolean };
 type Store = {
   ready: boolean;
   data: AppData;
-  change: (message: string | null, edit: (d: AppData) => AppData, undoable?: boolean) => void;
+  change: (message: string | null, edit: (d: AppData) => AppData, undoable?: boolean, opts?: { semConta?: boolean }) => void;
+  /** Sem conta (com login disponível): só consulta cartas; nada do álbum é salvo. */
+  consulta: boolean;
   undo: () => void;
   toast: Toast | null;
   show: (text: string, undo?: boolean) => void;
@@ -77,6 +79,8 @@ export const useStore = () => {
 };
 
 const localKey = (uid: string | null) => `fichario:data:${uid ?? 'convidado'}`;
+/** Marca que há mudança deste aparelho ainda não enviada para a nuvem (sobrevive a fechar o app). */
+const pendingKey = (uid: string) => `fichario:pendente:${uid}`;
 const authMessage = (m: string) =>
   /invalid login/i.test(m) ? 'E-mail ou senha incorretos.'
   : /already registered|already exists/i.test(m) ? 'Já existe uma conta com esse e-mail. Toque em Entrar.'
@@ -139,7 +143,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     retries.current = 0;
-    if (dataRef.current === d) dirty.current = false;
+    if (dataRef.current === d) { dirty.current = false; AsyncStorage.removeItem(pendingKey(uid)).catch(() => {}); }
     setSync('saved');
   }, [retryLater]);
 
@@ -148,13 +152,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     AsyncStorage.setItem(localKey(uid), JSON.stringify(d)).catch(() => {});
     if (uid) {
       dirty.current = true;
+      AsyncStorage.setItem(pendingKey(uid), '1').catch(() => {});
       setSync('saving');
       if (saveTimer.current) clearTimeout(saveTimer.current);
       saveTimer.current = setTimeout(() => pushCloud(dataRef.current, uid), 900);
     }
   }, [pushCloud]);
 
-  const change = useCallback((message: string | null, edit: (d: AppData) => AppData, undoable = true) => {
+  const change = useCallback((message: string | null, edit: (d: AppData) => AppData, undoable = true, opts?: { semConta?: boolean }) => {
+    // Sem conta só dá para consultar: álbum, desejos e personalização precisam de conta.
+    // (Só ajustes de consulta, como preços em reais, passam com semConta.)
+    if (supabase && !accountRef.current && !opts?.semConta) { show('Entre na sua conta para salvar 🙂'); return; }
     const before = dataRef.current;
     const after = edit(before);
     if (after === before || JSON.stringify(after) === JSON.stringify(before)) return;
@@ -226,10 +234,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const acc: Account = { id: user.id, email: user.email ?? null, name: prof?.display_name ?? user.user_metadata?.full_name ?? null,
       username: prof?.username ?? null, provider: user.app_metadata?.provider ?? 'email' };
     accountRef.current = acc; setAccount(acc); setGuestState(false); AsyncStorage.setItem('fichario:guest', '0').catch(() => {});
-    cloudReady.current = false; dirty.current = false; retries.current = 0;
+    cloudReady.current = false; retries.current = 0;
     if (retryTimer.current) clearTimeout(retryTimer.current);
     const cached = await loadLocal(user.id);
     if (cached) replace(cached);
+    // Mudança feita antes de fechar o app e que não chegou a ir para a nuvem: não pode ser apagada pela nuvem.
+    dirty.current = !!cached && (await AsyncStorage.getItem(pendingKey(user.id)).catch(() => null)) === '1';
     await loadRemote(user.id, acc, cached);
   }, [loadLocal, loadRemote, replace]);
 
@@ -442,7 +452,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [loadTradeCards]);
 
   const value: Store = {
-    ready, data, change, undo, toast, show, account, guest, setGuest, sync, syncNow, signOut, deleteCloudData,
+    ready, data, change, consulta: !!supabase && !account, undo, toast, show, account, guest, setGuest, sync, syncNow, signOut, deleteCloudData,
     signInEmail, signUpEmail, resetPassword, signInOAuth, tcg, catalogSets, loadSets, setCards, loadSet, remember, lookupCard,
     fetchCard, pool, claudeKey, saveClaudeKey, identify, plan, applyPlan, tradeCards, loadTradeCards, putForTrade, removeTradeCard,
   };

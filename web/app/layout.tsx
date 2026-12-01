@@ -33,6 +33,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             {user ? (
               <nav>
                 <Link href="/">Galera</Link>
+                <Link href="/cartas">Consultar</Link>
                 <Link href="/minhas-cartas">Minhas cartas</Link>
                 <Link href="/trocas">Trocas</Link>
                 {username && <Link href={`/perfil/${username}`}>Meu perfil</Link>}
@@ -42,6 +43,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               </nav>
             ) : (
               <nav>
+                <Link href="/cartas">Consultar cartas</Link>
                 <Link href="/entrar">Entrar</Link>
               </nav>
             )}

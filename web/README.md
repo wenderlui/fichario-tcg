@@ -3,7 +3,7 @@
 Cada um cria a conta, cadastra as cartas que tem para troca, vê o perfil dos outros e manda pedidos de troca.
 Usa o mesmo banco do app e do bot (veja [`../supabase`](../supabase)).
 
-Páginas: `/` (galera e busca "quem tem"), `/entrar`, `/perfil/[usuario]`, `/minhas-cartas` e `/trocas`.
+Páginas: `/cartas` (consulta de preços, **aberta sem conta**), `/` (galera e busca "quem tem"), `/entrar`, `/perfil/[usuario]`, `/minhas-cartas` e `/trocas`. Sem conta, só `/cartas` e `/entrar` abrem; `/` leva para `/cartas` e o resto para `/entrar`.
 
 ## Colocar no ar (Vercel, grátis)
 

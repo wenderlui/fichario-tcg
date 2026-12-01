@@ -9,6 +9,7 @@ import { cardById, setById } from '../core/collection';
 import { describe, isRequest } from '../core/personalization';
 import { Plan, useStore } from '../lib/store';
 import { FIXED } from '../lib/theme';
+import { PrecisaConta } from '../components/PrecisaConta';
 
 const SUGGESTIONS = ['Comece pela minha lista de desejos', 'Deixe o app com a cor do tipo Água', 'Crie um álbum só com Charizards',
   'Álbum com cartas acima de US$ 50', 'Fichário 4×4', 'Quero completar a 151 até dezembro', 'Coloque minha carta mais valiosa em destaque',
@@ -16,7 +17,7 @@ const SUGGESTIONS = ['Comece pela minha lista de desejos', 'Deixe o app com a co
 
 type Msg = { me: boolean; text: string };
 
-export default function Personalize() {
+function PersonalizeConteudo() {
   const { plan, applyPlan, data, lookupCard, claudeKey } = useStore();
   const { bg, surface, sunk, text, muted, top } = useTheme();
   const insets = useSafeAreaInsets();
@@ -95,4 +96,10 @@ export default function Personalize() {
       </Row>
     </KeyboardAvoidingView>
   );
+}
+
+/** Sem conta só dá para consultar cartas: esta tela salva no álbum, então pede para entrar. */
+export default function Personalize() {
+  const { consulta } = useStore();
+  return consulta ? <PrecisaConta titulo="Personalizar o app" texto="A personalização fica salva na sua conta (cor, fichário, tela de início, álbuns e meta)." voltar /> : <PersonalizeConteudo />;
 }

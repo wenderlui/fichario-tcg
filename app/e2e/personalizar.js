@@ -4,6 +4,7 @@ const { chromium } = require('playwright');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const fake = require('./supabase-falso');
 
 const DIST = path.resolve(__dirname, '..', 'dist-e2e');
 let fails = 0;
@@ -26,6 +27,7 @@ async function pedir(page, texto) {
 
 (async () => {
   await new Promise((r) => web.listen(8089, r));
+  await new Promise((r) => fake.server.listen(8090, r));
   const browser = await chromium.launch({
     ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}),
     ...(process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY, bypass: 'localhost,127.0.0.1' } } : {}),
@@ -36,10 +38,12 @@ async function pedir(page, texto) {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('dialog', (d) => d.accept());
 
-  // Sem conta (o Supabase do build é falso e está desligado aqui): usa sem conta
+  // Entra com uma conta no Supabase falso (personalizar precisa de conta)
   await page.goto('http://localhost:8089/');
-  await page.getByText(/VALOR DA COLEÇÃO|Usar sem conta/).first().waitFor({ timeout: 20000 });
-  if (await page.getByText('Usar sem conta').count()) await page.getByText('Usar sem conta').click();
+  await page.getByText('Entrar com e-mail').click();
+  await page.getByLabel('E-mail').fill('eu@teste.com');
+  await page.getByLabel('Senha (pelo menos 6 caracteres)').fill('segredo123');
+  await page.getByRole('button', { name: 'Entrar', exact: true }).click();
   await page.getByText('VALOR DA COLEÇÃO').waitFor({ timeout: 20000 });
   await page.goto('http://localhost:8089/personalizar');
   await page.getByLabel('Pedido de personalização').waitFor();
@@ -61,12 +65,12 @@ async function pedir(page, texto) {
   const itens = await page.locator('text=/Cor do app|Fichário|Tela de início/').count();
   ok(itens >= 2, `pedido composto mostra várias mudanças (${itens})`);
   await page.getByRole('button', { name: 'Aplicar' }).click();
-  const salvo = await page.evaluate(() => JSON.parse(localStorage.getItem('fichario:data:convidado') || '{}'));
+  const salvo = await page.evaluate(() => JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.startsWith('fichario:data:') && !k.endsWith('convidado')) || '') || '{}'));
   ok(salvo.layout?.theme === 'dark' && salvo.layout?.grid === 4, 'aplicou tema escuro e fichário 4×4');
   await page.goto('http://localhost:8089/versoes');
   await page.getByText(/Voltar|Restaurar/).first().click({ timeout: 10000 });
   await page.waitForTimeout(500);
-  const voltou = await page.evaluate(() => JSON.parse(localStorage.getItem('fichario:data:convidado') || '{}'));
+  const voltou = await page.evaluate(() => JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.startsWith('fichario:data:') && !k.endsWith('convidado')) || '') || '{}'));
   ok(voltou.layout?.theme !== 'dark', 'versão anterior restaura o visual');
 
   // Claude que não responde: a tela não fica presa (o app usa a leitura local)
@@ -86,6 +90,6 @@ async function pedir(page, texto) {
 
   console.log('erros no console:', errors.length ? errors : 'nenhum');
   console.log('FALHAS:', fails);
-  await browser.close(); web.close();
+  await browser.close(); web.close(); fake.server.close();
   process.exit(fails ? 1 : 0);
 })().catch((e) => { console.log('ERRO', e.message.split('\n').slice(0, 4).join('\n')); process.exit(2); });

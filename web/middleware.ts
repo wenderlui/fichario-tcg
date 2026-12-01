@@ -27,10 +27,11 @@ export async function middleware(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const path = request.nextUrl.pathname;
-  const isPublic = path.startsWith('/entrar') || path.startsWith('/api/');
+  // Sem conta: só a consulta de cartas (e a tela de entrar). O resto precisa de conta.
+  const isPublic = path.startsWith('/entrar') || path.startsWith('/api/') || path.startsWith('/cartas');
   if (!user && !isPublic) {
     const url = request.nextUrl.clone();
-    url.pathname = '/entrar';
+    url.pathname = path === '/' ? '/cartas' : '/entrar';
     return NextResponse.redirect(url);
   }
 
