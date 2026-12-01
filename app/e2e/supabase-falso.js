@@ -44,6 +44,7 @@ function filter(rows, params) {
     const [op, ...rest] = v.split('.'); const val = rest.join('.');
     if (op === 'eq') rows = rows.filter((r) => String(r[k]) === val);
     if (op === 'ilike') { const re = new RegExp(val.replace(/[%*]/g, '.*'), 'i'); rows = rows.filter((r) => re.test(r[k])); }
+    if (op === 'in') { const set = new Set(val.replace(/^\(|\)$/g, '').split(',').map((x) => x.replace(/^"|"$/g, ''))); rows = rows.filter((r) => set.has(String(r[k]))); }
   }
   return rows;
 }

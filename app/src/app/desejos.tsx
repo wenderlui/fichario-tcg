@@ -1,5 +1,5 @@
 // Lista de desejos e repetidas. As trocas com a galera ficam na aba Trocas.
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import React, { useState } from 'react';

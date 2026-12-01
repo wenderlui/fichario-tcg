@@ -27,7 +27,21 @@ function parseQuery(q) {
  * Busca JSON na TCGdex. 404 = não existe (null). Rede fora, demora ou erro 5xx: tenta mais uma vez
  * e, se falhar de novo, lança ServicoFora (o bot avisa "a TCGdex não respondeu", não "não achei").
  */
+// Cache curto: a mesma carta pedida várias vezes responde na hora e alivia a TCGdex.
+const CACHE_MS = 10 * 60 * 1000;
+const CACHE_MAX = 500;
+const cache = new Map(); // url -> { em, valor }
+
 async function getJson(url, tentativas = 2) {
+  const hit = cache.get(url);
+  if (hit && Date.now() - hit.em < CACHE_MS) return hit.valor;
+  const valor = await getJsonSemCache(url, tentativas);
+  cache.set(url, { em: Date.now(), valor });
+  if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value);
+  return valor;
+}
+
+async function getJsonSemCache(url, tentativas) {
   let ultimo;
   for (let i = 0; i < tentativas; i++) {
     try {
@@ -125,4 +139,4 @@ function cardCaption(c) {
   return lines.join('\n');
 }
 
-module.exports = { searchCards, getCard, parseQuery, cardCaption, usd };
+module.exports = { searchCards, getCard, parseQuery, cardCaption, usd, _limparCache: () => cache.clear() };

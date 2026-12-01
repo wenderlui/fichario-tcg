@@ -1,5 +1,5 @@
 // Peças das telas de troca: miniatura, linha de carta da galera e o cartão de um pedido.
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';

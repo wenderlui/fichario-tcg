@@ -1,6 +1,6 @@
 // Peças visuais com cara de Pokédex: topo vermelho com lente e LEDs, visor de LCD,
 // Pokébola, botões, selos e o aviso com Desfazer.
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import React from 'react';
 import { router } from 'expo-router';
 import { ActivityIndicator, Pressable, StyleProp, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native';

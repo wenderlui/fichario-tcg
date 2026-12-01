@@ -39,6 +39,10 @@ const web = http.createServer((req, res) => {
 
   // Sem conta: vai para a tela de entrar
   await page.goto('http://localhost:8089/');
+  // Antes de entrar, o Charizard ex está na lista de desejos deste aparelho (vai para a conta no 1º login)
+  await page.evaluate(() => localStorage.setItem('fichario:data:convidado', JSON.stringify({ version: 1, wishlist: ['sv03.5-199'],
+    knownCards: { 'sv03.5-199': { id: 'sv03.5-199', setId: 'sv03.5', number: '199', name: 'Charizard ex', type: 'fire', rarity: 'SIR', verified: true } } })));
+  await page.reload();
   await page.getByText('Entrar com e-mail').waitFor({ timeout: 20000 });
   await page.getByText('Entrar com e-mail').click();
   await page.getByLabel('E-mail').fill('eu@teste.com');
@@ -53,6 +57,11 @@ const web = http.createServer((req, res) => {
   ok(await page.getByLabel('Perfil de Ana').isVisible() && await page.getByLabel('Perfil de Bia').isVisible(), 'galera lista Ana e Bia');
   ok(!(await page.getByLabel('Perfil de Eu Mesmo').count()), 'eu não apareço na galera');
   ok(await page.getByText('Pedidos · 1').isVisible(), 'segmento mostra 1 pedido esperando');
+  ok(await page.getByText('4 cartas', { exact: true }).isVisible(), 'conta as cartas da Ana somando quantidades (1 + 3)');
+  ok(await page.getByText('Da sua lista de desejos', { exact: true }).isVisible() && (await page.getByLabel('Charizard ex, com Ana').count()) > 0,
+    'mostra o Charizard ex da Ana em “Da sua lista de desejos”');
+  const baixou = fake.log.filter((l) => l.startsWith('GET /rest/v1/trade_cards') && l.includes('card_id=in.'));
+  ok(baixou.length > 0 && !fake.log.some((l) => l.includes('trade_cards') && l.includes('limit=2000')), 'baixa só as cartas da lista de desejos, não as 2000');
   ok(await page.getByText('Bot do WhatsApp').first().isVisible(), 'banner do bot (plus) na aba');
   await page.screenshot({ path: `${OUT}/t1-galera.png` });
 
@@ -60,12 +69,12 @@ const web = http.createServer((req, res) => {
   await page.getByLabel('Quem tem esta carta').fill('chari');
   await page.getByLabel('Procurar').click();
   await page.getByText(/2 resultado\(s\) para “chari”/).waitFor({ timeout: 10000 });
-  ok(await page.getByLabel('Charizard ex, com Ana').isVisible(), '“quem tem” acha o Charizard ex da Ana');
+  ok(await page.getByLabel('Charizard ex, com Ana').first().isVisible(), '“quem tem” acha o Charizard ex da Ana');
   ok(!(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1 || window.scrollX > 0)), 'busca “quem tem” sem rolagem lateral');
   await page.screenshot({ path: `${OUT}/t2-quemtem.png` });
 
   // Pedir troca oferecendo minha Charmander
-  await page.getByLabel('Charizard ex, com Ana').click();
+  await page.getByLabel('Charizard ex, com Ana').first().click();
   await page.getByText('PEDIR TROCA').waitFor({ timeout: 10000 });
   await page.getByLabel('Oferecer Charmander').click();
   ok(await page.getByText(/Você oferece ~US\$ 240,20 a menos/).isVisible(), 'mostra a diferença de valor');

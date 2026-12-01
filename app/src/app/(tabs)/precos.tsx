@@ -1,5 +1,5 @@
 // Buscar qualquer carta e ver o preço de mercado (com fonte e data) e onde comprar.
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import React, { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';

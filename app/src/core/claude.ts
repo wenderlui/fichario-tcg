@@ -1,8 +1,15 @@
 // IA do app: o Claude identifica a carta pela foto e interpreta pedidos de personalização.
 // A chave é do próprio usuário (Perfil) e fica só no aparelho. Usa o SDK oficial da Anthropic.
-import Anthropic from '@anthropic-ai/sdk';
+import type AnthropicType from '@anthropic-ai/sdk';
+
 import { AppData, Card, CardSet, ENERGY_TYPES, HOME_BLOCKS, LANGS, RARITIES } from './models';
 import { headlineUSD } from './pricing';
+
+// O SDK é carregado só na primeira vez que alguém usa o Claude (escanear ou personalizar com a chave).
+// Assim o app abre bem mais leve para todo mundo (o SDK é a maior parte do JavaScript do app).
+type SDK = typeof AnthropicType;
+let sdkPromise: Promise<SDK> | null = null;
+const loadSdk = (): Promise<SDK> => (sdkPromise ??= import('@anthropic-ai/sdk').then((m) => m.default));
 
 export const CLAUDE_MODEL = 'claude-opus-5-5';
 
@@ -117,8 +124,9 @@ export function readJSON<T>(msg: { stop_reason?: string | null; content: { type:
   catch { throw new ClaudeError(msg.stop_reason === 'max_tokens' ? 'truncated' : 'invalid', 'A resposta da IA veio incompleta.'); }
 }
 
-function mapError(e: unknown): ClaudeError {
+function mapError(e: unknown, Anthropic?: SDK): ClaudeError {
   if (e instanceof ClaudeError) return e;
+  if (!Anthropic) return new ClaudeError('network', 'O Claude não respondeu agora. Tente de novo.');
   if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) return new ClaudeError('bad_key', 'A chave do Claude não foi aceita. Confira em Perfil.');
   if (e instanceof Anthropic.RateLimitError) return new ClaudeError('rate_limited', 'Muitos pedidos seguidos. Espere um pouco e tente de novo.');
   if (e instanceof Anthropic.APIConnectionTimeoutError) return new ClaudeError('network', 'O Claude demorou demais para responder. Tente de novo.');
@@ -130,21 +138,33 @@ function mapError(e: unknown): ClaudeError {
 export const MAX_PEDIDO = 500;
 
 export class ClaudeClient {
-  private client: Anthropic;
+  private client: AnthropicType | null = null;
+  private apiKey: string;
+  private fetchFn?: any;
   constructor(apiKey: string, opts: { fetch?: any; model?: string; timeoutMs?: number } = {}) {
     if (!apiKey) throw new ClaudeError('no_key', 'Salve a chave do Claude em Perfil.');
-    // A chave é do próprio usuário e fica no aparelho dele; por isso o uso no navegador é permitido.
-    this.client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true, maxRetries: 1, ...(opts.fetch ? { fetch: opts.fetch } : {}) });
+    this.apiKey = apiKey;
+    this.fetchFn = opts.fetch;
     this.model = opts.model ?? CLAUDE_MODEL;
     this.timeoutMs = opts.timeoutMs;
+  }
+
+  private async sdk(): Promise<[SDK, AnthropicType]> {
+    const Anthropic = await loadSdk();
+    // A chave é do próprio usuário e fica no aparelho dele; por isso o uso no navegador é permitido.
+    this.client ??= new Anthropic({ apiKey: this.apiKey, dangerouslyAllowBrowser: true, maxRetries: 1, ...(this.fetchFn ? { fetch: this.fetchFn } : {}) });
+    return [Anthropic, this.client];
   }
   private model: string;
   private timeoutMs?: number;
 
   /** `timeoutMs`: tempo-limite de cada tentativa (o padrão do SDK, 10 min, deixava a tela "pensando" demais). */
   private async ask<T>(content: any[], schema: object, effort: 'low' | 'medium', timeoutMs: number, maxRetries = 1): Promise<T> {
+    let Anthropic: SDK | undefined;
     try {
-      const msg = await this.client.beta.messages.create({
+      const [A, client] = await this.sdk();
+      Anthropic = A;
+      const msg = await client.beta.messages.create({
         model: this.model,
         max_tokens: 16000,
         messages: [{ role: 'user', content }],
@@ -155,7 +175,7 @@ export class ClaudeClient {
       }, { timeout: this.timeoutMs ?? timeoutMs, maxRetries });
       return readJSON<T>(msg as any);
     } catch (e) {
-      throw mapError(e);
+      throw mapError(e, Anthropic);
     }
   }
 

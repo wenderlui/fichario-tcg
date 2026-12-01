@@ -1,5 +1,5 @@
 // Perfil de um amigo: as cartas que ele pôs para troca. Toque numa carta para pedir.
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';

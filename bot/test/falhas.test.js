@@ -4,7 +4,7 @@ const assert = require('node:assert');
 const seg = require('../src/seguranca');
 
 const realFetch = global.fetch;
-test.afterEach(() => { global.fetch = realFetch; });
+test.afterEach(() => { global.fetch = realFetch; require('../src/cards')._limparCache(); });
 
 test('TCGdex fora: tenta de novo e depois avisa que a base não respondeu', async () => {
   let chamadas = 0;
@@ -63,4 +63,18 @@ test('!personalizar explica que é no app e manda o link', async () => {
   assert.match(r[0], /Personalizar é no app/);
   assert.match(r[0], /\/personalizar/);
   assert.match(r[0], /não mudo o app de ninguém/);
+});
+
+test('cache: a mesma busca de novo não chama a TCGdex', async () => {
+  let chamadas = 0;
+  global.fetch = async (url) => {
+    chamadas++;
+    if (url.includes('/cards?name=')) return Response.json([{ id: 'base1-58', localId: '58', name: 'Pikachu' }]);
+    return Response.json({ id: 'base1-58', localId: '58', name: 'Pikachu', set: { name: 'Base Set' }, pricing: {} });
+  };
+  const { searchCards } = require('../src/cards');
+  await searchCards('pikachu');
+  const primeira = chamadas;
+  await searchCards('pikachu');
+  assert.strictEqual(chamadas, primeira);
 });

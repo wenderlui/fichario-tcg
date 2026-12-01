@@ -1,6 +1,6 @@
 // O plus do app: o bot do WhatsApp do grupo. Ele usa o mesmo banco do app,
 // responde comandos no grupo e avisa quando chega ou é aceito um pedido de troca.
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';

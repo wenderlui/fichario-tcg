@@ -1,6 +1,6 @@
 // Escanear: foto pela câmera ou da galeria, o Claude lê a carta e o app acha na TCGdex.
 // Modo lote: cada leitura entra numa fila e todas são salvas de uma vez.
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { SaveFormat, ImageManipulator } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';

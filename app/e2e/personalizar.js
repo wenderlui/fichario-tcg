@@ -70,7 +70,8 @@ async function pedir(page, texto) {
   ok(voltou.layout?.theme !== 'dark', 'versão anterior restaura o visual');
 
   // Claude que não responde: a tela não fica presa (o app usa a leitura local)
-  await page.route('https://api.anthropic.com/**', () => {}); // nunca responde
+  let chamouClaude = 0;
+  await page.route('https://api.anthropic.com/**', () => { chamouClaude++; }); // nunca responde
   await page.goto('http://localhost:8089/perfil');
   await page.getByLabel('Chave da API do Claude').fill('sk-ant-chave-de-teste-que-nao-existe-0000');
   await page.getByText('Salvar chave').click();
@@ -80,6 +81,7 @@ async function pedir(page, texto) {
   await pedir(page, 'Deixe o app com a cor do tipo Água');
   const s = Math.round((Date.now() - t0) / 1000);
   await page.getByText('O QUE VAI MUDAR', { exact: true }).waitFor({ timeout: 5000 });
+  ok(chamouClaude >= 1, `o SDK do Claude carregou sob demanda e chamou a API (${chamouClaude}x)`);
   ok(await page.getByText('O Claude não respondeu agora; o app interpretou sozinho.').isVisible(), `Claude travado: em ${s} s o app desiste e interpreta sozinho`);
 
   console.log('erros no console:', errors.length ? errors : 'nenhum');

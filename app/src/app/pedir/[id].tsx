@@ -1,6 +1,6 @@
 // Pedir uma troca: a carta que eu quero, a minha que ofereço (opcional) e uma mensagem.
 // O bot do WhatsApp avisa o grupo quando o pedido chega.
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';

@@ -1,5 +1,5 @@
 // Entrar: Google, Apple ou e-mail (Supabase, a mesma conta do site de trocas) ou usar sem conta.
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';

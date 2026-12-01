@@ -17,15 +17,20 @@ const fixReq = (r: any): TradeRequest => ({ ...r, wanted: r.wanted ? num(r.wante
 export type Galera = { members: Member[]; counts: Record<string, number>; all: TradeCard[] };
 
 /** Todo mundo cadastrado, quantas cartas cada um tem e as cartas (para cruzar com a lista de desejos). */
-export async function loadGalera(): Promise<Galera | null> {
+/**
+ * Galera, quantas cartas cada um tem e as cartas da galera que estão na minha lista de desejos.
+ * Leve: para contar, só baixa dono e quantidade; cartas completas só as da lista de desejos.
+ */
+export async function loadGalera(wishlist: string[] = []): Promise<Galera | null> {
   if (!supabase) return null;
-  const [p, c] = await Promise.all([
+  const wish = [...new Set(wishlist)].slice(0, 200);
+  const [p, c, w] = await Promise.all([
     supabase.from('profiles').select(MEMBER).order('display_name'),
-    supabase.from('trade_cards').select(CARD).limit(2000),
+    supabase.from('trade_cards').select('owner_id, quantity').limit(5000),
+    wish.length ? supabase.from('trade_cards').select(CARD).in('card_id', wish).limit(300) : Promise.resolve({ data: [], error: null }),
   ]);
-  if (p.error || c.error) return null;
-  const all = (c.data ?? []).map(num);
-  return { members: (p.data as Member[]) ?? [], counts: countByOwner(all), all };
+  if (p.error || c.error || w.error) return null;
+  return { members: (p.data as Member[]) ?? [], counts: countByOwner((c.data ?? []) as { owner_id: string; quantity: number }[]), all: (w.data ?? []).map(num) };
 }
 
 /** "Quem tem": cartas da galera pelo nome. */

@@ -1,6 +1,6 @@
 // Abrir uma carta: editar estado, variante, graduação, idioma e quantidade; remover;
 // pôr na lista de desejos ou no site de trocas; ver preços e onde comprar.
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import React, { useEffect, useState } from 'react';

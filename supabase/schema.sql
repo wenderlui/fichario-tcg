@@ -64,6 +64,7 @@ create table if not exists public.trade_cards (
 );
 create index if not exists trade_cards_owner_idx on public.trade_cards (owner_id);
 create index if not exists trade_cards_name_idx on public.trade_cards (lower(name));
+create index if not exists trade_cards_card_idx on public.trade_cards (card_id); -- "da sua lista de desejos" no app
 
 -- ============ PEDIDOS DE TROCA ============
 create table if not exists public.trade_requests (

@@ -1,5 +1,5 @@
 // Tela de início: montada com os blocos que o usuário escolheu (ou que a IA arrumou).
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
