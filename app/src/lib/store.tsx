@@ -6,7 +6,7 @@ import * as WebBrowser from 'expo-web-browser';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import { ClaudeClient, ClaudeError } from '../core/claude';
-import { cardById, clone, setById } from '../core/collection';
+import { cardById, clone, mergeData, setById } from '../core/collection';
 import { localParse } from '../core/localParser';
 import { AppData, Card, CardSet, emptyData, OwnedCard } from '../core/models';
 import { appData } from '../core/normalize';
@@ -103,6 +103,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const tcg = useMemo(() => new TcgdexClient(), []);
   const started = useRef(false);
+  // Segurança da nuvem: só grava depois de ler a versão da nuvem (senão a cópia do aparelho
+  // poderia apagar cartas salvas de outro aparelho) e tenta de novo sozinho quando falha.
+  const cloudReady = useRef(false);
+  const dirty = useRef(false);
+  const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const retries = useRef(0);
+  const pushRef = useRef<(d: AppData, uid: string) => Promise<void>>(async () => {});
+  const loadRemoteRef = useRef<(uid: string, acc: Account, cached: AppData | null) => Promise<void>>(async () => {});
 
   const replace = useCallback((d: AppData) => { dataRef.current = d; setData(d); }, []);
 
@@ -113,17 +121,33 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   // ---------- salvar ----------
-  const pushCloud = useCallback(async (d: AppData, uid: string) => {
-    if (!supabase) return;
+  const retryLater = useCallback((fn: () => void) => {
+    if (retryTimer.current) clearTimeout(retryTimer.current);
+    const wait = Math.min(60000, 3000 * 2 ** retries.current++); // 3 s, 6 s, 12 s… até 1 min
+    retryTimer.current = setTimeout(fn, wait);
+  }, []);
+
+  const pushCloud = useCallback(async (d: AppData, uid: string): Promise<void> => {
+    if (!supabase || accountRef.current?.id !== uid) return;
+    if (!cloudReady.current) { setSync('error'); return; } // ainda não leu a nuvem: não sobrescreve
     setSync('saving');
     const { error } = await supabase.from('fichario_state').upsert({ user_id: uid, state: d, version: d.version });
-    setSync(error ? 'error' : 'saved');
-  }, []);
+    if (accountRef.current?.id !== uid) return;
+    if (error) {
+      setSync('error');
+      retryLater(() => pushRef.current(dataRef.current, uid));
+      return;
+    }
+    retries.current = 0;
+    if (dataRef.current === d) dirty.current = false;
+    setSync('saved');
+  }, [retryLater]);
 
   const persist = useCallback((d: AppData) => {
     const uid = accountRef.current?.id ?? null;
     AsyncStorage.setItem(localKey(uid), JSON.stringify(d)).catch(() => {});
     if (uid) {
+      dirty.current = true;
       setSync('saving');
       if (saveTimer.current) clearTimeout(saveTimer.current);
       saveTimer.current = setTimeout(() => pushCloud(dataRef.current, uid), 900);
@@ -151,12 +175,49 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     try { const raw = await AsyncStorage.getItem(localKey(uid)); return raw ? appData(JSON.parse(raw)) : null; } catch { return null; }
   }, []);
 
+  /** Lê a coleção da nuvem. Se falhar, mostra "erro" e tenta de novo sozinho; não grava nada antes de ler. */
+  const loadRemote = useCallback(async (uid: string, acc: Account, cached: AppData | null): Promise<void> => {
+    if (!supabase || accountRef.current?.id !== uid) return;
+    const { data: row, error } = await supabase.from('fichario_state').select('state').eq('user_id', uid).maybeSingle();
+    if (accountRef.current?.id !== uid) return;
+    if (error) {
+      setSync('error');
+      retryLater(() => loadRemoteRef.current(uid, acc, cached));
+      return;
+    }
+    cloudReady.current = true;
+    retries.current = 0;
+    if (row?.state && !dirty.current) {
+      const remote = appData(row.state);
+      replace(remote);
+      AsyncStorage.setItem(localKey(uid), JSON.stringify(remote)).catch(() => {});
+      setSync('saved');
+    } else if (row?.state) {
+      // A pessoa mexeu enquanto a nuvem não respondia: junta as duas versões sem perder cartas e grava.
+      const merged = mergeData(appData(row.state), dataRef.current);
+      replace(merged);
+      AsyncStorage.setItem(localKey(uid), JSON.stringify(merged)).catch(() => {});
+      await pushCloud(merged, uid);
+    } else {
+      // Primeira vez na conta: leva a coleção deste aparelho.
+      let d = dirty.current ? dataRef.current : cached ?? (await loadLocal(null)) ?? emptyData();
+      if (!d.profile.trainerName && acc.name) d = { ...d, profile: { ...d.profile, trainerName: acc.name.slice(0, 30) } };
+      replace(d);
+      AsyncStorage.setItem(localKey(uid), JSON.stringify(d)).catch(() => {});
+      await pushCloud(d, uid);
+    }
+  }, [loadLocal, pushCloud, replace, retryLater]);
+
+  useEffect(() => { pushRef.current = pushCloud; loadRemoteRef.current = loadRemote; }, [pushCloud, loadRemote]);
+
   const onSession = useCallback(async (user: { id: string; email?: string | null; app_metadata?: any; user_metadata?: any } | null) => {
     // Eventos repetidos (ex.: renovação do token) não recarregam a coleção.
     if (started.current && (user?.id ?? null) === (accountRef.current?.id ?? null)) return;
     started.current = true;
     undoStack.current = [];
     if (!user || !supabase) {
+      if (retryTimer.current) clearTimeout(retryTimer.current);
+      cloudReady.current = false; dirty.current = false;
       accountRef.current = null; setAccount(null); setSync('local');
       replace((await loadLocal(null)) ?? emptyData());
       return;
@@ -165,24 +226,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const acc: Account = { id: user.id, email: user.email ?? null, name: prof?.display_name ?? user.user_metadata?.full_name ?? null,
       username: prof?.username ?? null, provider: user.app_metadata?.provider ?? 'email' };
     accountRef.current = acc; setAccount(acc); setGuestState(false); AsyncStorage.setItem('fichario:guest', '0').catch(() => {});
+    cloudReady.current = false; dirty.current = false; retries.current = 0;
+    if (retryTimer.current) clearTimeout(retryTimer.current);
     const cached = await loadLocal(user.id);
     if (cached) replace(cached);
-    const { data: row, error } = await supabase.from('fichario_state').select('state').eq('user_id', user.id).maybeSingle();
-    if (error) { setSync('error'); return; }
-    if (row?.state) {
-      const remote = appData(row.state);
-      replace(remote);
-      AsyncStorage.setItem(localKey(user.id), JSON.stringify(remote)).catch(() => {});
-      setSync('saved');
-    } else {
-      // Primeira vez na conta: leva a coleção deste aparelho.
-      let d = cached ?? (await loadLocal(null)) ?? emptyData();
-      if (!d.profile.trainerName && acc.name) d = { ...d, profile: { ...d.profile, trainerName: acc.name.slice(0, 30) } };
-      replace(d);
-      AsyncStorage.setItem(localKey(user.id), JSON.stringify(d)).catch(() => {});
-      await pushCloud(d, user.id);
-    }
-  }, [loadLocal, pushCloud, replace]);
+    await loadRemote(user.id, acc, cached);
+  }, [loadLocal, loadRemote, replace]);
 
   useEffect(() => {
     let alive = true;
@@ -239,7 +288,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const signOut = useCallback(async () => { await supabase?.auth.signOut(); }, []);
 
-  const syncNow = useCallback(async () => { const uid = accountRef.current?.id; if (uid) await pushCloud(dataRef.current, uid); }, [pushCloud]);
+  // "Sincronizar agora": se ainda não leu a nuvem, lê; senão, grava.
+  const syncNow = useCallback(async () => {
+    const acc = accountRef.current;
+    if (!acc) return;
+    retries.current = 0;
+    if (cloudReady.current) await pushCloud(dataRef.current, acc.id);
+    else await loadRemote(acc.id, acc, await loadLocal(acc.id));
+  }, [loadLocal, loadRemote, pushCloud]);
 
   const deleteCloudData = useCallback(async () => {
     const uid = accountRef.current?.id;
