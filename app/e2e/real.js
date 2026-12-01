@@ -26,7 +26,7 @@ const web = http.createServer((req, res) => {
   const u = decodeURIComponent(req.url.split('?')[0]);
   let p = path.join(ROOT, u.replace(/^\/fichario-tcg\/?/, ''));
   if (fs.existsSync(p) && fs.statSync(p).isDirectory()) p = path.join(p, 'index.html');
-  if (!fs.existsSync(p)) { res.writeHead(404, { 'Content-Type': 'text/html' }); return fs.createReadStream(path.join(ROOT, 'app/404.html')).pipe(res); }
+  if (!fs.existsSync(p)) { res.writeHead(404, { 'Content-Type': 'text/html' }); return fs.createReadStream(path.join(ROOT, '404.html')).pipe(res); }
   res.setHeader('Content-Type', types[path.extname(p)] || 'application/octet-stream');
   fs.createReadStream(p).pipe(res);
 });
@@ -73,6 +73,7 @@ async function newPerson(browser, who) {
   await a.getByRole('button', { name: 'Pôr para troca' }).click({ timeout: 30000 });
   await a.getByText(/Carta para troca/).waitFor({ timeout: 20000 });
   ok(true, 'A pôs o Charizard ex para troca');
+  await a.getByLabel('Fechar').click();
 
   // Coleção na nuvem: recarrega numa aba nova e a carta continua lá
   const a2 = await a.context().newPage();

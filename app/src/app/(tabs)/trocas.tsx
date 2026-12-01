@@ -66,6 +66,14 @@ export default function Trades() {
   const forMe = useMemo(() => (galera ? wishMatches(data.wishlist, galera.all, me) : []), [galera, data.wishlist, me]);
   const unlisted = useMemo(() => notListed(C.duplicates(data), tradeCards).filter((d) => d.card.verified), [data, tradeCards]);
 
+  // Pedidos e galera mudam por outras pessoas: ao abrir a parte, busca de novo.
+  function openSeg(next: Seg) {
+    setSeg(next);
+    if (next === 'pedidos') api.myRequests().then((r) => r && setRequests(r));
+    if (next === 'galera') api.loadGalera().then((g) => g && setGalera(g));
+    if (next === 'minhas') loadTradeCards();
+  }
+
   async function search() {
     if (q.trim().length < 2) return;
     setSearching(true); setFound(await api.whoHas(q)); setSearching(false);
@@ -113,7 +121,7 @@ export default function Trades() {
       refreshControl={<RefreshControl refreshing={loading && !!galera} onRefresh={load} />}>
       {header}
       <View style={{ padding: 18, gap: 10 }}>
-        <Segmented options={[['galera', 'Galera'], ['pedidos', waiting ? `Pedidos · ${waiting}` : 'Pedidos'], ['minhas', `Minhas · ${tradeCards.length}`]]} value={seg} onChange={setSeg} />
+        <Segmented options={[['galera', 'Galera'], ['pedidos', waiting ? `Pedidos · ${waiting}` : 'Pedidos'], ['minhas', `Minhas · ${tradeCards.length}`]]} value={seg} onChange={openSeg} />
         {loading && !galera && <ActivityIndicator style={{ marginTop: 20 }} />}
         {!loading && !galera && seg !== 'minhas' && <T muted>Não consegui falar com o servidor das trocas. Puxe para baixo para tentar de novo.</T>}
 
@@ -131,7 +139,7 @@ export default function Trades() {
               <>
                 <T size={13} muted weight="700">{found.length ? `${found.length} resultado(s) para “${q.trim()}”` : `Ninguém tem “${q.trim()}” para troca ainda.`}</T>
                 {found.map((c) => (
-                  <TradeRow key={c.id} card={c} owner={c.owner} onPress={() => (c.owner_id === me ? setSeg('minhas') : ask(c))}
+                  <TradeRow key={c.id} card={c} owner={c.owner} onPress={() => (c.owner_id === me ? openSeg('minhas') : ask(c))}
                     right={c.owner_id === me ? <Tag text="SUA" color={muted} /> : undefined} />
                 ))}
               </>
