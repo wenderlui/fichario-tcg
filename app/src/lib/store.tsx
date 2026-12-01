@@ -402,8 +402,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         if (acts.length || r.reply) return { reply: r.reply, actions: acts, viaClaude: true };
       } catch { /* sem IA agora: usa a leitura local */ }
     }
-    const local = localParse(request, d, cards);
-    return { reply: local.reply, actions: validate(local.actions), viaClaude: false };
+    try {
+      const local = localParse(request.slice(0, 500), d, cards);
+      return { reply: local.reply, actions: validate(local.actions), viaClaude: false };
+    } catch {
+      return { reply: 'Não consegui entender esse pedido. Pode dizer de outro jeito?', actions: [], viaClaude: false };
+    }
   }, [catalogSets, claudeKey, pool]);
 
   const applyPlan = useCallback((actions: P.Action[]) => {

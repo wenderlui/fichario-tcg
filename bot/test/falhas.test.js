@@ -55,3 +55,12 @@ test('imagem da carta falhou: manda só o texto', async () => {
   });
   assert.match(enviados[0], /Pikachu/);
 });
+
+test('!personalizar explica que é no app e manda o link', async () => {
+  const { handleCommand } = require('../src/commands');
+  const r = [];
+  await handleCommand('!personalizar', async (c) => r.push(c.text));
+  assert.match(r[0], /Personalizar é no app/);
+  assert.match(r[0], /\/personalizar/);
+  assert.match(r[0], /não mudo o app de ninguém/);
+});

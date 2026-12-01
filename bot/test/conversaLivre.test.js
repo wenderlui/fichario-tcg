@@ -18,6 +18,11 @@ test('modo grátis entende as perguntas mais comuns', () => {
     'manda o link do site': '!site',
     'oi': '!ajuda',
     'bom dia, como funciona?': '!ajuda',
+    'deixa o app azul': '!personalizar',
+    'como eu personalizo o fichário?': '!personalizar',
+    'muda a cor do app pra vermelho': '!personalizar',
+    'quero o fichário 4x4': '!personalizar',
+    'coloca modo escuro': '!personalizar',
   };
   for (const [pergunta, comando] of Object.entries(casos)) assert.strictEqual(entender(pergunta), comando, pergunta);
 });

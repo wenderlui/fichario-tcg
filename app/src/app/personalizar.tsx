@@ -31,8 +31,14 @@ export default function Personalize() {
     if (!q || thinking) return;
     setInput(''); setPending(null); setThinking(true);
     setMsgs((m) => [...m, { me: true, text: q }]);
-    const p = await plan(q);
-    setThinking(false);
+    let p: Plan;
+    try {
+      p = await plan(q);
+    } catch {
+      p = { reply: 'Algo deu errado aqui. Tente de novo em instantes.', actions: [], viaClaude: false };
+    } finally {
+      setThinking(false); // nunca fica preso em "Pensando…"
+    }
     setMsgs((m) => [...m, { me: false, text: p.reply || (p.actions.length ? 'Preparei estas mudanças:' : 'Não entendi bem. Pode dizer de outro jeito?') }]);
     if (p.actions.length) setPending(p);
     setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 50);
@@ -81,7 +87,7 @@ export default function Personalize() {
         {SUGGESTIONS.map((s) => <Chip key={s} label={s} onPress={() => send(s)} />)}
       </ScrollView>
       <Row style={{ margin: 12, marginBottom: insets.bottom + 12, backgroundColor: sunk, borderRadius: 18, paddingHorizontal: 12, paddingVertical: 6 }}>
-        <TextInput value={input} onChangeText={setInput} onSubmitEditing={() => send(input)} returnKeyType="send" placeholder="O que você quer mudar?"
+        <TextInput value={input} onChangeText={setInput} onSubmitEditing={() => send(input)} returnKeyType="send" placeholder="O que você quer mudar?" maxLength={500}
           placeholderTextColor={muted} accessibilityLabel="Pedido de personalização" editable={!thinking} style={{ flex: 1, minWidth: 0, fontSize: 15, color: text, paddingVertical: 8 }} />
         <Pressable accessibilityLabel="Enviar" disabled={!input.trim() || thinking} onPress={() => send(input)}>
           <Ionicons name="arrow-up-circle" size={32} color={input.trim() ? top : muted} />

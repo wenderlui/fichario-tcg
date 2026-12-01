@@ -41,7 +41,7 @@ async function identifyCard(buffer, mimetype = 'image/jpeg') {
         ],
       },
     ],
-  });
+  }, { timeout: 45000, maxRetries: 0 }); // foto demora mais; uma tentativa só, para caber no limite de 1 min
   if (res.stop_reason !== 'end_turn') return { found: false };
   try {
     return JSON.parse(textOf(res));

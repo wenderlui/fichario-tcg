@@ -15,6 +15,7 @@ Lê o mesmo banco (veja [`../supabase`](../supabase)) com a chave `service_role`
 | `!galera` | Quem está cadastrado |
 | `!site` | Link do site |
 | `!grupo` | Mostra o id do grupo (para configurar) |
+| `!personalizar` | Explica que a personalização é no app (cor, fichário, tela de início) e manda o link |
 | `!status` | Mostra se o bot, a base de cartas (TCGdex) e o banco estão funcionando |
 | `!ajuda` | Lista os comandos |
 

@@ -121,21 +121,28 @@ function mapError(e: unknown): ClaudeError {
   if (e instanceof ClaudeError) return e;
   if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) return new ClaudeError('bad_key', 'A chave do Claude não foi aceita. Confira em Perfil.');
   if (e instanceof Anthropic.RateLimitError) return new ClaudeError('rate_limited', 'Muitos pedidos seguidos. Espere um pouco e tente de novo.');
+  if (e instanceof Anthropic.APIConnectionTimeoutError) return new ClaudeError('network', 'O Claude demorou demais para responder. Tente de novo.');
   if (e instanceof Anthropic.APIConnectionError) return new ClaudeError('network', 'Sem conexão com o Claude. Confira a internet.');
   return new ClaudeError('network', 'O Claude não respondeu agora. Tente de novo.');
 }
 
+/** Tamanho máximo do pedido de personalização. */
+export const MAX_PEDIDO = 500;
+
 export class ClaudeClient {
   private client: Anthropic;
-  constructor(apiKey: string, opts: { fetch?: any; model?: string } = {}) {
+  constructor(apiKey: string, opts: { fetch?: any; model?: string; timeoutMs?: number } = {}) {
     if (!apiKey) throw new ClaudeError('no_key', 'Salve a chave do Claude em Perfil.');
     // A chave é do próprio usuário e fica no aparelho dele; por isso o uso no navegador é permitido.
     this.client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true, maxRetries: 1, ...(opts.fetch ? { fetch: opts.fetch } : {}) });
     this.model = opts.model ?? CLAUDE_MODEL;
+    this.timeoutMs = opts.timeoutMs;
   }
   private model: string;
+  private timeoutMs?: number;
 
-  private async ask<T>(content: any[], schema: object, effort: 'low' | 'medium'): Promise<T> {
+  /** `timeoutMs`: tempo-limite de cada tentativa (o padrão do SDK, 10 min, deixava a tela "pensando" demais). */
+  private async ask<T>(content: any[], schema: object, effort: 'low' | 'medium', timeoutMs: number, maxRetries = 1): Promise<T> {
     try {
       const msg = await this.client.beta.messages.create({
         model: this.model,
@@ -145,7 +152,7 @@ export class ClaudeClient {
         // Se o modelo recusar por segurança, a API tenta de novo num modelo compatível.
         betas: ['server-side-fallback-2026-07-01'],
         fallbacks: 'default',
-      });
+      }, { timeout: this.timeoutMs ?? timeoutMs, maxRetries });
       return readJSON<T>(msg as any);
     } catch (e) {
       throw mapError(e);
@@ -157,7 +164,7 @@ export class ClaudeClient {
     const r = await this.ask<Partial<Identification>>([
       { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: base64Jpeg } },
       { type: 'text', text: IDENTIFY_PROMPT },
-    ], IDENTIFY_SCHEMA, 'medium');
+    ], IDENTIFY_SCHEMA, 'medium', 45000);
     return {
       is_card: !!r.is_card, name: String(r.name ?? ''), number: String(r.number ?? ''), set_total: String(r.set_total ?? ''),
       set_name: String(r.set_name ?? ''), rarity: String(r.rarity ?? ''), type: String(r.type ?? ''), language: String(r.language ?? ''),
@@ -166,7 +173,7 @@ export class ClaudeClient {
   }
 
   async personalize(request: string, d: AppData, cards: Card[], sets: CardSet[]): Promise<PersonalizeReply> {
-    const r = await this.ask<Partial<PersonalizeReply>>([{ type: 'text', text: personalizePrompt(request, d, cards, sets) }], PERSONALIZE_SCHEMA, 'low');
+    const r = await this.ask<Partial<PersonalizeReply>>([{ type: 'text', text: personalizePrompt(request.slice(0, MAX_PEDIDO), d, cards, sets) }], PERSONALIZE_SCHEMA, 'low', 25000, 0); // sem repetir: se o Claude não responder, o app usa a leitura local
     return { reply: String(r.reply ?? '').slice(0, 400), actions: Array.isArray(r.actions) ? r.actions : [] };
   }
 }

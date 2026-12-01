@@ -28,7 +28,7 @@ function mensagemDeErro(err) {
 }
 
 // ---------- comandos que existem e sugestão para os errados ----------
-const COMANDOS = ['ajuda', 'carta', 'preco', 'troca', 'quemtem', 'galera', 'site', 'status', 'grupo'];
+const COMANDOS = ['ajuda', 'carta', 'preco', 'troca', 'quemtem', 'galera', 'site', 'status', 'grupo', 'personalizar'];
 const APELIDOS = { help: 'ajuda', comandos: 'ajuda', 'preço': 'preco', trocas: 'troca', foto: 'carta' };
 
 function distancia(a, b) {

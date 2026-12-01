@@ -6,6 +6,9 @@ const { comandoDesconhecido } = require('./seguranca');
 const INICIO = Date.now();
 
 const SITE_URL = (process.env.SITE_URL || '').replace(/\/$/, '');
+const APP_URL = (process.env.APP_URL || 'https://wenderlui.github.io/fichario-tcg/app').replace(/\/$/, '');
+
+const PERSONALIZAR = `🎨 *Personalizar é no app*, cada um no seu: cor, fichário 3×3 ou 4×4, tela de início, álbuns e meta.\nAbra ${APP_URL}/personalizar (ou *Perfil › Personalizar com IA*) e peça do seu jeito, ex.: _deixa tudo azul e começa pela lista de desejos_.\nO app mostra o que vai mudar antes de aplicar e dá para desfazer.\nAqui no grupo eu não mudo o app de ninguém 🙂`;
 
 const AJUDA = `🃏 *Fichário TCG — comandos*
 
@@ -17,6 +20,7 @@ const AJUDA = `🃏 *Fichário TCG — comandos*
 *!quemtem pikachu* — quem tem essa carta pra trocar
 *!galera* — quem está cadastrado
 *!site* — link do site de trocas
+*!personalizar* — como mudar a cor e o visual do seu app
 *!status* — ver se o bot, a base de cartas e o banco estão funcionando
 
 💬 *Ou só converse comigo:* comece com "bot" ou me marque com @. Ex.: _bot, quanto vale um charizard ex 199?_ ou _bot, alguém tem pikachu pra trocar?_
@@ -109,6 +113,10 @@ async function handleCommand(text, reply) {
       return reply({ text: '👥 *Galera cadastrada*\n\n' + members.map((p) => `• ${p.display_name} — !troca ${p.username}`).join('\n') });
     }
 
+    case 'personalizar':
+    case 'personalizacao':
+      return reply({ text: PERSONALIZAR });
+
     case 'status':
       return reply({ text: await statusText() });
 
@@ -149,4 +157,4 @@ async function handlePhoto(buffer, mimetype, reply) {
   return sendCardResults(cards, reply, intro);
 }
 
-module.exports = { handleCommand, handlePhoto };
+module.exports = { handleCommand, handlePhoto, PERSONALIZAR };
