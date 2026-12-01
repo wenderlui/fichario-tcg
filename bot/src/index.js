@@ -49,7 +49,20 @@ async function start() {
   const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
   const { version } = await fetchLatestBaileysVersion().catch(() => ({ version: undefined }));
 
-  const sock = makeWASocket({ auth: state, logger, version, browser: ['Fichario TCG', 'Chrome', '1.0'] });
+  const sock = makeWASocket({
+    auth: state,
+    logger,
+    version,
+    browser: ['Fichario TCG', 'Chrome', '1.0'],
+    // O bot não precisa do histórico de conversas: baixar tudo na conexão deixava o WhatsApp
+    // lento para responder e dava "Timed Out" em "init queries".
+    syncFullHistory: false,
+    shouldSyncHistoryMessage: () => false,
+    // Sem tempo-limite fixo para as consultas ao WhatsApp (a recomendação da biblioteca).
+    defaultQueryTimeoutMs: undefined,
+    // Não aparece "online" o tempo todo, para o celular do bot continuar recebendo notificações.
+    markOnlineOnConnect: false,
+  });
   sock.ev.on('creds.update', saveCreds);
 
   // Conectar por código (útil em servidor, sem tela para o QR)
