@@ -14,11 +14,23 @@ create table if not exists public.profiles (
 create or replace function public.handle_new_user()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
+  -- Quem entra com Google ou Apple (pelo app) não escolhe username no cadastro:
+  -- geramos um a partir do e-mail, que a pessoa pode trocar depois.
   insert into public.profiles (id, username, display_name, whatsapp)
   values (
     new.id,
-    lower(new.raw_user_meta_data ->> 'username'),
-    coalesce(new.raw_user_meta_data ->> 'display_name', new.raw_user_meta_data ->> 'username'),
+    coalesce(
+      lower(new.raw_user_meta_data ->> 'username'),
+      left(coalesce(nullif(regexp_replace(lower(split_part(coalesce(new.email, ''), '@', 1)), '[^a-z0-9_]', '', 'g'), ''), 'treinador'), 13)
+        || '_' || substr(md5(new.id::text), 1, 6)
+    ),
+    coalesce(
+      new.raw_user_meta_data ->> 'display_name',
+      new.raw_user_meta_data ->> 'full_name',
+      new.raw_user_meta_data ->> 'name',
+      new.raw_user_meta_data ->> 'username',
+      split_part(coalesce(new.email, 'Treinador'), '@', 1)
+    ),
     nullif(new.raw_user_meta_data ->> 'whatsapp', '')
   );
   return new;
@@ -81,10 +93,75 @@ create trigger trade_requests_touch
   before update on public.trade_requests
   for each row execute function public.touch_updated_at();
 
+-- Quem pode mudar o quê num pedido: quem recebe aceita ou recusa, quem pediu cancela,
+-- só enquanto está pendente, e o resto do pedido não muda. O bot (service_role, sem
+-- usuário logado) passa direto, porque só marca o que já avisou no grupo.
+create or replace function public.check_trade_request_update()
+returns trigger language plpgsql set search_path = public as $$
+begin
+  if auth.uid() is null then
+    return new;
+  end if;
+  if new.from_user <> old.from_user or new.to_user <> old.to_user or new.wanted_card_id <> old.wanted_card_id
+     or (new.offered_card_id is distinct from old.offered_card_id and new.offered_card_id is not null)
+     or new.message is distinct from old.message or new.created_at <> old.created_at
+     or new.notified_status is distinct from old.notified_status then
+    raise exception 'Só o status do pedido pode mudar.' using errcode = '42501';
+  end if;
+  if new.status = old.status then
+    return new;
+  end if;
+  if old.status <> 'pendente' then
+    raise exception 'Este pedido já foi respondido.' using errcode = '42501';
+  end if;
+  if (new.status in ('aceita', 'recusada') and auth.uid() = old.to_user)
+     or (new.status = 'cancelada' and auth.uid() = old.from_user) then
+    return new;
+  end if;
+  raise exception 'Você não pode mudar este pedido para %.', new.status using errcode = '42501';
+end;
+$$;
+
+drop trigger if exists trade_requests_check on public.trade_requests;
+create trigger trade_requests_check
+  before update on public.trade_requests
+  for each row execute function public.check_trade_request_update();
+
+-- ============ FICHÁRIO DO APP (coleção pessoal) ============
+-- O app (web, iOS e Android) guarda aqui a coleção inteira de cada pessoa: cartas,
+-- estado, variantes, desejos, álbuns inteligentes e personalização. É um documento JSON
+-- por usuário, conferido pelo app ao ler. Só o dono lê e grava.
+create table if not exists public.fichario_state (
+  user_id uuid primary key references public.profiles (id) on delete cascade,
+  state jsonb not null,
+  version int not null default 1,
+  updated_at timestamptz not null default now(),
+  check (pg_column_size(state) < 900000)
+);
+
+drop trigger if exists fichario_state_touch on public.fichario_state;
+create trigger fichario_state_touch
+  before update on public.fichario_state
+  for each row execute function public.touch_updated_at();
+
 -- ============ REGRAS DE ACESSO (RLS) ============
 alter table public.profiles enable row level security;
 alter table public.trade_cards enable row level security;
 alter table public.trade_requests enable row level security;
+alter table public.fichario_state enable row level security;
+
+drop policy if exists "ve o proprio fichario" on public.fichario_state;
+create policy "ve o proprio fichario" on public.fichario_state
+  for select to authenticated using (auth.uid() = user_id);
+drop policy if exists "cria o proprio fichario" on public.fichario_state;
+create policy "cria o proprio fichario" on public.fichario_state
+  for insert to authenticated with check (auth.uid() = user_id);
+drop policy if exists "edita o proprio fichario" on public.fichario_state;
+create policy "edita o proprio fichario" on public.fichario_state
+  for update to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
+drop policy if exists "apaga o proprio fichario" on public.fichario_state;
+create policy "apaga o proprio fichario" on public.fichario_state
+  for delete to authenticated using (auth.uid() = user_id);
 
 -- Perfis e cartas de troca: qualquer pessoa logada vê; cada um edita só o seu
 drop policy if exists "perfis visiveis" on public.profiles;

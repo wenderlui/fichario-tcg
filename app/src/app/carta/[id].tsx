@@ -1,0 +1,165 @@
+// Abrir uma carta: editar estado, variante, graduação, idioma e quantidade; remover;
+// pôr na lista de desejos ou no site de trocas; ver preços e onde comprar.
+import { Ionicons } from '@expo/vector-icons';
+import { router, useLocalSearchParams } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
+import React, { useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { CardArt } from '../../components/CardArt';
+import { confirm } from '../../components/confirm';
+import { Button, Card as Box, Chip, Energy, Row, T, Tag, useTheme } from '../../components/ui';
+import * as C from '../../core/collection';
+import {
+  Card, CardSet, CONDITION_NAME, CONDITIONS, GRADE_NAME, GRADES, isFoil, LANG_NAME, LANGS, OwnedCard, RARITY_NAME, TYPE_NAME, Variant, VARIANT_NAME,
+} from '../../core/models';
+import { conditionTable, storeLinks, valueOf } from '../../core/pricing';
+import { money } from '../../core/text';
+import { useStore } from '../../lib/store';
+import { FIXED } from '../../lib/theme';
+
+function Options<K extends string>({ title, keys, names, value, onChange, caption }: {
+  title: string; keys: readonly K[]; names: Record<K, string>; value: K; onChange: (k: K) => void; caption?: string;
+}) {
+  return (
+    <View style={{ gap: 7 }}>
+      <T size={11} muted weight="800">{title.toUpperCase()}</T>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+        {keys.map((k) => <Chip key={k} label={names[k]} on={value === k} onPress={() => onChange(k)} />)}
+      </View>
+      {caption ? <T size={12} muted>{caption}</T> : null}
+    </View>
+  );
+}
+
+export default function CardSheet() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const store = useStore();
+  const { data, change, lookupCard, fetchCard, account, putForTrade, show } = store;
+  const { bg, line, muted } = useTheme();
+  const insets = useSafeAreaInsets();
+  const initial = lookupCard(id);
+  const [card, setCard] = useState<Card | null>(initial?.card ?? null);
+  const [set, setSet] = useState<CardSet | null>(initial?.set ?? null);
+  const [loading, setLoading] = useState(!initial || initial.card.partial);
+  const owned = data.owned[id];
+  const [draft, setDraft] = useState<OwnedCard>(owned ?? {
+    quantity: 1, condition: data.settings.defaultCondition, variant: initial && isFoil(initial.card.rarity) ? 'holo' : 'normal', grade: 'none', lang: data.settings.defaultLang,
+  });
+  const [trading, setTrading] = useState(false);
+
+  useEffect(() => {
+    if (!loading) return;
+    fetchCard(id).then((r) => {
+      if (r) {
+        setCard(r.card); setSet(r.set);
+        if (!owned) setDraft((d) => ({ ...d, variant: isFoil(r.card.rarity) ? 'holo' : 'normal' }));
+      }
+      setLoading(false);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+
+  const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
+  if (!card) {
+    return (
+      <View style={{ flex: 1, backgroundColor: bg, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 }}>
+        {loading ? <ActivityIndicator /> : <T muted>Não consegui carregar esta carta. Confira a internet.</T>}
+        <Button kind="ghost" title="Fechar" onPress={close} />
+      </View>
+    );
+  }
+  const value = valueOf(card, draft);
+  const set2 = set ?? C.setById(data, card.setId);
+  const wished = data.wishlist.includes(card.id);
+
+  return (
+    <ScrollView style={{ flex: 1, backgroundColor: bg }} contentContainerStyle={{ padding: 18, paddingTop: insets.top + 12, paddingBottom: insets.bottom + 40, gap: 18 }}>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <T size={11} muted weight="800">{owned ? 'EDITAR CARTA' : 'NOVA CARTA'}</T>
+        <Pressable accessibilityRole="button" accessibilityLabel="Fechar" onPress={close}><Ionicons name="close-circle" size={30} color={muted} /></Pressable>
+      </Row>
+      <Row style={{ alignItems: 'flex-end', gap: 16 }}>
+        <CardArt card={card} width={130} large />
+        <View style={{ flex: 1, gap: 6 }}>
+          <T size={25} weight="800">{card.name}</T>
+          <T size={13} muted weight="700">{set2?.code ?? set2?.name ?? card.setId} {card.number}{card.partial ? '' : ` · ${RARITY_NAME[card.rarity]}`}</T>
+          {set2 && <T size={13} muted weight="600">{set2.name}</T>}
+          <Row style={{ gap: 6 }}><Energy type={card.type} /><T size={13} weight="700">{TYPE_NAME[card.type]}</T></Row>
+          {!card.verified && <Tag text="não verificada" color={FIXED.gold} />}
+          {loading ? <ActivityIndicator style={{ alignSelf: 'flex-start' }} /> : value ? (
+            <>
+              <T size={22} weight="800">{money.usd(value.unitUSD)}</T>
+              {data.settings.showBRL && <T size={13} muted weight="700">≈ {money.brl(value.unitUSD * data.settings.usdToBRL)}</T>}
+              <T size={12} muted>{value.estimate ? 'cada, estimado para este estado' : 'cada, preço de mercado'}</T>
+            </>
+          ) : <T size={16} muted weight="700">Sem preço ainda</T>}
+        </View>
+      </Row>
+
+      <Options title="Estado" keys={CONDITIONS} names={Object.fromEntries(CONDITIONS.map((c) => [c, c])) as any} value={draft.condition}
+        onChange={(condition) => setDraft({ ...draft, condition })} caption={CONDITION_NAME[draft.condition]} />
+      <Options title="Variante" keys={['normal', 'holo', 'reverse', 'first'] as Variant[]} names={VARIANT_NAME} value={draft.variant} onChange={(variant) => setDraft({ ...draft, variant })} />
+      <Options title="Graduação" keys={GRADES} names={GRADE_NAME} value={draft.grade} onChange={(grade) => setDraft({ ...draft, grade })} />
+      <Options title="Idioma" keys={LANGS} names={LANG_NAME} value={draft.lang} onChange={(lang) => setDraft({ ...draft, lang })} />
+      <Row style={{ justifyContent: 'space-between' }}>
+        <View><T size={11} muted weight="800">QUANTIDADE</T><T size={12} muted>{draft.quantity > 1 ? `${draft.quantity - 1} vai para Repetidas` : 'Sem repetidas'}</T></View>
+        <Row style={{ backgroundColor: line, borderRadius: 14 }}>
+          <Pressable accessibilityLabel="Menos" onPress={() => setDraft({ ...draft, quantity: Math.max(1, draft.quantity - 1) })} style={{ width: 44, height: 40, alignItems: 'center', justifyContent: 'center' }}><T size={20} weight="800">−</T></Pressable>
+          <T size={16} weight="800">{draft.quantity}</T>
+          <Pressable accessibilityLabel="Mais" onPress={() => setDraft({ ...draft, quantity: Math.min(999, draft.quantity + 1) })} style={{ width: 44, height: 40, alignItems: 'center', justifyContent: 'center' }}><T size={20} weight="800">+</T></Pressable>
+        </Row>
+      </Row>
+
+      <View style={{ gap: 8 }}>
+        <Button disabled={loading} title={owned ? 'Salvar alterações' : 'Adicionar ao álbum'} onPress={() => {
+          if (owned) change('Alterações salvas', (d) => C.updateCard(d, card.id, draft));
+          else change(`${card.name} entrou no álbum`, (d) => C.addCard(d, card, set2, draft));
+          close();
+        }} />
+        {owned ? (
+          <Button kind="danger" icon="trash" title="Remover do álbum" onPress={() => confirm(`Remover ${card.name}?`,
+            `Sai do álbum com ${owned.quantity > 1 ? `as ${owned.quantity} cópias` : 'a cópia'} que você tem. Dá para desfazer logo depois.`, 'Remover',
+            () => { change(`${card.name} removida do álbum`, (d) => C.removeCard(d, card.id)); close(); })} />
+        ) : (
+          <Button kind="ghost" icon={wished ? 'heart-dislike' : 'heart'} title={wished ? 'Tirar da lista de desejos' : 'Quero esta (lista de desejos)'}
+            onPress={() => change(wished ? 'Removida da lista de desejos' : 'Adicionada à lista de desejos', (d) => C.toggleWish(d, card, set2))} />
+        )}
+        {owned && account && card.verified && (
+          <Button kind="ghost" icon="swap-horizontal" busy={trading} title="Pôr para troca" onPress={async () => {
+            setTrading(true); const err = await putForTrade(card, set2, draft); setTrading(false);
+            show(err ?? 'Carta para troca. A galera já pode pedir pelo app, pelo site e pelo bot.');
+          }} />
+        )}
+      </View>
+
+      {card.prices && (
+        <View style={{ gap: 10 }}>
+          <T size={11} muted weight="800">PREÇOS</T>
+          <Box>
+            {conditionTable(card).map((r) => (
+              <Row key={r.label} style={{ justifyContent: 'space-between', paddingVertical: 7, borderBottomWidth: 1, borderBottomColor: line }}>
+                <T size={14}>{r.label}</T><T size={14} weight="800">{money.usd(r.usd)}</T>
+              </Row>
+            ))}
+            {card.prices.eur != null && <Row style={{ justifyContent: 'space-between', paddingVertical: 7 }}><T size={14}>Cardmarket (tendência)</T><T size={14} weight="800">{money.eur(card.prices.eur)}</T></Row>}
+            <T size={12} muted style={{ marginTop: 6 }}>Fonte: TCGplayer e Cardmarket pela TCGdex{card.prices.updatedAt ? `, atualizado em ${card.prices.updatedAt.slice(0, 10)}` : ''}. LP, MP e graduadas são estimativas sobre o preço NM.</T>
+          </Box>
+        </View>
+      )}
+      {card.verified && (
+        <Box>
+          {storeLinks(card, set2?.name, data.settings.showBRL).map((s) => (
+            <Pressable key={s.name} accessibilityRole="link" onPress={() => WebBrowser.openBrowserAsync(s.url)}
+              style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: line }}>
+              <View><Row style={{ gap: 6 }}><T size={14.5} weight="800">{s.name}</T>{s.brazil && <Tag text="BR" color={FIXED.good} />}</Row><T size={12} muted>{s.detail}</T></View>
+              <Ionicons name="open-outline" size={18} color={muted} />
+            </Pressable>
+          ))}
+          {!data.settings.showBRL && <T size={12} muted style={{ marginTop: 8 }}>Ative as lojas do Brasil em Perfil › Preços.</T>}
+        </Box>
+      )}
+      <Text style={{ color: muted, fontSize: 11, textAlign: 'center' }}>Pokémon é marca da Nintendo, Creatures e Game Freak. App não oficial.</Text>
+    </ScrollView>
+  );
+}

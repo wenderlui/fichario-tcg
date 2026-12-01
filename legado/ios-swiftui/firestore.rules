@@ -1,0 +1,16 @@
+rules_version = '2';
+// Cada pessoa só lê e grava a própria coleção (documento users/{uid}).
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['stateJSON', 'version', 'updatedAt'])
+        && request.resource.data.stateJSON is string
+        && request.resource.data.stateJSON.size() < 900000;
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

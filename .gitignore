@@ -14,3 +14,11 @@ auth/
 
 .DS_Store
 npm-debug.log*
+
+# App iOS (Swift)
+.build/
+.swiftpm/
+*.xcodeproj/
+xcuserdata/
+DerivedData/
+legado/ios-swiftui/App/GoogleService-Info.plist

@@ -1,0 +1,89 @@
+name: Testes
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  app-expo:
+    name: App Expo (testes, tipos e build web)
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run typecheck
+      - run: npm run lint
+      - name: Compila para web, Android e iPhone
+        run: npx expo export --platform web --platform android --platform ios
+      - name: Teste das trocas no navegador (Supabase falso)
+        run: |
+          npx playwright install --with-deps chromium
+          npm run e2e
+      - name: Telas do teste
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: telas-e2e
+          path: app/e2e-telas
+          if-no-files-found: ignore
+
+  banco:
+    name: Banco (schema e regras de acesso no Postgres)
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rodar o schema duas vezes e testar as regras
+        working-directory: supabase
+        env:
+          PGHOST: localhost
+          PGUSER: postgres
+          PGPASSWORD: postgres
+        run: psql -v ON_ERROR_STOP=1 -f test-schema.sql
+
+  core-linux:
+    name: Legado SwiftUI (swift test, Linux)
+    runs-on: ubuntu-24.04
+    container: swift:6.0
+    defaults:
+      run:
+        working-directory: legado/ios-swiftui
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test
+
+  ios-build:
+    name: Legado SwiftUI (compilação no simulador)
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: legado/ios-swiftui
+    steps:
+      - uses: actions/checkout@v4
+      - name: Gerar o projeto do Xcode
+        run: |
+          brew install xcodegen
+          xcodegen generate
+      - name: Compilar
+        run: |
+          set -o pipefail
+          xcodebuild -project FicharioTCG.xcodeproj -scheme FicharioTCG \
+            -destination 'generic/platform=iOS Simulator' \
+            -skipMacroValidation -skipPackagePluginValidation \
+            CODE_SIGNING_ALLOWED=NO build | tail -80

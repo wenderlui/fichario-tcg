@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fichário TCG</title>
+<meta name="description" content="Fichário de cartas Pokémon TCG: app, site de trocas e bot de WhatsApp da galera.">
+<link rel="icon" href="app/favicon.ico">
+<style>
+  :root { --bg: #f3f4f8; --card: #fff; --text: #1b1c22; --muted: #5f6677; --line: #e3e5ec; --red: #dc2f3a; --deep: #a8222b; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #121318; --card: #1d1f27; --text: #f1f2f6; --muted: #a3a9b8; --line: #2c2f3a; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { background: var(--red); color: #fff; padding: 36px 16px 30px; border-bottom: 4px solid var(--deep); border-radius: 0 0 28px 28px; }
+  .wrap { max-width: 640px; margin: 0 auto; }
+  .lens { width: 44px; height: 44px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #9fd4ff, #2b7bd6 60%, #174a8f); border: 4px solid #fff; margin-bottom: 14px; }
+  h1 { margin: 0; font-size: 34px; }
+  header p { margin: 6px 0 0; opacity: .9; font-weight: 600; }
+  main { padding: 20px 16px 40px; }
+  a.item { display: flex; gap: 14px; align-items: center; text-decoration: none; color: inherit; background: var(--card); border: 1px solid var(--line);
+    border-radius: 18px; padding: 16px; margin-bottom: 12px; }
+  a.item:hover { border-color: var(--red); }
+  .icon { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-size: 22px; background: color-mix(in srgb, var(--red) 14%, transparent); }
+  .item strong { display: block; font-size: 17px; }
+  .item span { color: var(--muted); font-size: 14px; }
+  a.item.main-link { background: var(--red); color: #fff; border-color: var(--red); }
+  a.item.main-link span { color: #fff; opacity: .9; }
+  a.item.main-link .icon { background: rgba(255,255,255,.2); }
+  h2 { font-size: 13px; letter-spacing: .06em; color: var(--muted); margin: 26px 4px 10px; }
+  footer { color: var(--muted); font-size: 12px; text-align: center; padding: 0 16px 30px; }
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="lens"></div>
+  <h1>Fichário TCG</h1>
+  <p>Seu fichário de cartas Pokémon, com trocas entre amigos</p>
+</div></header>
+<main class="wrap">
+  <a class="item main-link" href="app/">
+    <div class="icon">▶</div>
+    <div><strong>Abrir o app</strong><span>Álbum, preços, escanear, trocas e perfil. Funciona no navegador do celular e do computador.</span></div>
+  </a>
+
+  <h2>PROTÓTIPOS</h2>
+  <a class="item" href="prototipos/prototipo.html">
+    <div class="icon">🗂</div>
+    <div><strong>Protótipo navegável</strong><span>A primeira versão das telas, que serviu de base para o app.</span></div>
+  </a>
+  <a class="item" href="prototipos/camera.html">
+    <div class="icon">📷</div>
+    <div><strong>Protótipo com câmera</strong><span>Teste de escanear carta pela câmera do celular.</span></div>
+  </a>
+
+  <h2>CÓDIGO</h2>
+  <a class="item" href="https://github.com/wenderlui/fichario-tcg">
+    <div class="icon">⌨</div>
+    <div><strong>Repositório no GitHub</strong><span>App, site de trocas, bot de WhatsApp e banco de dados.</span></div>
+  </a>
+</main>
+<footer>Pokémon é marca da Nintendo, Creatures e Game Freak. Projeto não oficial.</footer>
+</body>
+</html>
