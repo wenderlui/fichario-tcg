@@ -171,4 +171,92 @@ begin
   raise notice 'ok: tirar a carta oferecida não quebra o pedido';
 end $$;
 reset role;
+-- Travas novas: pedido forjado, duplicado, excesso, textos gigantes e cadastro tolerante.
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('44444444-4444-4444-4444-444444444444', 'dani@exemplo.com', ('{"username":"dani","whatsapp":"123","full_name":"' || repeat('D', 80) || '"}')::jsonb);
+do $$
+begin
+  assert (select whatsapp from public.profiles where id = '44444444-4444-4444-4444-444444444444') is null, 'WhatsApp inválido não trava o cadastro';
+  assert (select char_length(display_name) from public.profiles where id = '44444444-4444-4444-4444-444444444444') = 60, 'nome longo é cortado em 60';
+  raise notice 'ok: cadastro tolerante (WhatsApp inválido e nome longo)';
+end $$;
+
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false) \gset
+insert into public.trade_cards (owner_id, card_id, name) values (auth.uid(), 'sv03.5-150', 'Mewtwo');
+select set_config('request.jwt.claim.sub', '33333333-3333-3333-3333-333333333333', false) \gset
+insert into public.trade_cards (owner_id, card_id, name) values (auth.uid(), 'sv03.5-1', 'Bulbasaur');
+do $$
+declare mewtwo bigint; bulba bigint; pika bigint;
+begin
+  select id into mewtwo from public.trade_cards where card_id = 'sv03.5-150';
+  select id into bulba from public.trade_cards where card_id = 'sv03.5-1';
+  select id into pika from public.trade_cards where card_id = 'base1-4';
+  begin
+    insert into public.trade_requests (from_user, to_user, wanted_card_id) values (auth.uid(), '22222222-2222-2222-2222-222222222222', mewtwo);
+    assert false, 'pedido para a pessoa errada (a carta é de outra)';
+  exception when raise_exception then null;
+  end;
+  begin
+    insert into public.trade_requests (from_user, to_user, wanted_card_id) values (auth.uid(), auth.uid(), bulba);
+    assert false, 'pedir a própria carta';
+  exception when raise_exception then null;
+  end;
+  begin
+    insert into public.trade_requests (from_user, to_user, wanted_card_id, offered_card_id) values (auth.uid(), '11111111-1111-1111-1111-111111111111', mewtwo, pika);
+    assert false, 'oferecer carta que não é sua';
+  exception when raise_exception then null;
+  end;
+  begin
+    insert into public.trade_requests (from_user, to_user, wanted_card_id, message) values (auth.uid(), '11111111-1111-1111-1111-111111111111', mewtwo, repeat('x', 501));
+    assert false, 'mensagem gigante';
+  exception when check_violation then null;
+  end;
+  insert into public.trade_requests (from_user, to_user, wanted_card_id, offered_card_id, message)
+    values (auth.uid(), '11111111-1111-1111-1111-111111111111', mewtwo, bulba, 'Troca justa?');
+  begin
+    insert into public.trade_requests (from_user, to_user, wanted_card_id) values (auth.uid(), '11111111-1111-1111-1111-111111111111', mewtwo);
+    assert false, 'pedido pendente repetido';
+  exception when unique_violation then null;
+  end;
+  begin
+    insert into public.trade_cards (owner_id, card_id, name) values (auth.uid(), 'x', repeat('N', 121));
+    assert false, 'nome de carta gigante';
+  exception when check_violation then null;
+  end;
+  begin
+    update public.profiles set whatsapp = '12ab' where id = auth.uid();
+    assert false, 'WhatsApp com letras';
+  exception when check_violation then null;
+  end;
+  raise notice 'ok: pedido forjado, repetido, mensagem e textos gigantes barrados';
+end $$;
+
+-- Depois de cancelar, dá para pedir a mesma carta de novo
+update public.trade_requests set status = 'cancelada' where from_user = auth.uid() and status = 'pendente';
+insert into public.trade_requests (from_user, to_user, wanted_card_id)
+  values (auth.uid(), '11111111-1111-1111-1111-111111111111', (select id from public.trade_cards where card_id = 'sv03.5-150'));
+reset role;
+
+-- No máximo 30 pedidos esperando resposta por pessoa
+insert into public.trade_cards (owner_id, card_id, name)
+  select '11111111-1111-1111-1111-111111111111', 'lote-' || i, 'Carta ' || i from generate_series(1, 30) i;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '33333333-3333-3333-3333-333333333333', false) \gset
+do $$
+declare c record; n int := 0;
+begin
+  for c in select id from public.trade_cards where card_id like 'lote-%' order by id loop
+    begin
+      insert into public.trade_requests (from_user, to_user, wanted_card_id) values (auth.uid(), '11111111-1111-1111-1111-111111111111', c.id);
+      n := n + 1;
+    exception when raise_exception then
+      assert n = 29, 'limite deveria parar no 30º pendente (já havia 1), parou em ' || n;
+      raise notice 'ok: limite de 30 pedidos pendentes por pessoa';
+      return;
+    end;
+  end loop;
+  assert false, 'passou do limite de 30 pedidos pendentes';
+end $$;
+reset role;
 \echo TUDO OK

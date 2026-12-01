@@ -1,6 +1,6 @@
 // Acesso às trocas no Supabase. O RLS do schema garante que cada um só mexe no que é seu
 // e só vê os pedidos em que participa. O bot do WhatsApp lê as mesmas tabelas e avisa o grupo.
-import { cleanWhatsapp, countByOwner, Member, searchTerm, Status, TradeCard, TradeRequest } from '../core/trades';
+import { cleanWhatsapp, countByOwner, Member, requestError, searchTerm, Status, TradeCard, TradeRequest } from '../core/trades';
 import { supabase } from './supabase';
 
 const CARD = 'id, owner_id, card_id, name, number, set_name, rarity, image, price_usd, condition, quantity';
@@ -65,15 +65,16 @@ export async function sendRequest(me: string, wanted: TradeCard, offered: number
   if (!supabase) return 'Entre na sua conta para pedir trocas.';
   if (wanted.owner_id === me) return 'Essa carta é sua.';
   const { error } = await supabase.from('trade_requests').insert({
-    from_user: me, to_user: wanted.owner_id, wanted_card_id: wanted.id, offered_card_id: offered, message: message.trim() || null,
+    from_user: me, to_user: wanted.owner_id, wanted_card_id: wanted.id, offered_card_id: offered, message: message.trim().slice(0, 500) || null,
   });
-  return error ? 'Não deu para enviar o pedido. Tente de novo.' : null;
+  return error ? requestError(error) : null;
 }
 
 export async function setStatus(id: number, status: Status): Promise<string | null> {
   if (!supabase) return 'Sem conexão com o banco.';
   const { error } = await supabase.from('trade_requests').update({ status }).eq('id', id);
-  return error ? 'Não consegui mudar o pedido agora.' : null;
+  if (!error) return null;
+  return error.message && error.code === '42501' ? error.message : 'Não consegui mudar o pedido agora. Confira a internet e tente de novo.';
 }
 
 export async function myWhatsapp(me: string): Promise<string | null> {

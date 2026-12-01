@@ -12,6 +12,7 @@ export default function PedirTroca({ wanted, toUser }: { wanted: TradeCard; toUs
   const [offered, setOffered] = useState<number | null>(null);
   const [message, setMessage] = useState('');
   const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
+  const [errorText, setErrorText] = useState('');
 
   async function openDialog() {
     setOpen(true);
@@ -39,6 +40,14 @@ export default function PedirTroca({ wanted, toUser }: { wanted: TradeCard; toUs
       offered_card_id: offered,
       message: message.trim() || null,
     });
+    if (error) {
+      setErrorText(
+        error.code === '23505' ? 'Você já pediu essa carta. Espere a resposta da pessoa.'
+        : error.code === '23514' ? 'A mensagem está grande demais. Use até 500 letras.'
+        : error.code === 'P0001' && error.message ? error.message
+        : 'Não deu pra enviar. Confira a internet e tente de novo.'
+      );
+    }
     setState(error ? 'error' : 'sent');
   }
 
@@ -78,8 +87,8 @@ export default function PedirTroca({ wanted, toUser }: { wanted: TradeCard; toUs
             )}
 
             <label>Mensagem</label>
-            <textarea rows={3} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Ex: topa essa + uma comum?" />
-            {state === 'error' && <p className="error">Não deu pra enviar. Tente de novo.</p>}
+            <textarea rows={3} maxLength={500} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Ex: topa essa + uma comum?" />
+            {state === 'error' && <p className="error">{errorText}</p>}
             <div className="row" style={{ marginTop: 12, justifyContent: 'flex-end' }}>
               <button className="btn" onClick={() => setOpen(false)}>
                 Cancelar

@@ -24,14 +24,17 @@ begin
       left(coalesce(nullif(regexp_replace(lower(split_part(coalesce(new.email, ''), '@', 1)), '[^a-z0-9_]', '', 'g'), ''), 'treinador'), 13)
         || '_' || substr(md5(new.id::text), 1, 6)
     ),
-    coalesce(
-      new.raw_user_meta_data ->> 'display_name',
-      new.raw_user_meta_data ->> 'full_name',
-      new.raw_user_meta_data ->> 'name',
-      new.raw_user_meta_data ->> 'username',
-      split_part(coalesce(new.email, 'Treinador'), '@', 1)
-    ),
-    nullif(new.raw_user_meta_data ->> 'whatsapp', '')
+    left(coalesce(
+      nullif(trim(new.raw_user_meta_data ->> 'display_name'), ''),
+      nullif(trim(new.raw_user_meta_data ->> 'full_name'), ''),
+      nullif(trim(new.raw_user_meta_data ->> 'name'), ''),
+      nullif(trim(new.raw_user_meta_data ->> 'username'), ''),
+      nullif(split_part(coalesce(new.email, ''), '@', 1), ''),
+      'Treinador'
+    ), 60),
+    -- WhatsApp fora do padrão (só dígitos, 8 a 15) não trava o cadastro: fica vazio
+    case when regexp_replace(coalesce(new.raw_user_meta_data ->> 'whatsapp', ''), '\D', '', 'g') ~ '^[0-9]{8,15}$'
+      then regexp_replace(new.raw_user_meta_data ->> 'whatsapp', '\D', '', 'g') end
   );
   return new;
 end;
@@ -126,6 +129,57 @@ drop trigger if exists trade_requests_check on public.trade_requests;
 create trigger trade_requests_check
   before update on public.trade_requests
   for each row execute function public.check_trade_request_update();
+
+-- Pedido novo: confere quem é quem. A carta pedida tem que ser de quem recebe, a carta oferecida
+-- tem que ser de quem pede, ninguém pede a própria carta e cada pessoa tem no máximo 30 pedidos
+-- esperando resposta (evita spam). O bot (sem usuário logado) não cria pedidos.
+create or replace function public.check_trade_request_insert()
+returns trigger language plpgsql set search_path = public as $$
+declare dono uuid;
+begin
+  select owner_id into dono from public.trade_cards where id = new.wanted_card_id;
+  if dono is null or dono <> new.to_user then
+    raise exception 'A carta pedida não é de quem vai receber o pedido.' using errcode = 'P0001';
+  end if;
+  if new.from_user = new.to_user then
+    raise exception 'Você não pode pedir a sua própria carta.' using errcode = 'P0001';
+  end if;
+  if new.offered_card_id is not null and not exists (
+    select 1 from public.trade_cards where id = new.offered_card_id and owner_id = new.from_user) then
+    raise exception 'Você só pode oferecer uma carta sua.' using errcode = 'P0001';
+  end if;
+  if (select count(*) from public.trade_requests where from_user = new.from_user and status = 'pendente') >= 30 then
+    raise exception 'Você já tem 30 pedidos esperando resposta. Espere alguns serem respondidos.' using errcode = 'P0001';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trade_requests_check_insert on public.trade_requests;
+create trigger trade_requests_check_insert
+  before insert on public.trade_requests
+  for each row execute function public.check_trade_request_insert();
+
+-- Um pedido pendente por carta e por pessoa (clicar duas vezes não duplica)
+create unique index if not exists trade_requests_um_pendente
+  on public.trade_requests (from_user, wanted_card_id) where status = 'pendente';
+
+-- Limites de tamanho (protege a tela e o banco de textos gigantes). "not valid": valem para o que
+-- entrar ou mudar daqui em diante, sem travar a instalação por algum dado antigo.
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'trade_requests_message_tamanho') then
+    alter table public.trade_requests add constraint trade_requests_message_tamanho check (char_length(message) <= 500) not valid;
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'trade_cards_textos_tamanho') then
+    alter table public.trade_cards add constraint trade_cards_textos_tamanho
+      check (char_length(name) <= 120 and char_length(coalesce(notes, '')) <= 500 and char_length(card_id) <= 60 and quantity <= 999) not valid;
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'profiles_textos_tamanho') then
+    alter table public.profiles add constraint profiles_textos_tamanho
+      check (char_length(display_name) between 1 and 60 and (whatsapp is null or whatsapp ~ '^[0-9]{8,15}$')) not valid;
+  end if;
+end $$;
 
 -- ============ FICHÁRIO DO APP (coleção pessoal) ============
 -- O app (web, iOS e Android) guarda aqui a coleção inteira de cada pessoa: cartas,
