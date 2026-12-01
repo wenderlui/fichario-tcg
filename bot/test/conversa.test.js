@@ -12,6 +12,10 @@ const servidor = http.createServer((req, res) => {
   req.on('end', () => {
     pedidos.push({ url: req.url, beta: req.headers['anthropic-beta'], corpo: JSON.parse(corpo) });
     const r = respostas.shift();
+    if (r && r.erro) {
+      res.writeHead(r.erro, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ type: 'error', error: { type: 'invalid_request_error', message: 'Your credit balance is too low' } }));
+    }
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ id: 'msg_' + pedidos.length, type: 'message', role: 'assistant', model: 'teste', usage: { input_tokens: 1, output_tokens: 1 }, stop_sequence: null, ...r }));
   });
@@ -19,7 +23,7 @@ const servidor = http.createServer((req, res) => {
 
 test.before(async () => {
   await new Promise((r) => servidor.listen(0, r));
-  process.env.ANTHROPIC_API_KEY = 'chave-de-teste';
+  process.env.ANTHROPIC_API_KEY = 'sk-ant-chave-de-teste-falsa-123';
   process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${servidor.address().port}`;
   process.env.CONVERSA_LIMITE_HORA = '2';
   // Busca de cartas falsa, para não depender da internet
@@ -35,7 +39,7 @@ test('pergunta → ferramenta → resposta, com memória e limite por pessoa', a
     { stop_reason: 'end_turn', content: [{ type: 'text', text: 'O *Charizard ex 199* da 151 está uns US$ 239.' }] },
   ];
   const r1 = await conversar({ chat: 'grupo1', pessoa: 'ana', nome: 'Ana', texto: 'quanto vale o charizard ex 199?' });
-  assert.match(r1, /Charizard ex 199/);
+  assert.match(r1.texto, /Charizard ex 199/);
 
   const [p1, p2] = pedidos;
   assert.strictEqual(p1.corpo.model, 'claude-opus-5-5');
@@ -57,7 +61,7 @@ test('pergunta → ferramenta → resposta, com memória e limite por pessoa', a
   // Limite de 2 por hora para a mesma pessoa: a terceira não chama a API
   const antes = pedidos.length;
   const r3 = await conversar({ chat: 'grupo1', pessoa: 'ana', nome: 'Ana', texto: 'mais uma?' });
-  assert.match(r3, /nesta hora/);
+  assert.match(r3.texto, /nesta hora/);
   assert.strictEqual(pedidos.length, antes);
 });
 
@@ -65,5 +69,12 @@ test('recusa do modelo vira uma resposta educada', async () => {
   const { conversar } = require('../src/conversa');
   respostas = [{ stop_reason: 'refusal', content: [] }];
   const r = await conversar({ chat: 'grupo2', pessoa: 'bia', nome: 'Bia', texto: 'algo fora do assunto' });
-  assert.match(r, /não consigo responder/);
+  assert.match(r.texto, /não consigo responder/);
+});
+
+test('sem crédito no Claude: responde no modo grátis em vez de dar erro', async () => {
+  const { conversar } = require('../src/conversa');
+  respostas = [{ erro: 400 }];
+  const r = await conversar({ chat: 'grupo3', pessoa: 'caio', nome: 'Caio', texto: 'alguém tem pikachu pra trocar?' });
+  assert.deepStrictEqual(r, { comando: '!quemtem pikachu' });
 });

@@ -154,7 +154,8 @@ async function onConversation(sock, msg, m, text, isGroup) {
   if (!question) return reply({ text: 'Oi! Me pergunte de cartas, preços ou trocas. Ex.: "quanto vale um charizard ex 199?" ou "alguém tem pikachu?" Ou mande *!ajuda*.' });
   const pessoa = msg.key.participant || jid;
   const answer = await conversar({ chat: jid, pessoa, nome: msg.pushName || '', texto: question });
-  return reply({ text: answer });
+  if (answer.comando) return handleCommand(answer.comando, reply);
+  return reply({ text: answer.texto });
 }
 
 /** A cada 30s, avisa no grupo os pedidos de troca novos e aceitos */

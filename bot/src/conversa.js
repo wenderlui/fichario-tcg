@@ -3,6 +3,7 @@
 // o bot não cria, muda nem apaga nada pela conversa.
 const { betaTool } = require('@anthropic-ai/sdk/helpers/beta/json-schema');
 const { client, MODEL, FALLBACK, textOf } = require('./claude');
+const { entender, NAO_ENTENDI } = require('./conversaLivre');
 const { searchCards, usd } = require('./cards');
 const db = require('./db');
 
@@ -96,30 +97,46 @@ function podeUsar(pessoa) {
   return null;
 }
 
-/** Responde uma mensagem em linguagem normal. `chat` separa a memória; `pessoa` conta o limite. */
-async function conversar({ chat, pessoa, nome, texto }) {
-  if (!client) return 'A conversa com o Claude não está ligada (falta ANTHROPIC_API_KEY no .env do bot). Os comandos com ! funcionam: mande *!ajuda*.';
-  const bloqueio = podeUsar(pessoa);
-  if (bloqueio === 'dia') return 'Por hoje chega de conversa 😅 Amanhã eu volto. Os comandos com ! continuam funcionando: *!ajuda*.';
-  if (bloqueio === 'hora') return 'Você já conversou bastante comigo nesta hora 😅 Tenta daqui a pouco, ou use os comandos com !: *!ajuda*.';
-
-  const pergunta = nome ? `${nome}: ${texto}` : texto;
-  const final = await client.beta.messages.toolRunner({
-    model: MODEL,
-    max_tokens: 4000,
-    max_iterations: 6,
-    ...FALLBACK,
-    output_config: { effort: 'low' },
-    system: SYSTEM,
-    tools,
-    messages: [...historico(chat), { role: 'user', content: pergunta }],
-  });
-
-  if (final.stop_reason === 'refusal') return 'Essa eu não consigo responder. Pergunte sobre cartas, preços ou trocas 🙂';
-  const resposta = textOf(final);
-  if (!resposta) return 'Não consegui montar uma resposta agora. Tenta perguntar de outro jeito, ou use *!ajuda*.';
-  lembrar(chat, pergunta, resposta);
-  return resposta;
+/** Modo grátis: transforma a pergunta num comando com !, sem IA. */
+function modoLivre(texto) {
+  const comando = entender(texto);
+  return comando ? { comando } : { texto: NAO_ENTENDI };
 }
 
-module.exports = { conversar, tools, SYSTEM };
+/**
+ * Responde uma mensagem em linguagem normal. `chat` separa a memória; `pessoa` conta o limite.
+ * Devolve { texto } para mandar direto, ou { comando } para rodar como se fosse "!...".
+ */
+async function conversar({ chat, pessoa, nome, texto }) {
+  if (!client) return modoLivre(texto);
+  const bloqueio = podeUsar(pessoa);
+  if (bloqueio === 'dia') return { texto: 'Por hoje chega de conversa 😅 Amanhã eu volto. Os comandos com ! continuam funcionando: *!ajuda*.' };
+  if (bloqueio === 'hora') return { texto: 'Você já conversou bastante comigo nesta hora 😅 Tenta daqui a pouco, ou use os comandos com !: *!ajuda*.' };
+
+  const pergunta = nome ? `${nome}: ${texto}` : texto;
+  let final;
+  try {
+    final = await client.beta.messages.toolRunner({
+      model: MODEL,
+      max_tokens: 4000,
+      max_iterations: 6,
+      ...FALLBACK,
+      output_config: { effort: 'low' },
+      system: SYSTEM,
+      tools,
+      messages: [...historico(chat), { role: 'user', content: pergunta }],
+    });
+  } catch (err) {
+    // Sem crédito, chave errada, Claude fora do ar…: em vez de erro, responde no modo grátis.
+    console.error('Claude falhou, usando o modo grátis:', err?.status || '', err?.message || err);
+    return modoLivre(texto);
+  }
+
+  if (final.stop_reason === 'refusal') return { texto: 'Essa eu não consigo responder. Pergunte sobre cartas, preços ou trocas 🙂' };
+  const resposta = textOf(final);
+  if (!resposta) return modoLivre(texto);
+  lembrar(chat, pergunta, resposta);
+  return { texto: resposta };
+}
+
+module.exports = { conversar, modoLivre, tools, SYSTEM };

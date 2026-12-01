@@ -103,8 +103,8 @@ async function handleCommand(text, reply) {
 }
 
 async function handlePhoto(buffer, mimetype, reply) {
-  if (!process.env.ANTHROPIC_API_KEY) {
-    return reply({ text: 'A consulta por foto não está configurada (falta ANTHROPIC_API_KEY).' });
+  if (!require('./claude').hasClaude) {
+    return reply({ text: '📷 Identificar pela foto precisa do Claude, que ainda não está ligado neste bot.\nMande o nome e o número da carta: *!carta charizard ex 199*' });
   }
   const { identifyCard } = require('./vision');
   const id = await identifyCard(buffer, mimetype);

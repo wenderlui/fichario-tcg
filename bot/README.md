@@ -25,8 +25,11 @@ Além dos comandos com `!`, dá para conversar:
 - **No grupo:** comece com "bot" ou "fichário", marque o bot com @ ou responda uma mensagem dele. Ex.: _bot, quanto vale um charizard ex 199?_ ou _bot, alguém tem pikachu pra trocar?_
 - **No privado:** é só mandar a mensagem ou a foto da carta.
 
+**Modo grátis (sem chave do Claude):** o bot entende as perguntas mais comuns por palavras-chave e responde com os mesmos dados dos comandos: _quanto vale…_, _alguém tem…_, _cartas da ana_, _quem está cadastrado_, _link do site_. Pergunta fora disso recebe a lista de exemplos. Foto precisa do Claude.
+**Com a chave do Claude:** a conversa fica livre, ele entende qualquer jeito de perguntar e identifica a carta pela foto. Se o Claude falhar (sem crédito, fora do ar), o bot volta sozinho para o modo grátis.
+
 O Claude usa ferramentas que só **leem** dados: a busca de cartas na TCGdex e as consultas de troca (quem tem, cartas de alguém, galera). Pela conversa o bot não cadastra, não pede e não aceita trocas: isso é no app ou no site.
-Para proteger o seu crédito, cada pessoa tem um limite por hora (`CONVERSA_LIMITE_HORA`) e o bot tem um limite por dia (`CONVERSA_LIMITE_DIA`). Sem `ANTHROPIC_API_KEY`, só os comandos com `!` funcionam.
+Para proteger o seu crédito, cada pessoa tem um limite por hora (`CONVERSA_LIMITE_HORA`) e o bot tem um limite por dia (`CONVERSA_LIMITE_DIA`). 
 
 ## Como configurar no Windows (no seu PC)
 
@@ -36,10 +39,10 @@ Para proteger o seu crédito, cada pessoa tem um limite por hora (`CONVERSA_LIMI
 2. **Baixe o projeto**: em https://github.com/wenderlui/fichario-tcg clique em **Code › Download ZIP** e extraia, por exemplo em `C:\fichario-tcg`.
 3. **Pegue as chaves:**
    - **Supabase**: em https://supabase.com/dashboard/project/jvqqomtyhastgeqwlgvr/settings/api-keys copie a **secret key** (`sb_secret_...`) ou, nas chaves antigas, a **service_role**. Ela é de administrador: só vai no `.env` do bot, nunca no app, no site ou numa mensagem.
-   - **Claude** (foto e conversa): em https://console.anthropic.com crie uma conta, coloque crédito em **Billing** e crie uma chave em **API Keys** (`sk-ant-...`).
+   - **Claude** (opcional, para foto e conversa livre): em https://console.anthropic.com crie uma conta, coloque crédito em **Billing** e crie uma chave em **API Keys** (`sk-ant-...`). Sem ela, o bot funciona no modo grátis.
 4. **Abra a pasta `bot`** e dê dois cliques em **`iniciar-bot.bat`**. Na primeira vez ele cria o arquivo `.env` e abre no Bloco de Notas. Preencha:
    - `SUPABASE_SERVICE_ROLE_KEY` = a chave secreta do Supabase
-   - `ANTHROPIC_API_KEY` = a chave do Claude
+   - `ANTHROPIC_API_KEY` = a chave do Claude (ou deixe vazio para o modo grátis)
    - (`SUPABASE_URL` e `SITE_URL` já vêm preenchidos)
    Salve e feche.
 5. **Dê dois cliques em `iniciar-bot.bat` de novo.** Ele instala o bot e mostra um **QR code**.
