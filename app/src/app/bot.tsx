@@ -21,6 +21,7 @@ const BOT_COMMANDS: { cmd: string; what: string }[] = [
   { cmd: '!galera', what: 'Quem está cadastrado' },
   { cmd: '!site', what: 'Link do site de trocas' },
   { cmd: '!ajuda', what: 'Lista de comandos' },
+  { cmd: 'bot, alguém tem pikachu pra trocar?', what: 'Ou só converse: comece com "bot" ou marque o bot com @' },
 ];
 
 export default function Bot() {
@@ -48,7 +49,7 @@ export default function Bot() {
 
       <Box style={{ gap: 10 }}>
         <T size={11} muted weight="800">O QUE ELE FAZ SOZINHO</T>
-        {['Avisa no grupo quando alguém pede uma troca', 'Avisa quando a troca é aceita', 'Responde preço e “quem tem” sem abrir o app'].map((t) => (
+        {['Avisa no grupo quando alguém pede uma troca', 'Avisa quando a troca é aceita', 'Responde preço e “quem tem” sem abrir o app', 'Entende conversa normal, com o Claude'].map((t) => (
           <Row key={t} style={{ gap: 8 }}><Ionicons name="notifications" size={16} color={top} /><T size={14} style={{ flex: 1 }}>{t}</T></Row>
         ))}
       </Box>

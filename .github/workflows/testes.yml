@@ -37,6 +37,23 @@ jobs:
           path: app/e2e-telas
           if-no-files-found: ignore
 
+  bot:
+    name: Bot do WhatsApp (testes)
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: bot
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: bot/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: node --check src/index.js
+
   banco:
     name: Banco (schema e regras de acesso no Postgres)
     runs-on: ubuntu-24.04
