@@ -12,6 +12,8 @@ const {
 } = require('@whiskeysockets/baileys');
 
 const { handleCommand, handlePhoto } = require('./commands');
+const { conversar } = require('./conversa');
+const { calledBot, cleanQuestion } = require('./chamada');
 const db = require('./db');
 const { usd } = require('./cards');
 
@@ -20,6 +22,7 @@ const GROUP_IDS = (process.env.GROUP_IDS || '').split(',').map((s) => s.trim()).
 const NOTIFY_GROUP_ID = (process.env.NOTIFY_GROUP_ID || '').trim();
 const SITE_URL = (process.env.SITE_URL || '').replace(/\/$/, '');
 const AUTH_DIR = process.env.AUTH_DIR || path.join(__dirname, '..', 'auth');
+const CONVERSA_PRIVADO = process.env.CONVERSA_PRIVADO !== '0'; // conversa no privado com o bot
 
 let notifyTimer = null;
 
@@ -98,9 +101,10 @@ async function onMessage(sock, msg) {
 
   const m = unwrap(msg.message);
   const text = textOf(m).trim();
-  if (!text.startsWith('!')) return;
-
   const isGroup = jid.endsWith('@g.us');
+
+  if (!text.startsWith('!')) return onConversation(sock, msg, m, text, isGroup);
+
   const [cmd] = text.slice(1).split(/\s+/);
 
   // !grupo funciona em qualquer lugar, para descobrir o id
@@ -126,6 +130,31 @@ async function onMessage(sock, msg) {
 
   await sock.sendPresenceUpdate('composing', jid);
   return handleCommand(text, reply);
+}
+
+/** Mensagem sem "!": conversa com o Claude (no privado, ou no grupo quando chamam o bot). */
+async function onConversation(sock, msg, m, text, isGroup) {
+  const jid = msg.key.remoteJid;
+  if (isGroup) {
+    if (GROUP_IDS.length && !GROUP_IDS.includes(jid)) return;
+    if (!calledBot(sock, m, text)) return;
+  } else if (!CONVERSA_PRIVADO) {
+    return;
+  }
+  const reply = (content) => sock.sendMessage(jid, content, { quoted: msg });
+  await sock.sendPresenceUpdate('composing', jid);
+
+  // Foto mandada para o bot (no privado, ou marcando o bot no grupo): identifica a carta
+  if (m.imageMessage) {
+    const buffer = await downloadMediaMessage({ key: msg.key, message: m }, 'buffer', {}, { logger, reuploadRequest: sock.updateMediaMessage });
+    return handlePhoto(buffer, m.imageMessage.mimetype, reply);
+  }
+
+  const question = cleanQuestion(sock, text);
+  if (!question) return reply({ text: 'Oi! Me pergunte de cartas, preços ou trocas. Ex.: "quanto vale um charizard ex 199?" ou "alguém tem pikachu?" Ou mande *!ajuda*.' });
+  const pessoa = msg.key.participant || jid;
+  const answer = await conversar({ chat: jid, pessoa, nome: msg.pushName || '', texto: question });
+  return reply({ text: answer });
 }
 
 /** A cada 30s, avisa no grupo os pedidos de troca novos e aceitos */

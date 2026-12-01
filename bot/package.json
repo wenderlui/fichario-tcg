@@ -9,10 +9,11 @@
   },
   "scripts": {
     "start": "node src/index.js",
-    "teste": "node src/teste.js"
+    "teste": "node src/teste.js",
+    "test": "node --test"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.39.0",
+    "@anthropic-ai/sdk": "1.14.0",
     "@supabase/supabase-js": "^2.47.0",
     "@whiskeysockets/baileys": "^6.7.18",
     "dotenv": "^16.4.7",

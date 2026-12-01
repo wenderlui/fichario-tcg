@@ -13,7 +13,10 @@ const AJUDA = `🃏 *Fichário TCG — comandos*
 *!troca wender* — cartas de troca de alguém
 *!quemtem pikachu* — quem tem essa carta pra trocar
 *!galera* — quem está cadastrado
-*!site* — link do site de trocas`;
+*!site* — link do site de trocas
+
+💬 *Ou só converse comigo:* comece com "bot" ou me marque com @. Ex.: _bot, quanto vale um charizard ex 199?_ ou _bot, alguém tem pikachu pra trocar?_
+No privado, é só mandar a mensagem ou a foto.`;
 
 async function sendCardResults(cards, reply, intro = '') {
   if (!cards.length) {
