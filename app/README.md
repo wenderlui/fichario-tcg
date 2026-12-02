@@ -25,7 +25,7 @@ Versão para testar no navegador: https://wenderlui.github.io/fichario-tcg/app/
    - No `.env`, `EXPO_PUBLIC_LOGIN_PROVIDERS` diz quais botões aparecem (`google`, ou `google,apple`).
 4. Publicar:
    - **Web**: `npm run build:web` gera a pasta `dist/`; suba na Vercel ou Netlify como site estático.
-   - **GitHub Pages** (versão de teste em `docs/app`): `EXPO_BASE_URL=/fichario-tcg/app npx expo export --platform web --output-dir ../docs/app && cp ../docs/app/index.html ../docs/app/404.html && cp ../docs/app/index.html ../docs/404.html` (ou só `npm run build:pages`). O `docs/404.html` faz os endereços internos do app, como `/app/entrar` (volta do login com Google), abrirem o app em vez do 404 do GitHub. Fica em `https://wenderlui.github.io/fichario-tcg/app/`.
+   - **GitHub Pages** (versão de teste em `docs/app`): rode `npm run build:pages`. Ele também roda `scripts/ajustar-pages.js`, que tira os assets da pasta `node_modules` (o GitHub Pages não publica pastas com esse nome, e sem isso os ícones somem). Comando completo: `EXPO_BASE_URL=/fichario-tcg/app npx expo export --platform web --output-dir ../docs/app && cp ../docs/app/index.html ../docs/app/404.html && cp ../docs/app/index.html ../docs/404.html` (ou só `npm run build:pages`). O `docs/404.html` faz os endereços internos do app, como `/app/entrar` (volta do login com Google), abrirem o app em vez do 404 do GitHub. Fica em `https://wenderlui.github.io/fichario-tcg/app/`.
    - **Lojas**: `npx eas-cli build -p ios` e `-p android` (precisa de conta no Expo, e de conta de desenvolvedor da Apple para o iPhone).
 
 A chave do Claude (para escanear e personalizar) é de cada pessoa: ela salva a própria chave no Perfil, e a chave fica só no aparelho.

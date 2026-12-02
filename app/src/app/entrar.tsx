@@ -78,7 +78,7 @@ export default function SignIn() {
                 <Text style={{ color: muted, fontWeight: '800', textDecorationLine: 'underline' }}>{supabaseConfigured ? 'Só consultar cartas (sem conta)' : 'Usar sem conta'}</Text>
               </Pressable>
               <T size={12} muted style={{ textAlign: 'center' }}>
-                {supabaseConfigured ? 'É a mesma conta do site de trocas da galera. Sem conta, você só consulta cartas e preços: para montar o álbum, entre.'
+                {supabaseConfigured ? 'A mesma conta vale no app e no site da galera. Sem conta, você só consulta cartas e preços: para montar o álbum, entre.'
                   : 'O login ainda não foi configurado neste app (falta o Supabase). Você pode usar sem conta.'}
               </T>
             </>

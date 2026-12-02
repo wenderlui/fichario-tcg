@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { mapCard, mapSet, parseQuery, TcgdexClient, cardImage } from '../src/core/tcgdex';
 import { rarityFromApi, energyFromApi } from '../src/core/models';
-import { conditionTable, headlineUSD, storeLinks, valueOf } from '../src/core/pricing';
+import { conditionTable, explainValue, headlineUSD, storeLinks, valueOf } from '../src/core/pricing';
 import { fold, money, numberLess } from '../src/core/text';
 import { charizardSIR, fakeFetch, fixture } from './helpers';
 
@@ -89,7 +89,29 @@ describe('preços', () => {
     expect(storeLinks(charizardSIR, '151', false).map((s) => s.name)).toEqual(['TCGplayer', 'eBay', 'PriceCharting', 'Cardmarket']);
     const br = storeLinks(charizardSIR, '151', true);
     expect(br.filter((s) => s.brazil).map((s) => s.name)).toEqual(['Liga Pokémon', 'Mercado Livre']);
-    expect(br[1].url).toContain('Charizard%20ex%20151%20199');
+    expect(br[1].url).toContain('Charizard%20ex%20199%20151');
+    // Com o total da coleção, as lojas buscam como os vendedores escrevem: 199/165
+    const certo = storeLinks(charizardSIR, '151', false, 165);
+    expect(certo[1].url).toContain(encodeURIComponent('Charizard ex 199/165 151'));
+  });
+
+  it('links abrem a carta exata quando a TCGdex traz o código do produto', () => {
+    const card = mapCard(fixture('card-sv03.5-199.json'));
+    expect(card.prices?.tcgplayerId).toBe(517045);
+    expect(card.prices?.cardmarketId).toBe(733794);
+    const links = storeLinks(card, '151', false, 165);
+    expect(links[0].url).toBe('https://www.tcgplayer.com/product/517045');
+    expect(links[3].url).toBe('https://www.cardmarket.com/en/Pokemon/Products?idProduct=733794');
+  });
+
+  it('explica o que mudou o preço', () => {
+    const base = { quantity: 1, condition: 'NM', variant: 'holo', grade: 'none', lang: 'PT' } as const;
+    expect(explainValue(charizardSIR, base)[0]).toMatch(/Preço do TCGplayer para Holo/);
+    expect(explainValue(charizardSIR, { ...base, variant: 'reverse' })[0]).toMatch(/Sem preço próprio para Reverse Holo/);
+    expect(explainValue(charizardSIR, { ...base, condition: 'LP' }).join(' ')).toMatch(/85%/);
+    expect(explainValue(charizardSIR, { ...base, grade: 'psa10' }).join(' ')).toMatch(/PSA 10.*3,6×/);
+    expect(explainValue(charizardSIR, base).join(' ')).toMatch(/idioma não muda/);
+    expect(valueOf(charizardSIR, { ...base, condition: 'LP' })!.unitUSD).toBeLessThan(valueOf(charizardSIR, base)!.unitUSD);
   });
 
   it('texto: acentos e números de carta', () => {

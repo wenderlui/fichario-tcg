@@ -1,12 +1,11 @@
 // Pedir uma troca: a carta que eu quero, a minha que ofereço (opcional) e uma mensagem.
 // O bot do WhatsApp avisa o grupo quando o pedido chega.
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TradeThumb } from '../../components/TradeBits';
-import { Button, Row, T, useTheme } from '../../components/ui';
+import { Button, Row, T, Voltar, useTheme } from '../../components/ui';
 import { money } from '../../core/text';
 import { balance, Member, TradeCard } from '../../core/trades';
 import { useStore } from '../../lib/store';
@@ -50,7 +49,7 @@ export default function AskTrade() {
       <ScrollView contentContainerStyle={{ padding: 18, paddingTop: insets.top + 12, paddingBottom: insets.bottom + 30, gap: 16 }} keyboardShouldPersistTaps="handled">
         <Row style={{ justifyContent: 'space-between' }}>
           <T size={11} muted weight="800">PEDIR TROCA</T>
-          <Pressable accessibilityRole="button" accessibilityLabel="Fechar" onPress={close}><Ionicons name="close-circle" size={30} color={muted} /></Pressable>
+          <Voltar onPress={close} />
         </Row>
         {wanted === undefined && <ActivityIndicator />}
         {wanted === null && <T muted>Essa carta não está mais para troca.</T>}

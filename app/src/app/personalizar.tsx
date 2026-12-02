@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import React, { useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, Chip, Row, T, useTheme } from '../components/ui';
+import { Button, Chip, Row, T, Voltar, useTheme } from '../components/ui';
 import { cardById, setById } from '../core/collection';
 import { describe, isRequest } from '../core/personalization';
 import { Plan, useStore } from '../lib/store';
@@ -54,7 +54,7 @@ function PersonalizeConteudo() {
           <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: top + '22', alignItems: 'center', justifyContent: 'center' }}><Ionicons name="sparkles" size={18} color={top} /></View>
           <T size={20} weight="800">Personalizar com IA</T>
         </Row>
-        <Pressable accessibilityLabel="Fechar" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}><Ionicons name="close-circle" size={30} color={muted} /></Pressable>
+        <Voltar onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
       </Row>
       <ScrollView ref={scroll} style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 8 }}>
         <T size={13} muted>Peça em português. A IA mostra o que vai mudar e você decide se aplica. Tudo pode ser desfeito.</T>

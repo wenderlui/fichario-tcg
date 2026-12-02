@@ -68,7 +68,7 @@ async function pedir(page, texto) {
   const salvo = await page.evaluate(() => JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.startsWith('fichario:data:') && !k.endsWith('convidado')) || '') || '{}'));
   ok(salvo.layout?.theme === 'dark' && salvo.layout?.grid === 4, 'aplicou tema escuro e fichário 4×4');
   await page.goto('http://localhost:8089/versoes');
-  await page.getByText(/Voltar|Restaurar/).first().click({ timeout: 10000 });
+  await page.getByText('Restaurar', { exact: true }).first().click({ timeout: 10000 });
   await page.waitForTimeout(500);
   const voltou = await page.evaluate(() => JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.startsWith('fichario:data:') && !k.endsWith('convidado')) || '') || '{}'));
   ok(voltou.layout?.theme !== 'dark', 'versão anterior restaura o visual');

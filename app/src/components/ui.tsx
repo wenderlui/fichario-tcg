@@ -205,6 +205,19 @@ export const Row = ({ children, style }: { children: React.ReactNode; style?: St
 );
 
 /** "‹ Início" no topo das telas internas. */
+/** Botão "Voltar" com texto (não só ícone): sempre dá para sair da tela. Sem tela anterior, vai para o início. */
+export function Voltar({ onPress, label = 'Voltar' }: { onPress?: () => void; label?: string }) {
+  const { text, sunk } = useTheme();
+  const sair = onPress ?? (() => (router.canGoBack() ? router.back() : router.replace('/')));
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel="Fechar" onPress={sair}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 2, paddingLeft: 8, paddingRight: 12, paddingVertical: 7, borderRadius: 99, backgroundColor: sunk }}>
+      <Ionicons name="chevron-back" size={18} color={text} />
+      <Text style={{ color: text, fontWeight: '800', fontSize: 14 }}>{label}</Text>
+    </Pressable>
+  );
+}
+
 export function BackButton({ label = 'Início' }: { label?: string }) {
   return (
     <Pressable accessibilityRole="button" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 6 }}>

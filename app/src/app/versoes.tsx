@@ -1,9 +1,8 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import React from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Row, T, useTheme } from '../components/ui';
+import { Row, T, Voltar, useTheme } from '../components/ui';
 import { BLOCK_NAME, TYPE_NAME } from '../core/models';
 import { restore } from '../core/personalization';
 import { useStore } from '../lib/store';
@@ -18,7 +17,7 @@ function VersionsConteudo() {
     <ScrollView style={{ flex: 1, backgroundColor: bg }} contentContainerStyle={{ padding: 18, paddingTop: insets.top + 12, gap: 10 }}>
       <Row style={{ justifyContent: 'space-between' }}>
         <T size={22} weight="800">Versões anteriores</T>
-        <Pressable accessibilityLabel="Fechar" onPress={() => router.back()}><Ionicons name="close-circle" size={30} color={muted} /></Pressable>
+        <Voltar />
       </Row>
       <T size={13} muted>Cada vez que você aplica uma personalização, a versão anterior fica guardada aqui. As 10 mais recentes ficam salvas.</T>
       {!list.length && <T muted>Nenhuma versão guardada ainda.</T>}

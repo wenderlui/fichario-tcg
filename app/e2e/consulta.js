@@ -6,23 +6,7 @@ const fs = require('fs');
 const path = require('path');
 
 const DIST = path.resolve(__dirname, '..', 'dist-e2e');
-const FIX = path.resolve(__dirname, '..', 'test', 'fixtures');
-const fixture = (nome) => fs.readFileSync(path.join(FIX, nome), 'utf8');
-
-/** TCGdex falsa com respostas salvas (as mesmas dos testes de regras): o teste não depende da internet. */
-async function tcgdexFalsa(page) {
-  await page.route('https://api.tcgdex.net/**', (route) => {
-    const u = new URL(route.request().url());
-    const json = (body) => route.fulfill({ status: 200, contentType: 'application/json', body });
-    if (u.pathname.endsWith('/cards') && u.searchParams.get('name')?.toLowerCase().startsWith('charizard')) return json(fixture('search-charizard-ex.json'));
-    if (u.pathname.endsWith('/cards/sv03.5-199')) return json(fixture('card-sv03.5-199.json'));
-    if (u.pathname.endsWith('/sets/sv03.5')) return json(fixture('set-sv03.5.json'));
-    if (u.pathname.endsWith('/sets')) return json(fixture('sets.json'));
-    if (u.pathname.endsWith('/cards')) return json('[]');
-    return route.fulfill({ status: 404, body: '' });
-  });
-  await page.route('https://assets.tcgdex.net/**', (route) => route.fulfill({ status: 404, body: '' }));
-}
+const { tcgdexFalsa } = require('./tcgdex-falsa');
 let fails = 0;
 const ok = (c, m) => { console.log((c ? 'ok: ' : 'FAIL: ') + m); if (!c) fails++; };
 
@@ -64,7 +48,16 @@ const web = http.createServer((req, res) => {
   await page.getByLabel('Fechar').click();
 
   // Telas que salvam pedem para entrar
-  for (const [rota, titulo] of [['/', 'Monte o seu álbum'], ['/personalizar', 'Personalizar o app'], ['/escanear', 'Escanear cartas'], ['/desejos', 'Desejos e repetidas'], ['/versoes', 'Versões anteriores']]) {
+  // Versão enxuta: a barra de baixo só tem Preços, Escanear e Entrar
+  await page.goto('http://localhost:8089/');
+  await page.getByLabel('Buscar carta').waitFor({ timeout: 15000 });
+  ok(page.url().endsWith('/precos'), 'o álbum sem conta leva para Preços');
+  const abas = await page.getByRole('tab').allTextContents();
+  ok(abas.length === 1 && abas[0].includes('Preços'), 'barra sem conta só tem a aba Preços (+ Escanear e Entrar): ' + abas.join(','));
+  ok(await page.getByLabel('Escanear carta').isVisible() && await page.getByLabel('Entrar', { exact: true }).isVisible(), 'barra sem conta tem Escanear e Entrar');
+  await page.screenshot({ path: path.resolve(__dirname, '..', 'e2e-telas', 'sem-conta-barra.png') }).catch(() => {});
+
+  for (const [rota, titulo] of [['/personalizar', 'Personalizar o app'], ['/desejos', 'Desejos e repetidas'], ['/versoes', 'Versões anteriores']]) {
     await page.goto('http://localhost:8089' + rota);
     const viu = await page.getByText('Precisa de uma conta').last().waitFor({ state: 'visible', timeout: 15000 }).then(() => true).catch(() => false);
     ok(viu && (await page.getByText(titulo, { exact: true }).count()) > 0, `${rota} pede conta (${titulo})`);

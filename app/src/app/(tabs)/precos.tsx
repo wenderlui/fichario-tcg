@@ -13,7 +13,7 @@ import { useStore } from '../../lib/store';
 const SUGGESTIONS = ['Charizard ex', 'Pikachu', 'Umbreon ex', 'Mew ex', 'Charizard 4/102'];
 
 export default function Prices() {
-  const { tcg, remember, data } = useStore();
+  const { tcg, remember, data, change } = useStore();
   const { bg, surface, line, muted } = useTheme();
   const [q, setQ] = useState('');
   const [results, setResults] = useState<{ card: Card; set: CardSet }[]>([]);
@@ -76,7 +76,13 @@ export default function Prices() {
             </Pressable>
           );
         })}
-        {!busy && !results.length && !msg && <T muted size={13}>Os preços são de mercado nos EUA, em dólar (TCGplayer), e na Europa, em euro (Cardmarket). Ative os valores em reais em Perfil.</T>}
+        {!busy && !results.length && !msg && <T muted size={13}>Os preços são em dólar (US$), do mercado dos EUA (TCGplayer). Toque numa carta para ver o preço por estado, graduação e as lojas.</T>}
+        <Pressable accessibilityRole="switch" accessibilityState={{ checked: data.settings.showBRL }} accessibilityLabel="Mostrar também em reais"
+          onPress={() => change(null, (d) => ({ ...d, settings: { ...d.settings, showBRL: !d.settings.showBRL } }), false, { semConta: true })}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', paddingVertical: 6 }}>
+          <View style={{ width: 20, height: 20, borderRadius: 6, borderWidth: 2, borderColor: muted, backgroundColor: data.settings.showBRL ? muted : 'transparent' }} />
+          <T size={13} weight="700">Mostrar também em reais (R$) e lojas do Brasil</T>
+        </Pressable>
       </View>
     </ScrollView>
   );

@@ -101,7 +101,7 @@ export default function Profile() {
               <Item title="Sincronizar agora" value={sync === 'saving' ? 'Salvando…' : sync === 'error' ? 'Falhou, toque para tentar' : 'Em dia'} onPress={syncNow} />
               <Item title="Sair da conta" sub="Seus dados continuam salvos na nuvem" onPress={() => confirm('Sair da conta?', 'Sua coleção continua salva na nuvem. Para ver de novo, é só entrar com a mesma conta.', 'Sair', signOut)} />
               <Item title="Apagar meus dados na nuvem" danger onPress={() => confirm('Apagar seus dados na nuvem?',
-                'A coleção salva na conta é apagada e você sai. Cartas que você pôs no site de trocas continuam lá. Isso não pode ser desfeito.', 'Apagar',
+                'A coleção salva na conta é apagada e você sai. Cartas que você pôs para troca continuam lá. Isso não pode ser desfeito.', 'Apagar',
                 async () => show((await deleteCloudData()) ? 'Dados apagados da nuvem' : 'Não consegui apagar agora. Tente de novo.'))} />
             </>
           ) : supabaseConfigured ? (

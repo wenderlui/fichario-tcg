@@ -435,7 +435,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const putForTrade = useCallback(async (card: Card, set: CardSet | null, copy: OwnedCard) => {
     const uid = accountRef.current?.id;
     if (!supabase || !uid) return 'Entre na sua conta para pôr cartas para troca.';
-    if (!card.verified) return 'Cartas fora do catálogo não podem ir para o site de trocas.';
+    if (!card.verified) return 'Cartas fora do catálogo não podem ir para troca.';
     const { error } = await supabase.from('trade_cards').insert({
       owner_id: uid, card_id: card.id, name: card.name, number: card.number, set_name: set?.name ?? null, rarity: card.rarity,
       image: card.image ? `${card.image}/high.webp` : null, price_usd: headlineUSD(card), condition: copy.condition, quantity: Math.max(1, copy.quantity),

@@ -64,6 +64,9 @@ export type Prices = {
   usd: Partial<Record<Variant, number>>;
   eur?: number | null;
   updatedAt?: string | null;
+  /** Códigos do produto nas lojas (para o link abrir a carta exata). */
+  tcgplayerId?: number;
+  cardmarketId?: number;
 };
 
 export type Card = {

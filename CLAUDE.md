@@ -27,4 +27,4 @@ Os comandos do bot aparecem também na tela `app/src/app/bot.tsx`: ao mudar um c
 - No app, a chave do Claude é de cada usuário e fica só no aparelho (expo-secure-store).
 - A pasta `bot/auth/` guarda a sessão do WhatsApp — não versionar.
 - Sem conta, app e site só consultam cartas: nada do álbum é salvo (`change()` no `app/src/lib/store.tsx`, `middleware.ts` no site).
-- Ao mudar o app, gere de novo `docs/app` (comando no `app/README.md`) para o link do GitHub Pages ficar em dia.
+- Ao mudar o app, gere de novo `docs/app` com `npm run build:pages` (ele roda `scripts/ajustar-pages.js`: o GitHub Pages não publica pastas `node_modules`, e sem o ajuste os ícones somem).
