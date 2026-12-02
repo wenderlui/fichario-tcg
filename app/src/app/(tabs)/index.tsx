@@ -1,10 +1,11 @@
 // Tela de início: montada com os blocos que o usuário escolheu (ou que a IA arrumou).
-import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { Redirect, router } from 'expo-router';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { CardArt } from '../../components/CardArt';
 import { confirm } from '../../components/confirm';
+import { SetLogo } from '../../components/SetLogo';
 import { Button, Card, DexHeader, HeaderSub, HeaderTitle, Hint, HPBar, LCD, LcdText, Row, SectionTitle, SyncPill, T, Tag, useTheme } from '../../components/ui';
 import * as C from '../../core/collection';
 import { Card as TCard, collectible, HomeBlock, RARITY_NAME } from '../../core/models';
@@ -86,9 +87,11 @@ function Collections() {
               )}
               <Pressable accessibilityRole="button" disabled={editing} onPress={() => router.push({ pathname: '/colecao/[id]', params: { id: s.id } })}
                 style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 20, backgroundColor: surface, borderWidth: 1, borderColor: line }}>
-                <View style={{ width: 58, height: 58, borderRadius: 16, backgroundColor: s.custom ? '#4A5160' : top, alignItems: 'center', justifyContent: 'center' }}>
-                  <Text style={{ color: '#fff', fontWeight: '800' }} numberOfLines={1}>{s.code ?? s.name.slice(0, 4).toUpperCase()}</Text>
-                </View>
+                {s.custom ? (
+                  <View style={{ width: 64, height: 40, borderRadius: 12, backgroundColor: '#4A5160', alignItems: 'center', justifyContent: 'center' }}>
+                    <Text style={{ color: '#fff', fontWeight: '800' }} numberOfLines={1}>{s.code ?? s.name.slice(0, 4).toUpperCase()}</Text>
+                  </View>
+                ) : <SetLogo set={s} width={64} height={40} />}
                 <View style={{ flex: 1, gap: 3 }}>
                   <Row style={{ gap: 6 }}><T size={15} weight="800" numberOfLines={1}>{s.name}</T>{s.custom && <Tag text="não verificada" color={FIXED.gold} />}</Row>
                   <Text style={{ color: muted, fontSize: 12.5, fontWeight: '600' }}>
@@ -137,7 +140,7 @@ function Collections() {
   );
 }
 
-export default function Album() {
+function AlbumConteudo() {
   const { data, change } = useStore();
   const { top, bg } = useTheme();
   const home = data.layout.home;
@@ -219,4 +222,12 @@ export default function Album() {
       </View>
     </ScrollView>
   );
+}
+
+/** Sem conta só dá para consultar cartas: o álbum leva para a consulta de preços. */
+export default function Album() {
+  const { consulta } = useStore();
+  // Sem conta, a versão enxuta começa pela consulta de preços.
+  if (consulta) return <Redirect href="/precos" />;
+  return <AlbumConteudo />;
 }

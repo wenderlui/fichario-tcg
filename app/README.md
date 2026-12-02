@@ -25,10 +25,15 @@ Versão para testar no navegador: https://wenderlui.github.io/fichario-tcg/app/
    - No `.env`, `EXPO_PUBLIC_LOGIN_PROVIDERS` diz quais botões aparecem (`google`, ou `google,apple`).
 4. Publicar:
    - **Web**: `npm run build:web` gera a pasta `dist/`; suba na Vercel ou Netlify como site estático.
-   - **GitHub Pages** (versão de teste em `docs/app`): `EXPO_BASE_URL=/fichario-tcg/app npx expo export --platform web --output-dir ../docs/app && cp ../docs/app/index.html ../docs/app/404.html && cp ../docs/app/index.html ../docs/404.html` (ou só `npm run build:pages`). O `docs/404.html` faz os endereços internos do app, como `/app/entrar` (volta do login com Google), abrirem o app em vez do 404 do GitHub. Fica em `https://wenderlui.github.io/fichario-tcg/app/`.
+   - **GitHub Pages** (versão de teste em `docs/app`): rode `npm run build:pages`. Ele também roda `scripts/ajustar-pages.js`, que tira os assets da pasta `node_modules` (o GitHub Pages não publica pastas com esse nome, e sem isso os ícones somem). Comando completo: `EXPO_BASE_URL=/fichario-tcg/app npx expo export --platform web --output-dir ../docs/app && cp ../docs/app/index.html ../docs/app/404.html && cp ../docs/app/index.html ../docs/404.html` (ou só `npm run build:pages`). O `docs/404.html` faz os endereços internos do app, como `/app/entrar` (volta do login com Google), abrirem o app em vez do 404 do GitHub. Fica em `https://wenderlui.github.io/fichario-tcg/app/`.
    - **Lojas**: `npx eas-cli build -p ios` e `-p android` (precisa de conta no Expo, e de conta de desenvolvedor da Apple para o iPhone).
 
 A chave do Claude (para escanear e personalizar) é de cada pessoa: ela salva a própria chave no Perfil, e a chave fica só no aparelho.
+
+## Sem conta: só consulta
+
+Sem conta, a pessoa busca cartas e vê preços (aba Preços e a tela da carta). Álbum, escanear, desejos, personalização e trocas pedem para entrar: as telas mostram "Precisa de uma conta" e nada do álbum é salvo. A regra fica no `change()` do `src/lib/store.tsx`; só ajustes de consulta, como preços em reais, passam (`{ semConta: true }`).
+Sem Supabase configurado (testes locais), o app funciona inteiro no aparelho.
 
 ## Abas
 
@@ -43,7 +48,7 @@ A chave do Claude (para escanear e personalizar) é de cada pessoa: ela salva a 
 
 - `npm test`: regras do app (coleção, preços, personalização, trocas).
 - `npm run typecheck` e `npm run lint`.
-- `npm run e2e`: abre o app num navegador e faz uma troca inteira contra um Supabase falso, sem internet.
+- `npm run e2e`: no navegador, contra um Supabase falso: troca inteira, nuvem fora do ar sem perder cartas, personalização (pedidos estranhos, desfazer, Claude travado) e o modo sem conta (só consulta).
 - `npm run e2e:album`: álbum, preços, personalização e scan com a TCGdex de verdade (precisa de internet).
 
 ## Pastas

@@ -177,3 +177,32 @@ export function shareText(d: AppData): string {
   const dups = duplicates(d).map((x) => `${line(x.card)} ×${x.extra}`).join('\n');
   return `Minha lista do Fichário TCG\n\nQuero:\n${want || '—'}\n\nTenho para trocar:\n${dups || '—'}`;
 }
+
+/**
+ * Junta a coleção da nuvem com a do aparelho quando a pessoa mexeu sem conseguir falar com a nuvem.
+ * Regra: nenhuma carta se perde. Cartas, desejos, coleções e álbuns das duas versões ficam;
+ * no que existe nas duas, vale a do aparelho (a mudança mais recente que a pessoa fez).
+ * Visual, configurações e perfil ficam os do aparelho.
+ */
+export function mergeData(remote: AppData, local: AppData): AppData {
+  const uniq = (a: string[], b: string[]) => [...new Set([...a, ...b])];
+  const byKey = <T,>(a: T[], b: T[], key: (x: T) => string) => {
+    const m = new Map(a.map((x) => [key(x), x]));
+    for (const x of b) m.set(key(x), x);
+    return [...m.values()];
+  };
+  const owned = { ...remote.owned, ...local.owned };
+  return {
+    ...local,
+    followedSets: uniq(remote.followedSets, local.followedSets),
+    owned,
+    wishlist: uniq(remote.wishlist, local.wishlist).filter((id) => !owned[id]),
+    customSets: byKey(remote.customSets, local.customSets, (x) => x.id),
+    smart: byKey(remote.smart, local.smart, (x) => x.name),
+    recent: uniq(local.recent, remote.recent).slice(0, 30),
+    requests: uniq(remote.requests, local.requests),
+    history: byKey(remote.history, local.history, (x) => x.at).sort((x, y) => x.at.localeCompare(y.at)).slice(-10),
+    knownCards: { ...remote.knownCards, ...local.knownCards },
+    knownSets: { ...remote.knownSets, ...local.knownSets },
+  };
+}

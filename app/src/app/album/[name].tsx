@@ -7,8 +7,9 @@ import { BackButton, DexHeader, HeaderSub, HeaderTitle, Segmented, T, useTheme }
 import { setById } from '../../core/collection';
 import { describeFilter, matches } from '../../core/personalization';
 import { useStore } from '../../lib/store';
+import { PrecisaConta } from '../../components/PrecisaConta';
 
-export default function SmartAlbum() {
+function SmartAlbumConteudo() {
   const { name } = useLocalSearchParams<{ name: string }>();
   const { data, pool } = useStore();
   const { bg } = useTheme();
@@ -33,4 +34,10 @@ export default function SmartAlbum() {
       </View>
     </ScrollView>
   );
+}
+
+/** Sem conta só dá para consultar cartas: esta tela salva no álbum, então pede para entrar. */
+export default function SmartAlbum() {
+  const { consulta } = useStore();
+  return consulta ? <PrecisaConta titulo="Álbum" texto="Os álbuns ficam na sua conta." voltar /> : <SmartAlbumConteudo />;
 }

@@ -45,10 +45,10 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "build:web": "expo export --platform web",
-    "e2e": "EXPO_PUBLIC_SUPABASE_URL=http://localhost:8090 EXPO_PUBLIC_SUPABASE_ANON_KEY=teste expo export --platform web --output-dir dist-e2e && node e2e/trocas.js",
+    "e2e": "EXPO_PUBLIC_SUPABASE_URL=http://localhost:8090 EXPO_PUBLIC_SUPABASE_ANON_KEY=teste expo export --platform web --output-dir dist-e2e && node e2e/trocas.js && node e2e/nuvem.js && node e2e/personalizar.js && node e2e/consulta.js && node e2e/escanear.js && node e2e/carta.js",
     "e2e:album": "EXPO_PUBLIC_SUPABASE_URL= EXPO_PUBLIC_SUPABASE_ANON_KEY= expo export --platform web && node e2e/album.js",
     "lint": "expo lint",
-    "build:pages": "EXPO_BASE_URL=/fichario-tcg/app expo export --platform web --output-dir ../docs/app --clear && cp ../docs/app/index.html ../docs/app/404.html && cp ../docs/app/index.html ../docs/404.html"
+    "build:pages": "EXPO_BASE_URL=/fichario-tcg/app expo export --platform web --output-dir ../docs/app --clear && cp ../docs/app/index.html ../docs/app/404.html && cp ../docs/app/index.html ../docs/404.html && node scripts/ajustar-pages.js ../docs/app"
   },
   "private": true
 }

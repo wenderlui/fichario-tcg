@@ -59,4 +59,11 @@ describe('trocas', () => {
     expect(T.searchTerm(' char%_izard ')).toBe('char izard');
     expect(T.searchTerm('a')).toBeNull();
   });
+
+  it('explica o que o banco recusou', () => {
+    expect(T.requestError({ code: '23505' })).toMatch(/já pediu essa carta/);
+    expect(T.requestError({ code: '23514' })).toMatch(/500 letras/);
+    expect(T.requestError({ code: 'P0001', message: 'Você não pode pedir a sua própria carta.' })).toBe('Você não pode pedir a sua própria carta.');
+    expect(T.requestError({ code: 'XX000' })).toMatch(/Confira a internet/);
+  });
 });

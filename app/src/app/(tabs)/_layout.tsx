@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Redirect, router } from 'expo-router';
 import { Tabs, type BottomTabBarProps } from 'expo-router/js-tabs';
 import React from 'react';
@@ -19,7 +19,11 @@ const TABS = [
 function TabBar({ state }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const { top, surface, line, muted } = useTheme();
+  const { consulta, setGuest } = useStore();
   const current = state.routes[state.index]?.name;
+  // Sem conta: versão enxuta, só Preços, Escanear e Entrar.
+  const left = consulta ? TABS.filter((t) => t.name === 'precos') : TABS.slice(0, 2);
+  const right = consulta ? [] : TABS.slice(2);
   const item = (t: (typeof TABS)[number]) => {
     const on = current === t.name;
     return (
@@ -33,7 +37,7 @@ function TabBar({ state }: BottomTabBarProps) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'flex-start', backgroundColor: surface, borderTopWidth: 1, borderTopColor: line,
       paddingBottom: Math.max(insets.bottom, 10), paddingHorizontal: 4 }}>
-      {TABS.slice(0, 2).map(item)}
+      {left.map(item)}
       <Pressable accessibilityRole="button" accessibilityLabel="Escanear carta" onPress={() => router.push('/escanear')}
         style={{ flex: 1, alignItems: 'center', marginTop: -24, gap: 3 }}>
         <View style={{ shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 6, borderRadius: 40 }}>
@@ -41,7 +45,14 @@ function TabBar({ state }: BottomTabBarProps) {
         </View>
         <Text style={{ fontSize: 11, fontWeight: '800', color: muted }}>Escanear</Text>
       </Pressable>
-      {TABS.slice(2).map(item)}
+      {right.map(item)}
+      {consulta && (
+        <Pressable accessibilityRole="button" accessibilityLabel="Entrar" onPress={() => { setGuest(false); router.push('/entrar'); }}
+          style={{ flex: 1, alignItems: 'center', gap: 3, paddingTop: 6 }}>
+          <Ionicons name="log-in-outline" size={22} color={muted} />
+          <Text numberOfLines={1} style={{ fontSize: 10.5, fontWeight: '800', color: muted }}>Entrar</Text>
+        </Pressable>
+      )}
     </View>
   );
 }

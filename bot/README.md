@@ -15,7 +15,23 @@ Lê o mesmo banco (veja [`../supabase`](../supabase)) com a chave `service_role`
 | `!galera` | Quem está cadastrado |
 | `!site` | Link do site |
 | `!grupo` | Mostra o id do grupo (para configurar) |
+| `!personalizar` | Explica que a personalização é no app (cor, fichário, tela de início) e manda o link |
+| `!status` | Mostra se o bot, a base de cartas (TCGdex) e o banco estão funcionando |
 | `!ajuda` | Lista os comandos |
+
+Comando errado não fica sem resposta: o bot avisa e sugere o mais parecido (ex.: `!cartaa` → "Você quis dizer !carta?").
+
+## O que o bot faz quando algo dá errado
+
+- **Base de cartas (TCGdex) ou banco fora do ar:** tenta de novo uma vez. Se continuar, avisa "não respondeu agora, tenta em 1 minuto", em vez de dizer "não achei" ou "ninguém tem".
+- **Demora:** nenhuma resposta passa de 1 minuto. Passou disso, ele avisa que demorou.
+- **Imagem da carta não carregou:** manda só o texto com o preço.
+- **Muitas mensagens seguidas da mesma pessoa** (mais de 8 por minuto, `LIMITE_POR_MINUTO`): avisa uma vez e espera.
+- **Mensagens antigas** (mais de 10 min, por exemplo depois de o PC ficar desligado) e **mensagens repetidas** são ignoradas, para não responder tudo de uma vez.
+- **Aviso de troca:** nunca sai duas vezes, mesmo se o banco falhar na hora de marcar.
+- **Conexão caiu:** reconecta sozinho, esperando cada vez mais entre as tentativas. Se o WhatsApp desconectar o aparelho, o bot guarda a sessão antiga e mostra um QR novo.
+- **Erro inesperado:** o bot sai e o `iniciar-bot.bat` liga de novo em 10 segundos.
+- **Claude sem crédito ou fora do ar:** a conversa volta para o modo grátis.
 
 Os comandos também aparecem no app, na tela "Bot do WhatsApp" (`app/src/app/bot.tsx`). Mudou um comando aqui? Mude lá também.
 

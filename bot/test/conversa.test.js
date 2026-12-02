@@ -12,6 +12,7 @@ const servidor = http.createServer((req, res) => {
   req.on('end', () => {
     pedidos.push({ url: req.url, beta: req.headers['anthropic-beta'], corpo: JSON.parse(corpo) });
     const r = respostas.shift();
+    if (r && r.travar) return; // nunca responde (Claude travado)
     if (r && r.erro) {
       res.writeHead(r.erro, { 'Content-Type': 'application/json' });
       return res.end(JSON.stringify({ type: 'error', error: { type: 'invalid_request_error', message: 'Your credit balance is too low' } }));
@@ -26,6 +27,7 @@ test.before(async () => {
   process.env.ANTHROPIC_API_KEY = 'sk-ant-chave-de-teste-falsa-123';
   process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${servidor.address().port}`;
   process.env.CONVERSA_LIMITE_HORA = '2';
+  process.env.CLAUDE_TIMEOUT_MS = '300';
   // Busca de cartas falsa, para não depender da internet
   const cards = require('../src/cards');
   cards.searchCards = async (q) => [{ name: 'Charizard ex', number: '199', setName: '151', setTotal: 165, rarity: 'Special illustration rare', priceUsd: 239.07, priceEur: 210, prices: [{ variant: 'Holo', market: 239.07 }] }];
@@ -77,4 +79,19 @@ test('sem crédito no Claude: responde no modo grátis em vez de dar erro', asyn
   respostas = [{ erro: 400 }];
   const r = await conversar({ chat: 'grupo3', pessoa: 'caio', nome: 'Caio', texto: 'alguém tem pikachu pra trocar?' });
   assert.deepStrictEqual(r, { comando: '!quemtem pikachu' });
+});
+
+test('pedido de personalização ao bot: o Claude sabe que é no app', async () => {
+  const { SYSTEM } = require('../src/conversa');
+  assert.match(SYSTEM, /personalizar o app/);
+  assert.match(SYSTEM, /\/personalizar/);
+});
+
+test('Claude travado: o bot não fica esperando, responde no modo grátis', async () => {
+  const { conversar } = require('../src/conversa');
+  respostas = [{ travar: true }, { travar: true }];
+  const inicio = Date.now();
+  const r = await conversar({ chat: 'grupo4', pessoa: 'dani', nome: 'Dani', texto: 'deixa o app azul' });
+  assert.deepStrictEqual(r, { comando: '!personalizar' });
+  assert.ok(Date.now() - inicio < 10000, 'demorou ' + (Date.now() - inicio) + ' ms');
 });

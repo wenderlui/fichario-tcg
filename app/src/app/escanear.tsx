@@ -1,11 +1,11 @@
 // Escanear: foto pela câmera ou da galeria, o Claude lê a carta e o app acha na TCGdex.
 // Modo lote: cada leitura entra numa fila e todas são salvas de uma vez.
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { SaveFormat, ImageManipulator } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import React, { useState } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CardArt } from '../components/CardArt';
 import { Button, Chip, Energy, Pokeball, Row, T, Tag, useTheme } from '../components/ui';
@@ -32,7 +32,8 @@ async function prepare(uri: string, width: number): Promise<string | null> {
 }
 
 export default function Scanner() {
-  const { identify, change, claudeKey, data, show } = useStore();
+  const { identify, change, claudeKey, saveClaudeKey, data, show, consulta, setGuest } = useStore();
+  const [keyInput, setKeyInput] = useState('');
   const { surface, text, muted, top } = useTheme();
   const insets = useSafeAreaInsets();
   const [photo, setPhoto] = useState<string | null>(null);
@@ -47,11 +48,21 @@ export default function Scanner() {
 
   async function pick(source: 'camera' | 'library') {
     setError(null); setOutcome(null);
-    if (!claudeKey) { setError('Para escanear, salve a sua chave do Claude em Perfil › Inteligência artificial.'); return; }
-    const perm = source === 'camera' ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) { setError(source === 'camera' ? 'Libere a câmera nas configurações do aparelho para escanear.' : 'Libere o acesso às fotos nas configurações do aparelho.'); return; }
+    if (!claudeKey) { setError('Para escanear, cole a sua chave do Claude acima.'); return; }
+    // No navegador, a câmera/galeria só abre se for chamada direto do toque: esperar a permissão antes
+    // faz o navegador bloquear (era por isso que nada abria). Lá, o próprio navegador pede a permissão.
+    if (Platform.OS !== 'web') {
+      const perm = source === 'camera' ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) { setError(source === 'camera' ? 'Libere a câmera nas configurações do aparelho para escanear.' : 'Libere o acesso às fotos nas configurações do aparelho.'); return; }
+    }
     const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.9, allowsEditing: false };
-    const res = source === 'camera' ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
+    let res: ImagePicker.ImagePickerResult;
+    try {
+      res = source === 'camera' ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
+    } catch {
+      setError(source === 'camera' ? 'Não consegui abrir a câmera. Tente a galeria.' : 'Não consegui abrir a galeria.');
+      return;
+    }
     if (res.canceled || !res.assets?.[0]) return;
     const asset = res.assets[0];
     setPhoto(asset.uri); setReading(true);
@@ -104,10 +115,15 @@ export default function Scanner() {
         <Pressable accessibilityRole="button" onPress={close} style={{ backgroundColor: 'rgba(255,255,255,0.14)', paddingHorizontal: 13, paddingVertical: 8, borderRadius: 99 }}>
           <Text style={{ color: '#fff', fontWeight: '800' }}>Fechar</Text>
         </Pressable>
-        <Pressable accessibilityRole="button" accessibilityState={{ selected: batch }} onPress={() => setBatch(!batch)}
+        {consulta ? (
+          <Pressable accessibilityRole="button" onPress={() => { setGuest(false); router.push('/entrar'); }}
+            style={{ backgroundColor: 'rgba(255,255,255,0.14)', paddingHorizontal: 13, paddingVertical: 8, borderRadius: 99 }}>
+            <Text style={{ color: '#fff', fontWeight: '800' }}>Entrar para salvar</Text>
+          </Pressable>
+        ) : <Pressable accessibilityRole="button" accessibilityState={{ selected: batch }} onPress={() => setBatch(!batch)}
           style={{ backgroundColor: batch ? '#fff' : 'rgba(255,255,255,0.14)', paddingHorizontal: 13, paddingVertical: 8, borderRadius: 99 }}>
           <Text style={{ color: batch ? '#07080B' : '#fff', fontWeight: '800' }}>{batch ? `Lote · ${queue.length}` : 'Modo lote'}</Text>
-        </Pressable>
+        </Pressable>}
       </Row>
       {batch && queue.length > 0 && (
         <ScrollView horizontal style={{ flexGrow: 0, marginTop: 10 }} contentContainerStyle={{ paddingHorizontal: 18, gap: 6 }}>
@@ -118,10 +134,20 @@ export default function Scanner() {
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
         {photo && <Image source={{ uri: photo }} resizeMode="contain" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, opacity: 0.75 }} />}
         <View style={{ width: 230, height: 230 * 88 / 63, borderWidth: 4, borderRadius: 14, borderColor: reading ? '#FFD43B' : outcome?.kind === 'found' ? '#51CF66' : '#fff', borderStyle: 'dashed' }} />
+        {!claudeKey && !reading && !photo && (
+          <View style={{ position: 'absolute', left: 16, right: 16, backgroundColor: surface, borderRadius: 20, padding: 16, gap: 10 }}>
+            <T size={16} weight="800">Para escanear, use a sua chave do Claude</T>
+            <T size={13} muted>O Claude lê a foto e acha a carta. A chave é sua, fica só neste aparelho e cada foto custa poucos centavos. Crie em console.anthropic.com › API Keys.</T>
+            <TextInput value={keyInput} onChangeText={setKeyInput} secureTextEntry autoCapitalize="none" autoCorrect={false} placeholder="sk-ant-…" placeholderTextColor={muted}
+              accessibilityLabel="Chave do Claude para escanear" style={{ borderRadius: 12, padding: 12, fontSize: 15, color: text, backgroundColor: muted + '22' }} />
+            <Button title="Salvar chave" disabled={!keyInput.trim().startsWith('sk-ant-')} onPress={async () => { await saveClaudeKey(keyInput.trim()); setKeyInput(''); show('Chave salva neste aparelho'); }} />
+            <Button kind="ghost" icon="search" title="Sem chave? Buscar pelo nome" onPress={() => router.navigate('/precos')} />
+          </View>
+        )}
         {reading && <View style={{ position: 'absolute', alignItems: 'center', gap: 10 }}><ActivityIndicator color="#fff" size="large" /><Text style={{ color: '#fff', fontWeight: '800' }}>O Claude está lendo a carta…</Text></View>}
         {!reading && !outcome && (
           <Text style={{ position: 'absolute', bottom: 18, left: 24, right: 24, color: 'rgba(255,255,255,0.9)', fontWeight: '700', textAlign: 'center' }}>
-            {error ?? (batch ? 'Fotografe uma carta por vez. Cada leitura entra na fila.' : 'Enquadre a carta inteira, sem reflexo, e toque na Pokébola. Ou escolha uma foto da galeria.')}
+            {error ?? (batch ? 'Toque na Pokébola para fotografar uma carta por vez. Cada leitura entra na fila.' : 'Toque na Pokébola para abrir a câmera e fotografe a carta inteira, sem reflexo. Ou escolha uma foto da Galeria.')}
           </Text>
         )}
         {outcome && !batch && (
@@ -137,18 +163,25 @@ export default function Scanner() {
                     <T size={14} weight="800">{headlineUSD(outcome.card) != null ? money.usd(headlineUSD(outcome.card)!) : 'Sem preço'}</T>
                   </View>
                 </Row>
-                {outcome.isNewSet && (
+                {outcome.isNewSet && !consulta && (
                   <View style={{ backgroundColor: top + '1F', borderRadius: 12, padding: 10, flexDirection: 'row', gap: 6 }}>
                     <Ionicons name="sparkles" size={15} color={top} />
                     <T size={13} weight="700" style={{ flex: 1 }}>Coleção nova! {outcome.set.name} ainda não está no seu fichário. Ela será criada agora.</T>
                   </View>
                 )}
-                <Row>
-                  <Button kind="ghost" title="Não é esta" style={{ flex: 1 }} onPress={reset} />
-                  <Button style={{ flex: 1 }} title={outcome.isNewSet ? 'Criar coleção' : data.owned[outcome.card.id] ? 'Somar +1' : 'Adicionar'} onPress={() => {
-                    const o = outcome; change(`${o.card.name} entrou no álbum`, (d) => C.addCard(d, o.card, o.set)); reset();
-                  }} />
-                </Row>
+                {consulta ? (
+                  <Row>
+                    <Button kind="ghost" title="Outra carta" style={{ flex: 1 }} onPress={reset} />
+                    <Button style={{ flex: 1 }} title="Ver preços" onPress={() => { const id = outcome.card.id; reset(); router.push({ pathname: '/carta/[id]', params: { id } }); }} />
+                  </Row>
+                ) : (
+                  <Row>
+                    <Button kind="ghost" title="Não é esta" style={{ flex: 1 }} onPress={reset} />
+                    <Button style={{ flex: 1 }} title={outcome.isNewSet ? 'Criar coleção' : data.owned[outcome.card.id] ? 'Somar +1' : 'Adicionar'} onPress={() => {
+                      const o = outcome; change(`${o.card.name} entrou no álbum`, (d) => C.addCard(d, o.card, o.set)); reset();
+                    }} />
+                  </Row>
+                )}
               </>
             )}
             {outcome.kind === 'unknown' && (
@@ -159,7 +192,7 @@ export default function Scanner() {
                 <Row style={{ gap: 6 }}><Tag text="não verificada" color={FIXED.gold} /><T size={12.5} weight="700">Coleção: {outcome.draft.setName}</T></Row>
                 <Row>
                   <Button kind="ghost" title="Tentar de novo" style={{ flex: 1 }} onPress={reset} />
-                  <Button title="Criar coleção" style={{ flex: 1 }} onPress={() => setDraft(outcome.draft)} />
+                  {!consulta && <Button title="Criar coleção" style={{ flex: 1 }} onPress={() => setDraft(outcome.draft)} />}
                 </Row>
               </>
             )}

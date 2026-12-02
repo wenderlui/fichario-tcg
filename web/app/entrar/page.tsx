@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 
 export default function Entrar() {
@@ -85,6 +86,9 @@ export default function Entrar() {
         >
           {mode === 'login' ? 'Não tenho conta' : 'Já tenho conta'}
         </button>
+        <p className="muted" style={{ marginTop: 16 }}>
+          Só quer ver preços? <Link href="/cartas">Consultar cartas sem conta</Link>
+        </p>
       </form>
     </div>
   );

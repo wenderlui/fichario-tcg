@@ -14,6 +14,13 @@ const {
 const { handleCommand, handlePhoto } = require('./commands');
 const { conversar } = require('./conversa');
 const { calledBot, cleanQuestion } = require('./chamada');
+const fs = require('fs');
+const seg = require('./seguranca');
+
+const TEMPO_LIMITE_MS = 60000; // nenhuma resposta passa de 1 minuto
+const porMinuto = seg.criarLimitador(Number(process.env.LIMITE_POR_MINUTO || 8), 60000); // anti-spam por pessoa
+const jaVi = seg.criarMemoriaDeIds();
+let reconexoes = 0;
 const db = require('./db');
 const { usd } = require('./cards');
 
@@ -25,6 +32,7 @@ const AUTH_DIR = process.env.AUTH_DIR || path.join(__dirname, '..', 'auth');
 const CONVERSA_PRIVADO = process.env.CONVERSA_PRIVADO !== '0'; // conversa no privado com o bot
 
 let notifyTimer = null;
+const avisados = new Set(); // avisos já mandados nesta execução (evita aviso repetido)
 
 /** Tira os "embrulhos" (mensagem temporária, visualização única…) */
 function unwrap(message) {
@@ -49,7 +57,20 @@ async function start() {
   const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
   const { version } = await fetchLatestBaileysVersion().catch(() => ({ version: undefined }));
 
-  const sock = makeWASocket({ auth: state, logger, version, browser: ['Fichario TCG', 'Chrome', '1.0'] });
+  const sock = makeWASocket({
+    auth: state,
+    logger,
+    version,
+    browser: ['Fichario TCG', 'Chrome', '1.0'],
+    // O bot não precisa do histórico de conversas: baixar tudo na conexão deixava o WhatsApp
+    // lento para responder e dava "Timed Out" em "init queries".
+    syncFullHistory: false,
+    shouldSyncHistoryMessage: () => false,
+    // Sem tempo-limite fixo para as consultas ao WhatsApp (a recomendação da biblioteca).
+    defaultQueryTimeoutMs: undefined,
+    // Não aparece "online" o tempo todo, para o celular do bot continuar recebendo notificações.
+    markOnlineOnConnect: false,
+  });
   sock.ev.on('creds.update', saveCreds);
 
   // Conectar por código (útil em servidor, sem tela para o QR)
@@ -66,6 +87,7 @@ async function start() {
       qrcode.generate(qr, { small: true });
     }
     if (connection === 'open') {
+      reconexoes = 0;
       console.log('✅ Bot conectado ao WhatsApp');
       startNotifier(sock);
     }
@@ -73,11 +95,16 @@ async function start() {
       clearInterval(notifyTimer);
       const code = lastDisconnect?.error?.output?.statusCode;
       if (code === DisconnectReason.loggedOut) {
-        console.log('❌ O WhatsApp desconectou o bot. Apague a pasta "auth" e conecte de novo.');
+        // A sessão salva não vale mais: guarda a pasta antiga e sai. O iniciar-bot.bat liga de novo e mostra um QR novo.
+        const antiga = `${AUTH_DIR}-antiga-${Date.now()}`;
+        try { fs.renameSync(AUTH_DIR, antiga); } catch {}
+        console.log('❌ O WhatsApp desconectou o bot. Vou mostrar um QR novo para conectar de novo.');
         process.exit(1);
       }
-      console.log('Conexão caiu, reconectando…');
-      setTimeout(start, 3000);
+      // Espera cada vez mais entre as tentativas (3 s, 6 s, 12 s… até 1 min) para não martelar o WhatsApp.
+      const espera = Math.min(60000, 3000 * 2 ** reconexoes++);
+      console.log(`Conexão caiu, reconectando em ${Math.round(espera / 1000)} s…`);
+      setTimeout(() => start().catch((err) => { console.error('Falha ao reconectar:', err.message); process.exit(1); }), espera);
     }
   });
 
@@ -85,10 +112,11 @@ async function start() {
     if (type !== 'notify') return;
     for (const msg of messages) {
       try {
-        await onMessage(sock, msg);
+        await seg.comTempoLimite(onMessage(sock, msg), TEMPO_LIMITE_MS);
       } catch (err) {
-        console.error('Erro ao responder:', err);
-        await sock.sendMessage(msg.key.remoteJid, { text: '⚠️ Deu um erro aqui, tenta de novo em instantes.' }, { quoted: msg });
+        console.error('Erro ao responder:', err?.message || err);
+        // Só responde o erro para quem falou com o bot (o erro vem de dentro de um comando ou conversa).
+        await sock.sendMessage(msg.key.remoteJid, { text: seg.mensagemDeErro(err) }, { quoted: msg }).catch(() => {});
       }
     }
   });
@@ -97,13 +125,17 @@ async function start() {
 async function onMessage(sock, msg) {
   if (!msg.message || msg.key.fromMe) return;
   const jid = msg.key.remoteJid;
-  if (jid === 'status@broadcast') return;
+  if (jid === 'status@broadcast' || jid.endsWith('@newsletter')) return;
+  if (jaVi(msg.key.id)) return; // o WhatsApp às vezes entrega a mesma mensagem duas vezes
+  if (seg.mensagemAntiga(msg.messageTimestamp)) return; // chegou atrasada (ex.: PC estava desligado)
 
   const m = unwrap(msg.message);
-  const text = textOf(m).trim();
+  const text = seg.limitarTexto(textOf(m).trim());
   const isGroup = jid.endsWith('@g.us');
 
-  if (!text.startsWith('!')) return onConversation(sock, msg, m, text, isGroup);
+  // Comando é "!" seguido de letra; "!!!" ou "! " no meio da conversa não é comando.
+  if (!/^!\s*[a-zà-ú]/i.test(text)) return onConversation(sock, msg, m, text, isGroup);
+  if (!(await liberado(sock, msg))) return;
 
   const [cmd] = text.slice(1).split(/\s+/);
 
@@ -132,6 +164,16 @@ async function onMessage(sock, msg) {
   return handleCommand(text, reply);
 }
 
+/** Anti-spam: até LIMITE_POR_MINUTO mensagens por pessoa por minuto. Avisa uma vez e depois ignora. */
+async function liberado(sock, msg) {
+  const pessoa = msg.key.participant || msg.key.remoteJid;
+  const r = porMinuto(pessoa);
+  if (r === 'avisar') {
+    await sock.sendMessage(msg.key.remoteJid, { text: '✋ Calma! Muitas mensagens em pouco tempo. Espera 1 minuto que eu respondo de novo.' }, { quoted: msg });
+  }
+  return r === 'ok';
+}
+
 /** Mensagem sem "!": conversa com o Claude (no privado, ou no grupo quando chamam o bot). */
 async function onConversation(sock, msg, m, text, isGroup) {
   const jid = msg.key.remoteJid;
@@ -141,6 +183,7 @@ async function onConversation(sock, msg, m, text, isGroup) {
   } else if (!CONVERSA_PRIVADO) {
     return;
   }
+  if (!(await liberado(sock, msg))) return;
   const reply = (content) => sock.sendMessage(jid, content, { quoted: msg });
   await sock.sendPresenceUpdate('composing', jid);
 
@@ -163,10 +206,19 @@ function startNotifier(sock) {
   clearInterval(notifyTimer);
   if (!NOTIFY_GROUP_ID || !db.supabase) return;
 
+  let rodando = false;
   notifyTimer = setInterval(async () => {
+    if (rodando) return; // a rodada anterior ainda não terminou
+    rodando = true;
     try {
       const list = await db.pendingNotifications();
       for (const r of list) {
+        const chave = `${r.id}:${r.status}`;
+        if (avisados.has(chave)) {
+          // Já foi mandado, só faltou marcar no banco: tenta marcar de novo, sem mandar outra vez.
+          await db.markNotified(r.id, r.status).catch(() => {});
+          continue;
+        }
         const wanted = r.wanted ? `*${r.wanted.name}* (${usd(r.wanted.price_usd)})` : 'uma carta';
         const offered = r.offered ? ` oferecendo *${r.offered.name}* (${usd(r.offered.price_usd)})` : '';
         const text =
@@ -176,12 +228,25 @@ function startNotifier(sock) {
               (SITE_URL ? `\n\nResponder: ${SITE_URL}/trocas` : '')
             : `🤝 *Troca aceita!*\n${r.to.display_name} aceitou trocar ${wanted} com ${r.from.display_name}${offered}. Agora é só combinar a entrega.`;
         await sock.sendMessage(NOTIFY_GROUP_ID, { text });
-        await db.markNotified(r.id, r.status);
+        avisados.add(chave);
+        await db.markNotified(r.id, r.status).catch((err) => console.error('Não marquei o aviso no banco:', err.message));
       }
     } catch (err) {
       console.error('Erro nos avisos de troca:', err.message);
+    } finally {
+      rodando = false;
     }
   }, 30000);
 }
 
-start();
+// Erro inesperado: registra e sai; o iniciar-bot.bat liga o bot de novo em 10 s.
+process.on('unhandledRejection', (err) => console.error('Erro não tratado:', err?.message || err));
+process.on('uncaughtException', (err) => {
+  console.error('Erro grave, reiniciando:', err?.message || err);
+  process.exit(1);
+});
+
+start().catch((err) => {
+  console.error('Não consegui ligar o bot:', err?.message || err);
+  process.exit(1);
+});

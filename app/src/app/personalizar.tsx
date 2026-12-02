@@ -1,14 +1,15 @@
 // "Personalizar com IA": o usuário pede, a IA mostra o que vai mudar, o usuário aplica.
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import React, { useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, Chip, Row, T, useTheme } from '../components/ui';
+import { Button, Chip, Row, T, Voltar, useTheme } from '../components/ui';
 import { cardById, setById } from '../core/collection';
 import { describe, isRequest } from '../core/personalization';
 import { Plan, useStore } from '../lib/store';
 import { FIXED } from '../lib/theme';
+import { PrecisaConta } from '../components/PrecisaConta';
 
 const SUGGESTIONS = ['Comece pela minha lista de desejos', 'Deixe o app com a cor do tipo Água', 'Crie um álbum só com Charizards',
   'Álbum com cartas acima de US$ 50', 'Fichário 4×4', 'Quero completar a 151 até dezembro', 'Coloque minha carta mais valiosa em destaque',
@@ -16,7 +17,7 @@ const SUGGESTIONS = ['Comece pela minha lista de desejos', 'Deixe o app com a co
 
 type Msg = { me: boolean; text: string };
 
-export default function Personalize() {
+function PersonalizeConteudo() {
   const { plan, applyPlan, data, lookupCard, claudeKey } = useStore();
   const { bg, surface, sunk, text, muted, top } = useTheme();
   const insets = useSafeAreaInsets();
@@ -31,8 +32,14 @@ export default function Personalize() {
     if (!q || thinking) return;
     setInput(''); setPending(null); setThinking(true);
     setMsgs((m) => [...m, { me: true, text: q }]);
-    const p = await plan(q);
-    setThinking(false);
+    let p: Plan;
+    try {
+      p = await plan(q);
+    } catch {
+      p = { reply: 'Algo deu errado aqui. Tente de novo em instantes.', actions: [], viaClaude: false };
+    } finally {
+      setThinking(false); // nunca fica preso em "Pensando…"
+    }
     setMsgs((m) => [...m, { me: false, text: p.reply || (p.actions.length ? 'Preparei estas mudanças:' : 'Não entendi bem. Pode dizer de outro jeito?') }]);
     if (p.actions.length) setPending(p);
     setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 50);
@@ -47,7 +54,7 @@ export default function Personalize() {
           <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: top + '22', alignItems: 'center', justifyContent: 'center' }}><Ionicons name="sparkles" size={18} color={top} /></View>
           <T size={20} weight="800">Personalizar com IA</T>
         </Row>
-        <Pressable accessibilityLabel="Fechar" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}><Ionicons name="close-circle" size={30} color={muted} /></Pressable>
+        <Voltar onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
       </Row>
       <ScrollView ref={scroll} style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 8 }}>
         <T size={13} muted>Peça em português. A IA mostra o que vai mudar e você decide se aplica. Tudo pode ser desfeito.</T>
@@ -81,7 +88,7 @@ export default function Personalize() {
         {SUGGESTIONS.map((s) => <Chip key={s} label={s} onPress={() => send(s)} />)}
       </ScrollView>
       <Row style={{ margin: 12, marginBottom: insets.bottom + 12, backgroundColor: sunk, borderRadius: 18, paddingHorizontal: 12, paddingVertical: 6 }}>
-        <TextInput value={input} onChangeText={setInput} onSubmitEditing={() => send(input)} returnKeyType="send" placeholder="O que você quer mudar?"
+        <TextInput value={input} onChangeText={setInput} onSubmitEditing={() => send(input)} returnKeyType="send" placeholder="O que você quer mudar?" maxLength={500}
           placeholderTextColor={muted} accessibilityLabel="Pedido de personalização" editable={!thinking} style={{ flex: 1, minWidth: 0, fontSize: 15, color: text, paddingVertical: 8 }} />
         <Pressable accessibilityLabel="Enviar" disabled={!input.trim() || thinking} onPress={() => send(input)}>
           <Ionicons name="arrow-up-circle" size={32} color={input.trim() ? top : muted} />
@@ -89,4 +96,10 @@ export default function Personalize() {
       </Row>
     </KeyboardAvoidingView>
   );
+}
+
+/** Sem conta só dá para consultar cartas: esta tela salva no álbum, então pede para entrar. */
+export default function Personalize() {
+  const { consulta } = useStore();
+  return consulta ? <PrecisaConta titulo="Personalizar o app" texto="A personalização fica salva na sua conta (cor, fichário, tela de início, álbuns e meta)." voltar /> : <PersonalizeConteudo />;
 }

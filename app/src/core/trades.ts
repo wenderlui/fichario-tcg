@@ -92,3 +92,12 @@ export function searchTerm(q: string): string | null {
   const t = q.replace(/[%_\\]/g, ' ').replace(/\s+/g, ' ').trim();
   return t.length >= 2 ? t : null;
 }
+
+/** Mensagem clara para o que o banco recusou (as travas ficam no supabase/schema.sql). */
+export function requestError(error: { code?: string; message?: string }): string {
+  if (error.code === '23505') return 'Você já pediu essa carta. Espere a resposta da pessoa.';
+  if (error.code === '23514') return 'A mensagem está grande demais. Use até 500 letras.';
+  if (error.code === 'P0001' && error.message) return error.message; // texto em português vindo do banco
+  if (error.code === '42501') return 'Esse pedido não pode ser mudado por você.';
+  return 'Não deu para enviar o pedido. Confira a internet e tente de novo.';
+}

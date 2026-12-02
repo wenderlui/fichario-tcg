@@ -38,7 +38,9 @@ export function mapCard(raw: any): Card {
     const p = v.marketPrice ?? v.midPrice;
     if (typeof p === 'number' && p > 0 && usd[variant] == null) usd[variant] = p;
   }
+  const tcgplayerId = Object.values<any>(tp).find((v) => v && typeof v === 'object' && Number.isFinite(v.productId))?.productId as number | undefined;
   const cm = raw.pricing?.cardmarket;
+  const cardmarketId = Number.isFinite(cm?.idProduct) ? (cm.idProduct as number) : undefined;
   const eur = typeof cm?.trend === 'number' && cm.trend > 0 ? cm.trend : typeof cm?.avg === 'number' && cm.avg > 0 ? cm.avg : null;
   const hasPrice = Object.keys(usd).length > 0 || eur != null;
   return {
@@ -49,7 +51,8 @@ export function mapCard(raw: any): Card {
     type: raw.category === 'Pokemon' ? energyFromApi(raw.types?.[0]) : 'colorless',
     rarity: rarityFromApi(raw.rarity),
     image: raw.image ?? null,
-    prices: hasPrice ? { usd, ...(eur != null ? { eur } : {}), ...((tp.updated ?? cm?.updated) ? { updatedAt: tp.updated ?? cm?.updated } : {}) } : null,
+    prices: hasPrice ? { usd, ...(eur != null ? { eur } : {}), ...((tp.updated ?? cm?.updated) ? { updatedAt: tp.updated ?? cm?.updated } : {}),
+      ...(tcgplayerId ? { tcgplayerId } : {}), ...(cardmarketId ? { cardmarketId } : {}) } : null,
     verified: true,
   };
 }

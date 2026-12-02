@@ -1,6 +1,6 @@
 // A carta: imagem oficial da TCGdex quando existe; senão, uma carta desenhada com a
 // moldura amarela de TCG e o emblema do tipo (enquanto carrega ou para cartas fora do catálogo).
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';

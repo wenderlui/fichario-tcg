@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import React, { useState } from 'react';
@@ -39,14 +39,14 @@ function Item({ title, sub, value, onPress, danger, right }: { title: string; su
 
 export default function Profile() {
   const s = useStore();
-  const { data, change, account, sync, syncNow, signOut, deleteCloudData, claudeKey, saveClaudeKey, show, setGuest } = s;
+  const { data, change, account, sync, syncNow, signOut, deleteCloudData, claudeKey, saveClaudeKey, show, setGuest, consulta } = s;
   const { bg, text, muted, sunk } = useTheme();
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(data.profile.trainerName);
   const [key, setKey] = useState('');
   const t = C.totals(data);
   const set = <K extends keyof typeof data.settings>(k: K, v: (typeof data.settings)[K]) =>
-    change(null, (d) => ({ ...C.clone(d), settings: { ...d.settings, [k]: v } }), false);
+    change(null, (d) => ({ ...C.clone(d), settings: { ...d.settings, [k]: v } }), false, { semConta: true }); // ajuste de consulta: vale sem conta
 
   async function exportCSV() {
     const csv = C.toCSV(data);
@@ -56,7 +56,7 @@ export default function Profile() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: bg }} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
-      <DexHeader right={
+      <DexHeader right={consulta ? undefined :
         <Pressable accessibilityRole="button" onPress={() => { setName(data.profile.trainerName); setEditing(!editing); }}
           style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.18)' }}>
           <Text style={{ color: '#fff', fontWeight: '800' }}>{editing ? 'Fechar' : 'Editar'}</Text>
@@ -101,11 +101,11 @@ export default function Profile() {
               <Item title="Sincronizar agora" value={sync === 'saving' ? 'Salvando…' : sync === 'error' ? 'Falhou, toque para tentar' : 'Em dia'} onPress={syncNow} />
               <Item title="Sair da conta" sub="Seus dados continuam salvos na nuvem" onPress={() => confirm('Sair da conta?', 'Sua coleção continua salva na nuvem. Para ver de novo, é só entrar com a mesma conta.', 'Sair', signOut)} />
               <Item title="Apagar meus dados na nuvem" danger onPress={() => confirm('Apagar seus dados na nuvem?',
-                'A coleção salva na conta é apagada e você sai. Cartas que você pôs no site de trocas continuam lá. Isso não pode ser desfeito.', 'Apagar',
+                'A coleção salva na conta é apagada e você sai. Cartas que você pôs para troca continuam lá. Isso não pode ser desfeito.', 'Apagar',
                 async () => show((await deleteCloudData()) ? 'Dados apagados da nuvem' : 'Não consegui apagar agora. Tente de novo.'))} />
             </>
           ) : supabaseConfigured ? (
-            <Item title="Entrar ou criar conta" sub="Google, Apple ou e-mail. Salva a coleção na nuvem e liga ao site de trocas" onPress={() => { setGuest(false); router.push('/entrar'); }} />
+            <Item title="Entrar ou criar conta" sub="Sem conta você só consulta cartas e preços. Com conta: álbum, desejos, personalização e trocas" onPress={() => { setGuest(false); router.push('/entrar'); }} />
           ) : (
             <Item title="Login ainda não configurado" sub="Siga o passo “App” do README para ligar o Supabase." />
           )}
@@ -113,14 +113,16 @@ export default function Profile() {
 
         <Group title="Extras">
           <Item title="Bot do WhatsApp · plus" sub="Preço, “quem tem” e aviso de trocas no grupo dos amigos" onPress={() => router.push('/bot')} />
-          <Item title="Lista de desejos e repetidas" onPress={() => router.push('/desejos')} />
+          {!consulta && <Item title="Lista de desejos e repetidas" onPress={() => router.push('/desejos')} />}
         </Group>
 
+        {!consulta && (
         <Group title="Personalização">
           <Item title="Personalizar com IA" sub="Mude a tela de início, a cor e crie álbuns conversando" onPress={() => router.push('/personalizar')} />
           <Item title="Versões anteriores" value={String(data.history.length)} onPress={() => router.push('/versoes')} />
           <Item title="Voltar ao padrão" sub="Tela de início, cor e fichário originais" onPress={() => s.applyPlan([{ op: 'reset' }])} />
         </Group>
+        )}
 
         <Group title="Preços" footer="Com os preços do Brasil, o app mostra os valores em R$ e as lojas Liga Pokémon e Mercado Livre.">
           <Item title="Moeda principal" value="US$ (mercado dos EUA)" />
@@ -148,6 +150,7 @@ export default function Profile() {
           </View>
         </Group>
 
+        {!consulta && (
         <Group title="Inteligência artificial" footer="A chave é sua e fica só neste aparelho; ela nunca vai para a nuvem. Sem chave, a personalização funciona de forma mais simples e o scan pela foto fica desligado.">
           <View style={{ padding: 14, gap: 10 }}>
             <T size={14} weight="700">Chave da API do Claude</T>
@@ -169,12 +172,15 @@ export default function Profile() {
             </Row>
           </View>
         </Group>
+        )}
 
+        {!consulta && (
         <Group title="Dados">
           <Item title="Exportar planilha (CSV)" sub="Todas as cartas com estado, variante e valor" onPress={exportCSV} />
           <Item title="Apagar coleção" sub="Tira todas as cartas, coleções e desejos" danger onPress={() => confirm('Apagar a coleção?', 'Saem todas as cartas, coleções e desejos. Dá para desfazer logo depois.', 'Apagar tudo',
             () => change('Coleção apagada', (d) => ({ ...emptyData(), settings: d.settings, profile: d.profile, layout: d.layout })))} />
         </Group>
+        )}
         <Text style={{ color: muted, fontSize: 12, textAlign: 'center', marginTop: 20 }}>
           Fichário TCG 0.1 · Cartas, imagens e preços: TCGdex. Pokémon é marca da Nintendo, Creatures e Game Freak. App não oficial.
         </Text>

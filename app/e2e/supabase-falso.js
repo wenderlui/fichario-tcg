@@ -27,6 +27,7 @@ const db = {
   ],
 };
 let nextId = { trade_cards: 10, trade_requests: 10 };
+const falhas = { fichario_state_get: 0 }; // quantas leituras da coleção devem falhar (simula nuvem fora do ar)
 const log = [];
 
 const prof = (id) => db.profiles.find((p) => p.id === id) ?? null;
@@ -43,6 +44,7 @@ function filter(rows, params) {
     const [op, ...rest] = v.split('.'); const val = rest.join('.');
     if (op === 'eq') rows = rows.filter((r) => String(r[k]) === val);
     if (op === 'ilike') { const re = new RegExp(val.replace(/[%*]/g, '.*'), 'i'); rows = rows.filter((r) => re.test(r[k])); }
+    if (op === 'in') { const set = new Set(val.replace(/^\(|\)$/g, '').split(',').map((x) => x.replace(/^"|"$/g, ''))); rows = rows.filter((r) => set.has(String(r[k]))); }
   }
   return rows;
 }
@@ -73,6 +75,10 @@ const server = http.createServer((req, res) => {
     let rows = db[table];
     if (table === 'trade_requests') rows = rows.filter((r) => r.from_user === ME || r.to_user === ME);
 
+    if (req.method === 'GET' && table === 'fichario_state' && falhas.fichario_state_get > 0) {
+      falhas.fichario_state_get--;
+      return send(503, { message: 'fora do ar' });
+    }
     if (req.method === 'GET') {
       let out = filter(rows, params);
       if (/price_usd\.desc/.test(u.searchParams.get('order') || '')) out = [...out].sort((a, b) => (b.price_usd ?? -1) - (a.price_usd ?? -1));
@@ -99,5 +105,5 @@ const server = http.createServer((req, res) => {
   });
 });
 
-module.exports = { server, db, log, ME, ANA, BIA };
+module.exports = { server, db, log, falhas, ME, ANA, BIA };
 if (require.main === module) server.listen(8090, () => console.log('fake supabase on 8090'));

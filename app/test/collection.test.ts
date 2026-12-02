@@ -102,3 +102,23 @@ describe('coleção', () => {
     expect(appData(null)).toEqual(emptyData());
   });
 });
+
+describe('junção da nuvem com o aparelho (nuvem fora do ar)', () => {
+  it('não perde cartas de nenhum dos dois lados', async () => {
+    const { mergeData } = await import('../src/core/collection');
+    const { emptyData } = await import('../src/core/models');
+    const remote = emptyData();
+    remote.owned = { a: { quantity: 1, condition: 'NM', variant: 'normal', grade: 'none', lang: 'PT' } } as any;
+    remote.wishlist = ['b', 'c'];
+    remote.followedSets = ['sv03.5'];
+    const local = emptyData();
+    local.owned = { b: { quantity: 2, condition: 'LP', variant: 'holo', grade: 'none', lang: 'EN' } } as any;
+    local.followedSets = ['base1'];
+    local.layout = { ...local.layout, theme: 'water' } as any;
+    const m = mergeData(remote, local);
+    expect(Object.keys(m.owned).sort()).toEqual(['a', 'b']);
+    expect(m.wishlist).toEqual(['c']); // 'b' agora é carta que tem
+    expect(m.followedSets.sort()).toEqual(['base1', 'sv03.5']);
+    expect((m.layout as any).theme).toBe('water');
+  });
+});

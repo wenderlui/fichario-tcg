@@ -37,12 +37,13 @@ export function validate(raw: unknown, d: AppData, cardExists: (id: string) => b
       case 'set_theme': if (ENERGY_TYPES.includes(a.type)) out.push({ op: 'set_theme', type: a.type }); break;
       case 'set_grid': if (+a.cols === 3 || +a.cols === 4) out.push({ op: 'set_grid', cols: +a.cols as 3 | 4 }); break;
       case 'set_br': if (typeof a.on === 'boolean') out.push({ op: 'set_br', on: a.on }); break;
-      case 'create_smart_album': { const s = N.smartAlbum(a, setExists); if (s) out.push({ op: 'create_smart_album', album: s }); break; }
+      // Aceita o formato da IA ({name, filter}) e o já conferido ({album}): conferir de novo não perde nada.
+      case 'create_smart_album': { const s = N.smartAlbum(a.album ?? a, setExists); if (s) out.push({ op: 'create_smart_album', album: s }); break; }
       case 'delete_smart_album': {
         const hit = typeof a.name === 'string' && d.smart.find((s) => fold(s.name) === fold(a.name));
         if (hit) out.push({ op: 'delete_smart_album', name: hit.name }); break;
       }
-      case 'set_goal': { const g = N.goal(a, setExists); if (g) out.push({ op: 'set_goal', goal: g }); break; }
+      case 'set_goal': { const g = N.goal(a.goal ?? a, setExists); if (g) out.push({ op: 'set_goal', goal: g }); break; }
       case 'set_favorite': if (typeof a.card === 'string' && cardExists(a.card)) out.push({ op: 'set_favorite', card: a.card }); break;
       case 'set_name': if (typeof a.name === 'string' && a.name.trim()) out.push({ op: 'set_name', name: a.name.trim().slice(0, 30) }); break;
       case 'reset': out.push({ op: 'reset' }); break;

@@ -1,6 +1,6 @@
 // Abrir uma carta: editar estado, variante, graduação, idioma e quantidade; remover;
-// pôr na lista de desejos ou no site de trocas; ver preços e onde comprar.
-import { Ionicons } from '@expo/vector-icons';
+// pôr na lista de desejos ou para troca; ver preços e onde comprar.
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import React, { useEffect, useState } from 'react';
@@ -8,12 +8,12 @@ import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CardArt } from '../../components/CardArt';
 import { confirm } from '../../components/confirm';
-import { Button, Card as Box, Chip, Energy, Row, T, Tag, useTheme } from '../../components/ui';
+import { Button, Card as Box, Chip, Energy, Row, T, Tag, Voltar, useTheme } from '../../components/ui';
 import * as C from '../../core/collection';
 import {
   Card, CardSet, CONDITION_NAME, CONDITIONS, GRADE_NAME, GRADES, isFoil, LANG_NAME, LANGS, OwnedCard, RARITY_NAME, TYPE_NAME, Variant, VARIANT_NAME,
 } from '../../core/models';
-import { conditionTable, storeLinks, valueOf } from '../../core/pricing';
+import { conditionTable, EUR_USD, explainValue, storeLinks, valueOf } from '../../core/pricing';
 import { money } from '../../core/text';
 import { useStore } from '../../lib/store';
 import { FIXED } from '../../lib/theme';
@@ -35,7 +35,7 @@ function Options<K extends string>({ title, keys, names, value, onChange, captio
 export default function CardSheet() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const store = useStore();
-  const { data, change, lookupCard, fetchCard, account, putForTrade, show } = store;
+  const { data, change, lookupCard, fetchCard, account, putForTrade, show, consulta, setGuest } = store;
   const { bg, line, muted } = useTheme();
   const insets = useSafeAreaInsets();
   const initial = lookupCard(id);
@@ -77,7 +77,7 @@ export default function CardSheet() {
     <ScrollView style={{ flex: 1, backgroundColor: bg }} contentContainerStyle={{ padding: 18, paddingTop: insets.top + 12, paddingBottom: insets.bottom + 40, gap: 18 }}>
       <Row style={{ justifyContent: 'space-between' }}>
         <T size={11} muted weight="800">{owned ? 'EDITAR CARTA' : 'NOVA CARTA'}</T>
-        <Pressable accessibilityRole="button" accessibilityLabel="Fechar" onPress={close}><Ionicons name="close-circle" size={30} color={muted} /></Pressable>
+        <Voltar onPress={close} />
       </Row>
       <Row style={{ alignItems: 'flex-end', gap: 16 }}>
         <CardArt card={card} width={130} large />
@@ -97,11 +97,29 @@ export default function CardSheet() {
         </View>
       </Row>
 
+      {consulta ? (
+        <Box style={{ gap: 10 }}>
+          <T size={15} weight="700">Quer guardar esta carta?</T>
+          <T size={13} muted>Com uma conta você põe a carta no seu álbum, na lista de desejos ou para troca com a galera.</T>
+          <Button icon="log-in-outline" title="Entrar para salvar" onPress={() => { setGuest(false); router.push('/entrar'); }} />
+        </Box>
+      ) : (
+        <>
       <Options title="Estado" keys={CONDITIONS} names={Object.fromEntries(CONDITIONS.map((c) => [c, c])) as any} value={draft.condition}
         onChange={(condition) => setDraft({ ...draft, condition })} caption={CONDITION_NAME[draft.condition]} />
       <Options title="Variante" keys={['normal', 'holo', 'reverse', 'first'] as Variant[]} names={VARIANT_NAME} value={draft.variant} onChange={(variant) => setDraft({ ...draft, variant })} />
       <Options title="Graduação" keys={GRADES} names={GRADE_NAME} value={draft.grade} onChange={(grade) => setDraft({ ...draft, grade })} />
-      <Options title="Idioma" keys={LANGS} names={LANG_NAME} value={draft.lang} onChange={(lang) => setDraft({ ...draft, lang })} />
+      <Options title="Idioma" keys={LANGS} names={LANG_NAME} value={draft.lang} onChange={(lang) => setDraft({ ...draft, lang })}
+        caption="Fica salvo na sua carta. Não muda o valor: a fonte só tem preço das cartas em inglês." />
+      {value && (
+        <Box style={{ gap: 4 }}>
+          <Row style={{ justifyContent: 'space-between' }}>
+            <T size={11} muted weight="800">VALOR COM ESTAS OPÇÕES</T>
+            <T size={16} weight="800">{money.usd(value.unitUSD)}</T>
+          </Row>
+          {explainValue(card, draft).map((linha) => <T key={linha} size={12.5} muted>• {linha}</T>)}
+        </Box>
+      )}
       <Row style={{ justifyContent: 'space-between' }}>
         <View><T size={11} muted weight="800">QUANTIDADE</T><T size={12} muted>{draft.quantity > 1 ? `${draft.quantity - 1} vai para Repetidas` : 'Sem repetidas'}</T></View>
         <Row style={{ backgroundColor: line, borderRadius: 14 }}>
@@ -132,24 +150,38 @@ export default function CardSheet() {
           }} />
         )}
       </View>
+        </>
+      )}
 
       {card.prices && (
         <View style={{ gap: 10 }}>
           <T size={11} muted weight="800">PREÇOS</T>
           <Box>
-            {conditionTable(card).map((r) => (
-              <Row key={r.label} style={{ justifyContent: 'space-between', paddingVertical: 7, borderBottomWidth: 1, borderBottomColor: line }}>
-                <T size={14}>{r.label}</T><T size={14} weight="800">{money.usd(r.usd)}</T>
+            {conditionTable(card).map((r) => {
+              // Destaca a linha que corresponde ao que está escolhido acima
+              const escolhida = draft.grade === 'none' ? r.label.startsWith(draft.condition + ' ') : (draft.grade === 'psa9' && r.label === 'PSA 9') || (draft.grade === 'psa10' && r.label === 'PSA 10');
+              return (
+                <Row key={r.label} style={{ justifyContent: 'space-between', paddingVertical: 7, paddingHorizontal: 6, borderRadius: 8, borderBottomWidth: 1, borderBottomColor: line, backgroundColor: escolhida ? FIXED.gold + '33' : 'transparent' }}>
+                  <T size={14} weight={escolhida ? '800' : '600'}>{r.label}</T><T size={14} weight="800">{money.usd(r.usd)}</T>
+                </Row>
+              );
+            })}
+            {card.prices.eur != null && (
+              <Row style={{ justifyContent: 'space-between', paddingVertical: 7, paddingHorizontal: 6 }}>
+                <T size={14}>Cardmarket (Europa)</T>
+                <View style={{ alignItems: 'flex-end' }}>
+                  <T size={14} weight="800">≈ {money.usd(card.prices.eur * EUR_USD)}</T>
+                  <T size={11} muted>{money.eur(card.prices.eur)}</T>
+                </View>
               </Row>
-            ))}
-            {card.prices.eur != null && <Row style={{ justifyContent: 'space-between', paddingVertical: 7 }}><T size={14}>Cardmarket (tendência)</T><T size={14} weight="800">{money.eur(card.prices.eur)}</T></Row>}
+            )}
             <T size={12} muted style={{ marginTop: 6 }}>Fonte: TCGplayer e Cardmarket pela TCGdex{card.prices.updatedAt ? `, atualizado em ${card.prices.updatedAt.slice(0, 10)}` : ''}. LP, MP e graduadas são estimativas sobre o preço NM.</T>
           </Box>
         </View>
       )}
       {card.verified && (
         <Box>
-          {storeLinks(card, set2?.name, data.settings.showBRL).map((s) => (
+          {storeLinks(card, set2?.name, data.settings.showBRL, set2?.official).map((s) => (
             <Pressable key={s.name} accessibilityRole="link" onPress={() => WebBrowser.openBrowserAsync(s.url)}
               style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: line }}>
               <View><Row style={{ gap: 6 }}><T size={14.5} weight="800">{s.name}</T>{s.brazil && <Tag text="BR" color={FIXED.good} />}</Row><T size={12} muted>{s.detail}</T></View>

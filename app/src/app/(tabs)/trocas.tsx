@@ -1,6 +1,6 @@
 // Trocas com a galera: quem tem a carta, os amigos, os pedidos e as minhas cartas para troca.
 // Usa as mesmas tabelas do site e do bot do WhatsApp, então tudo aparece nos três lugares.
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, TextInput, View } from 'react-native';
@@ -54,10 +54,10 @@ export default function Trades() {
   const load = useCallback(async () => {
     if (!me) return;
     setLoading(true);
-    const [g, r, w] = await Promise.all([api.loadGalera(), api.myRequests(), api.myWhatsapp(me), loadTradeCards()]);
+    const [g, r, w] = await Promise.all([api.loadGalera(data.wishlist), api.myRequests(), api.myWhatsapp(me), loadTradeCards()]);
     setGalera(g); setRequests(r); setWa(w); setWaInput(w ?? '');
     setLoading(false);
-  }, [me, loadTradeCards]);
+  }, [me, loadTradeCards, data.wishlist]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
   const split = useMemo(() => (requests && me ? splitRequests(requests, me) : null), [requests, me]);
@@ -70,7 +70,7 @@ export default function Trades() {
   function openSeg(next: Seg) {
     setSeg(next);
     if (next === 'pedidos') api.myRequests().then((r) => r && setRequests(r));
-    if (next === 'galera') api.loadGalera().then((g) => g && setGalera(g));
+    if (next === 'galera') api.loadGalera(data.wishlist).then((g) => g && setGalera(g));
     if (next === 'minhas') loadTradeCards();
   }
 
