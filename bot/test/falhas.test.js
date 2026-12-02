@@ -8,7 +8,7 @@ test.afterEach(() => { global.fetch = realFetch; require('../src/cards')._limpar
 
 test('TCGdex fora: tenta de novo e depois avisa que a base não respondeu', async () => {
   let chamadas = 0;
-  global.fetch = async () => { chamadas++; throw new Error('getaddrinfo ENOTFOUND'); };
+  global.fetch = async (url) => { if (url.includes('tcgdex')) chamadas++; throw new Error('getaddrinfo ENOTFOUND'); };
   const { searchCards } = require('../src/cards');
   await assert.rejects(searchCards('pikachu 25'), (err) => err instanceof seg.ServicoFora && err.servico === 'TCGdex');
   assert.strictEqual(chamadas, 2);
@@ -77,4 +77,36 @@ test('cache: a mesma busca de novo não chama a TCGdex', async () => {
   const primeira = chamadas;
   await searchCards('pikachu');
   assert.strictEqual(chamadas, primeira);
+});
+
+test('TCGdex com certificado vencido: usa a base reserva (Pokémon TCG API) com links e fonte', async () => {
+  const vencido = Object.assign(new TypeError('fetch failed'), { cause: { code: 'CERT_HAS_EXPIRED' } });
+  const pedidos = [];
+  global.fetch = async (url) => {
+    pedidos.push(url);
+    if (url.includes('api.tcgdex.net')) throw vencido;
+    return Response.json({ data: [{
+      id: 'sv3pt5-199', name: 'Charizard ex', number: '199', rarity: 'Special Illustration Rare',
+      set: { name: '151', printedTotal: 165 }, images: { large: 'https://images.pokemontcg.io/sv3pt5/199_hires.png' },
+      tcgplayer: { url: 'https://prices.pokemontcg.io/tcgplayer/sv3pt5-199', updatedAt: '2026/12/01', prices: { holofoil: { market: 250.5, low: 230 } } },
+      cardmarket: { url: 'https://prices.pokemontcg.io/cardmarket/sv3pt5-199', prices: { trendPrice: 210.4 } },
+    }] });
+  };
+  const { handleCommand } = require('../src/commands');
+  const respostas = [];
+  await handleCommand('!carta charizard ex 199', async (c) => respostas.push(c));
+  const txt = respostas[0].caption ?? respostas[0].text;
+  assert.ok(pedidos.some((u) => u.includes('api.pokemontcg.io/v2/cards?q=') && decodeURIComponent(u).includes('name:"charizard ex" number:199')));
+  assert.match(txt, /\*Charizard ex\*/);
+  assert.match(txt, /Holo: \$250\.50/);
+  assert.match(txt, /€210\.40/);
+  assert.match(txt, /Preços via Pokémon TCG API, atualizados em 01\/12/);
+  assert.match(txt, /TCGplayer \(fonte do preço\): https:\/\/prices\.pokemontcg\.io\/tcgplayer\/sv3pt5-199/);
+  assert.match(txt, /Liga Pokémon: https:\/\/www\.ligapokemon\.com\.br/);
+});
+
+test('TCGdex e reserva fora: avisa que a base não respondeu, com o motivo no erro', async () => {
+  global.fetch = async () => { throw Object.assign(new TypeError('fetch failed'), { cause: { code: 'CERT_HAS_EXPIRED' } }); };
+  const { searchCards } = require('../src/cards');
+  await assert.rejects(searchCards('pikachu 25'), (err) => err instanceof seg.ServicoFora && err.servico === 'TCGdex' && err.motivo === 'CERT_HAS_EXPIRED');
 });

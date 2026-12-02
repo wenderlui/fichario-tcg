@@ -4,8 +4,12 @@
 /** Falha de um serviço de fora (TCGdex, banco). A mensagem é para quem mandou o comando. */
 class ServicoFora extends Error {
   constructor(servico, causa) {
-    super(`${servico} não respondeu${causa ? `: ${causa.message || causa}` : ''}`);
+    // "fetch failed" sozinho não diz nada: junta o motivo de verdade (ENOTFOUND = DNS, ECONNRESET,
+    // UND_ERR_CONNECT_TIMEOUT, certificado bloqueado por antivírus...), que aparece no console do bot.
+    const fundo = causa && causa.cause ? causa.cause.code || causa.cause.message : null;
+    super(`${servico} não respondeu${causa ? `: ${causa.message || causa}` : ''}${fundo ? ` (${fundo})` : ''}`);
     this.servico = servico;
+    this.motivo = fundo || null;
   }
 }
 

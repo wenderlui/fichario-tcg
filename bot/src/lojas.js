@@ -14,7 +14,7 @@ function storeLinks(c, { brasil = true } = {}) {
       nome: 'TCGplayer',
       fonte: true,
       detalhe: 'preço em US$ (EUA)',
-      url: c.tcgplayerId
+      url: c.tcgplayerUrl ? c.tcgplayerUrl : c.tcgplayerId
         ? `https://www.tcgplayer.com/product/${c.tcgplayerId}`
         : `https://www.tcgplayer.com/search/pokemon/product?productLineName=pokemon&q=${e(curto)}`,
     },
@@ -22,7 +22,7 @@ function storeLinks(c, { brasil = true } = {}) {
       nome: 'Cardmarket',
       fonte: true,
       detalhe: 'preço em € (Europa)',
-      url: c.cardmarketId
+      url: c.cardmarketUrl ? c.cardmarketUrl : c.cardmarketId
         ? `https://www.cardmarket.com/en/Pokemon/Products?idProduct=${c.cardmarketId}`
         : `https://www.cardmarket.com/en/Pokemon/Products/Search?searchString=${e(curto)}`,
     },
