@@ -136,14 +136,17 @@ async function handleCommand(text, reply) {
 async function statusText() {
   const { hasClaude, MODEL, VISION_MODEL } = require('./claude');
   // Mesma busca dos comandos, que já tenta de novo se a primeira falhar.
-  const tcgdex = await require('./cards').getCard('base1-4').then(Boolean).catch(() => false);
+  let motivo = null;
+  const tcgdex = await require('./cards').getCard('base1-4').then(Boolean).catch((e) => { motivo = e.motivo; return false; });
+  const reserva = tcgdex ? null : await require('./reserva').searchCards({ name: 'charizard', number: '4' }, 1).then((r) => r.length > 0).catch(() => false);
   const banco = await db.ping().catch(() => false);
   const min = Math.round((Date.now() - INICIO) / 60000);
   const ligado = min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${min % 60} min`;
   return [
     '🩺 *Status do bot*',
     `• Ligado há ${ligado}`,
-    `• Base de cartas (TCGdex): ${tcgdex ? '✅' : '❌ fora do ar'}`,
+    `• Base de cartas (TCGdex): ${tcgdex ? '✅' : `❌ fora do ar${motivo === 'CERT_HAS_EXPIRED' ? ' (certificado do site vencido)' : motivo ? ` (${motivo})` : ''}`}`,
+    ...(tcgdex ? [] : [`• Base reserva (Pokémon TCG API): ${reserva ? '✅ usando ela' : '❌ fora do ar'}`]),
     `• Banco de trocas: ${db.supabase ? (banco ? '✅' : '❌ fora do ar') : '⚪ não configurado'}`,
     `• Claude: ${hasClaude ? `✅ foto ${VISION_MODEL}, conversa ${MODEL}` : '⚪ modo grátis'}`,
   ].join('\n');

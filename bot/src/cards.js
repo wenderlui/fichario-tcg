@@ -1,6 +1,7 @@
 // Consulta de cartas na TCGdex (gratuita, sem chave): https://tcgdex.dev
 const { ServicoFora } = require('./seguranca');
 const { linksTexto } = require('./lojas');
+const reserva = require('./reserva');
 const BASE = 'https://api.tcgdex.net/v2/en';
 
 const VARIANT_LABEL = {
@@ -103,8 +104,27 @@ async function getCard(id) {
   };
 }
 
-/** Busca por nome (+ número e total do set, se tiver). */
-async function searchCards(q, { limit = 6, total = null } = {}) {
+/**
+ * Busca por nome (+ número e total do set, se tiver). Se a TCGdex estiver fora (rede, erro 5xx,
+ * certificado vencido…), usa a base reserva (Pokémon TCG API). Só dá erro se as duas falharem.
+ */
+async function searchCards(q, opts = {}) {
+  try {
+    return await searchTcgdex(q, opts);
+  } catch (err) {
+    if (!(err instanceof ServicoFora)) throw err;
+    console.error(`${err.message} — usando a base reserva (Pokémon TCG API)`);
+    const parsed = parseQuery(q);
+    try {
+      return await reserva.searchCards({ ...parsed, total: opts.total || parsed.total }, opts.limit || 6);
+    } catch (err2) {
+      console.error(err2.message);
+      throw err; // as duas fora: o aviso continua sendo "a base de cartas não respondeu"
+    }
+  }
+}
+
+async function searchTcgdex(q, { limit = 6, total = null } = {}) {
   const parsed = parseQuery(q);
   const setTotal = total || parsed.total;
   if (parsed.name.length < 2) return [];
@@ -161,7 +181,7 @@ function cardCaption(c, { links = true } = {}) {
   }
   if (c.priceEur != null) lines.push(`💶 *Cardmarket (tendência)*: €${c.priceEur.toFixed(2)}`);
   const quando = dataCurta(c.updatedAt);
-  lines.push(`_Preços da TCGdex${quando ? `, atualizados em ${quando}` : ''}: carta em inglês, quase nova (NM)._`);
+  lines.push(`_Preços via ${c.fonte || 'TCGdex'}${quando ? `, atualizados em ${quando}` : ''}: carta em inglês, quase nova (NM)._`);
   if (links) lines.push('', linksTexto(c, { brasil: LOJAS_BR }));
   return lines.join('\n');
 }
