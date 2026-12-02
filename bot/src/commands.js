@@ -127,7 +127,7 @@ async function handleCommand(text, reply) {
 
 /** !status: o que está funcionando agora. */
 async function statusText() {
-  const { hasClaude, MODEL } = require('./claude');
+  const { hasClaude, MODEL, VISION_MODEL } = require('./claude');
   // Mesma busca dos comandos, que já tenta de novo se a primeira falhar.
   const tcgdex = await require('./cards').getCard('base1-4').then(Boolean).catch(() => false);
   const banco = await db.ping().catch(() => false);
@@ -138,7 +138,7 @@ async function statusText() {
     `• Ligado há ${ligado}`,
     `• Base de cartas (TCGdex): ${tcgdex ? '✅' : '❌ fora do ar'}`,
     `• Banco de trocas: ${db.supabase ? (banco ? '✅' : '❌ fora do ar') : '⚪ não configurado'}`,
-    `• Claude (foto e conversa livre): ${hasClaude ? `✅ ${MODEL}` : '⚪ modo grátis'}`,
+    `• Claude: ${hasClaude ? `✅ foto ${VISION_MODEL}, conversa ${MODEL}` : '⚪ modo grátis'}`,
   ].join('\n');
 }
 

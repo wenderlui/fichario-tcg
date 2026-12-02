@@ -32,13 +32,23 @@ describe('Claude', () => {
     const req = f.calls[0];
     expect(req.url).toContain('/v1/messages');
     expect(req.headers['authorization']).toBe('Bearer sk-ant-teste');
-    expect(req.headers['anthropic-beta']).toContain('server-side-fallback-2026-07-01');
-    expect(req.body.model).toBe('claude-opus-5-5');
-    expect(req.body.fallbacks).toBe('default');
+    // A foto vai para o Haiku (mais barato), que não tem modelo reserva
+    expect(req.body.model).toBe('claude-haiku-5-5');
+    expect(req.body.fallbacks).toBeUndefined();
+    expect(req.headers['anthropic-beta'] ?? '').not.toContain('server-side-fallback');
     expect(req.body.thinking).toBeUndefined();
     expect(req.body.output_config.effort).toBe('medium');
     expect(req.body.output_config.format.type).toBe('json_schema');
     expect(req.body.messages[0].content[0]).toEqual({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: '/9j/AAAA' } });
+  });
+
+  it('a personalização continua no Opus, com modelo reserva', async () => {
+    const f = sdkFetch(200, message(JSON.stringify({ reply: 'ok', actions: [] })));
+    await new ClaudeClient('sk-ant-teste', { fetch: f.fn }).personalize('tema azul', sample(), [], [set151]);
+    const req = f.calls[0];
+    expect(req.body.model).toBe('claude-opus-5-5');
+    expect(req.body.fallbacks).toBe('default');
+    expect(req.headers['anthropic-beta']).toContain('server-side-fallback-2026-07-01');
   });
 
   it('trata recusa, resposta cortada, bloco ```json e chave errada', async () => {

@@ -12,6 +12,10 @@ let sdkPromise: Promise<SDK> | null = null;
 const loadSdk = (): Promise<SDK> => (sdkPromise ??= import('@anthropic-ai/sdk').then((m) => m.default));
 
 export const CLAUDE_MODEL = 'claude-opus-5-5';
+/** Ler a carta na foto é simples (nome e número impressos): o Haiku faz isso por uma fração do preço do Opus. */
+export const SCAN_MODEL = 'claude-haiku-5-5';
+// O Haiku não tem o modelo reserva (fallbacks) da API: só os outros modelos mandam esse pedido.
+const hasFallback = (model: string) => !model.startsWith('claude-haiku');
 
 export type ClaudeErrorCode = 'no_key' | 'bad_key' | 'refused' | 'truncated' | 'invalid' | 'network' | 'rate_limited';
 export class ClaudeError extends Error {
@@ -141,11 +145,12 @@ export class ClaudeClient {
   private client: AnthropicType | null = null;
   private apiKey: string;
   private fetchFn?: any;
-  constructor(apiKey: string, opts: { fetch?: any; model?: string; timeoutMs?: number } = {}) {
+  constructor(apiKey: string, opts: { fetch?: any; model?: string; scanModel?: string; timeoutMs?: number } = {}) {
     if (!apiKey) throw new ClaudeError('no_key', 'Salve a chave do Claude em Perfil.');
     this.apiKey = apiKey;
     this.fetchFn = opts.fetch;
     this.model = opts.model ?? CLAUDE_MODEL;
+    this.scanModel = opts.scanModel ?? SCAN_MODEL;
     this.timeoutMs = opts.timeoutMs;
   }
 
@@ -156,22 +161,22 @@ export class ClaudeClient {
     return [Anthropic, this.client];
   }
   private model: string;
+  private scanModel: string;
   private timeoutMs?: number;
 
   /** `timeoutMs`: tempo-limite de cada tentativa (o padrão do SDK, 10 min, deixava a tela "pensando" demais). */
-  private async ask<T>(content: any[], schema: object, effort: 'low' | 'medium', timeoutMs: number, maxRetries = 1): Promise<T> {
+  private async ask<T>(model: string, content: any[], schema: object, effort: 'low' | 'medium', timeoutMs: number, maxRetries = 1): Promise<T> {
     let Anthropic: SDK | undefined;
     try {
       const [A, client] = await this.sdk();
       Anthropic = A;
       const msg = await client.beta.messages.create({
-        model: this.model,
+        model,
         max_tokens: 16000,
         messages: [{ role: 'user', content }],
         output_config: { effort, format: { type: 'json_schema', schema: schema as any } },
         // Se o modelo recusar por segurança, a API tenta de novo num modelo compatível.
-        betas: ['server-side-fallback-2026-07-01'],
-        fallbacks: 'default',
+        ...(hasFallback(model) ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const } : {}),
       }, { timeout: this.timeoutMs ?? timeoutMs, maxRetries });
       return readJSON<T>(msg as any);
     } catch (e) {
@@ -179,9 +184,9 @@ export class ClaudeClient {
     }
   }
 
-  /** `base64Jpeg` deve ter no máximo ~1.500 px no lado maior (o app reduz antes). */
+  /** `base64Jpeg` deve ter no máximo ~1.000 px de largura (o app reduz antes). Usa o modelo barato (Haiku). */
   async identify(base64Jpeg: string): Promise<Identification> {
-    const r = await this.ask<Partial<Identification>>([
+    const r = await this.ask<Partial<Identification>>(this.scanModel, [
       { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: base64Jpeg } },
       { type: 'text', text: IDENTIFY_PROMPT },
     ], IDENTIFY_SCHEMA, 'medium', 45000);
@@ -193,7 +198,7 @@ export class ClaudeClient {
   }
 
   async personalize(request: string, d: AppData, cards: Card[], sets: CardSet[]): Promise<PersonalizeReply> {
-    const r = await this.ask<Partial<PersonalizeReply>>([{ type: 'text', text: personalizePrompt(request.slice(0, MAX_PEDIDO), d, cards, sets) }], PERSONALIZE_SCHEMA, 'low', 25000, 0); // sem repetir: se o Claude não responder, o app usa a leitura local
+    const r = await this.ask<Partial<PersonalizeReply>>(this.model, [{ type: 'text', text: personalizePrompt(request.slice(0, MAX_PEDIDO), d, cards, sets) }], PERSONALIZE_SCHEMA, 'low', 25000, 0); // sem repetir: se o Claude não responder, o app usa a leitura local
     return { reply: String(r.reply ?? '').slice(0, 400), actions: Array.isArray(r.actions) ? r.actions : [] };
   }
 }
