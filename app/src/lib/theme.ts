@@ -1,3 +1,5 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useSyncExternalStore } from 'react';
 import { useColorScheme } from 'react-native';
 import { EnergyType } from '../core/models';
 
@@ -28,6 +30,34 @@ export type Palette = { bg: string; surface: string; sunk: string; pocket: strin
 const LIGHT: Palette = { bg: '#F1F3F8', surface: '#FFFFFF', sunk: '#E6E9F1', pocket: '#D8DCE6', text: '#1A1C24', muted: '#5F6677', line: '#D7DBE5' };
 const DARK: Palette = { bg: '#0F1218', surface: '#181C25', sunk: '#1F2430', pocket: '#262C3A', text: '#EEF0F5', muted: '#99A1B3', line: '#2A3040' };
 
+// Modo escuro: "auto" segue o celular; "claro" e "escuro" ficam fixos. É do aparelho (vale até sem conta).
+export type ThemeMode = 'auto' | 'claro' | 'escuro';
+export const THEME_MODE_NAME: Record<ThemeMode, string> = { auto: 'Automático', claro: 'Claro', escuro: 'Escuro' };
+const MODE_KEY = 'fichario:tema';
+let mode: ThemeMode = 'auto';
+const listeners = new Set<() => void>();
+const emit = () => listeners.forEach((l) => l());
+
+AsyncStorage.getItem(MODE_KEY)
+  .then((v) => { if (v === 'claro' || v === 'escuro') { mode = v; emit(); } })
+  .catch(() => {});
+
+export function setThemeMode(m: ThemeMode) {
+  mode = m;
+  emit();
+  AsyncStorage.setItem(MODE_KEY, m).catch(() => {});
+}
+
+const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
+export const useThemeMode = () => useSyncExternalStore(subscribe, () => mode, () => mode);
+
+/** true quando a tela está no escuro (pelo modo escolhido ou pelo celular). */
+export function useIsDark(): boolean {
+  const m = useThemeMode();
+  const system = useColorScheme();
+  return m === 'escuro' || (m === 'auto' && system === 'dark');
+}
+
 export function usePalette(): Palette {
-  return useColorScheme() === 'dark' ? DARK : LIGHT;
+  return useIsDark() ? DARK : LIGHT;
 }

@@ -43,3 +43,4 @@ dist-sb/
 .env
 dist-e2e/
 e2e-telas/
+e2e/fotos/

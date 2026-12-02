@@ -9,7 +9,7 @@ import * as C from '../../core/collection';
 import { CONDITION_NAME, CONDITIONS, emptyData, ENERGY_TYPES, LANG_NAME, LANGS, TYPE_NAME } from '../../core/models';
 import { useStore } from '../../lib/store';
 import { supabaseConfigured } from '../../lib/supabase';
-import { FIXED, TYPE_COLOR, TYPE_ICON } from '../../lib/theme';
+import { FIXED, setThemeMode, THEME_MODE_NAME, ThemeMode, TYPE_COLOR, TYPE_ICON, useThemeMode } from '../../lib/theme';
 
 function Group({ title, children, footer }: { title: string; children: React.ReactNode; footer?: string }) {
   const { surface, line, muted } = useTheme();
@@ -40,7 +40,8 @@ function Item({ title, sub, value, onPress, danger, right }: { title: string; su
 export default function Profile() {
   const s = useStore();
   const { data, change, account, sync, syncNow, signOut, deleteCloudData, claudeKey, saveClaudeKey, show, setGuest, consulta } = s;
-  const { bg, text, muted, sunk } = useTheme();
+  const { bg, text, muted, sunk, line } = useTheme();
+  const themeMode = useThemeMode();
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(data.profile.trainerName);
   const [key, setKey] = useState('');
@@ -95,7 +96,7 @@ export default function Profile() {
           </Group>
         )}
 
-        <Group title="Conta" footer={account ? 'Sua coleção fica salva na conta e volta em qualquer aparelho, no site, no iPhone ou no Android.' : undefined}>
+        <Group title="Conta" footer={account ? 'Sua coleção fica salva na conta e volta em qualquer aparelho: navegador, iPhone ou Android.' : undefined}>
           {account ? (
             <>
               <Item title="Sincronizar agora" value={sync === 'saving' ? 'Salvando…' : sync === 'error' ? 'Falhou, toque para tentar' : 'Em dia'} onPress={syncNow} />
@@ -123,6 +124,22 @@ export default function Profile() {
           <Item title="Voltar ao padrão" sub="Tela de início, cor e fichário originais" onPress={() => s.applyPlan([{ op: 'reset' }])} />
         </Group>
         )}
+
+        <Group title="Aparência" footer="Automático segue o modo claro ou escuro do celular.">
+          <View style={{ flexDirection: 'row', gap: 8, padding: 12 }} accessibilityRole="radiogroup">
+            {(['auto', 'claro', 'escuro'] as ThemeMode[]).map((m) => {
+              const on = themeMode === m;
+              return (
+                <Pressable key={m} accessibilityRole="radio" accessibilityState={{ selected: on }} onPress={() => setThemeMode(m)}
+                  style={{ flex: 1, alignItems: 'center', gap: 4, paddingVertical: 10, borderRadius: 12, borderWidth: 2,
+                    borderColor: on ? FIXED.pokeball : line, backgroundColor: on ? sunk : 'transparent' }}>
+                  <Ionicons name={m === 'auto' ? 'phone-portrait-outline' : m === 'claro' ? 'sunny' : 'moon'} size={20} color={on ? FIXED.pokeball : muted} />
+                  <Text style={{ color: text, fontWeight: on ? '800' : '600', fontSize: 13 }}>{THEME_MODE_NAME[m]}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </Group>
 
         <Group title="Preços" footer="Com os preços do Brasil, o app mostra os valores em R$ e as lojas Liga Pokémon e Mercado Livre.">
           <Item title="Moeda principal" value="US$ (mercado dos EUA)" />

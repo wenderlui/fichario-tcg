@@ -79,6 +79,11 @@ const server = http.createServer((req, res) => {
       falhas.fichario_state_get--;
       return send(503, { message: 'fora do ar' });
     }
+    if (req.method === 'HEAD') { // contagem (select com count: 'exact', head: true)
+      const n = filter(rows, params).length;
+      res.writeHead(200, { 'Content-Range': `*/${n}` });
+      return res.end();
+    }
     if (req.method === 'GET') {
       let out = filter(rows, params);
       if (/price_usd\.desc/.test(u.searchParams.get('order') || '')) out = [...out].sort((a, b) => (b.price_usd ?? -1) - (a.price_usd ?? -1));

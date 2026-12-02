@@ -5,8 +5,12 @@ const { comandoDesconhecido } = require('./seguranca');
 
 const INICIO = Date.now();
 
+// Trocas são pelo app (web, iPhone e Android). O site da Vercel é opcional: só aparece no !site se SITE_URL existir.
 const SITE_URL = (process.env.SITE_URL || '').replace(/\/$/, '');
 const APP_URL = (process.env.APP_URL || 'https://wenderlui.github.io/fichario-tcg/app').replace(/\/$/, '');
+
+const APP_TEXTO = `📱 *App Fichário TCG* (álbum, preços, escanear e trocas)\n${APP_URL}\n\nAbre no navegador do celular ou do computador. No celular, use *Adicionar à tela de início* para virar app.\nCrie a conta em ${APP_URL}/entrar e pronto: suas cartas para troca já aparecem aqui no grupo.` +
+  (SITE_URL ? `\n\nSite antigo (opcional): ${SITE_URL}` : '');
 
 const PERSONALIZAR = `🎨 *Personalizar é no app*, cada um no seu: cor, fichário 3×3 ou 4×4, tela de início, álbuns e meta.\nAbra ${APP_URL}/personalizar (ou *Perfil › Personalizar com IA*) e peça do seu jeito, ex.: _deixa tudo azul e começa pela lista de desejos_.\nO app mostra o que vai mudar antes de aplicar e dá para desfazer.\nAqui no grupo eu não mudo o app de ninguém 🙂`;
 
@@ -19,7 +23,7 @@ const AJUDA = `🃏 *Fichário TCG — comandos*
 *!troca wender* — cartas de troca de alguém
 *!quemtem pikachu* — quem tem essa carta pra trocar
 *!galera* — quem está cadastrado
-*!site* — link do site de trocas
+*!app* — link do app (trocas, álbum e preços)
 *!personalizar* — como mudar a cor e o visual do seu app
 *!status* — ver se o bot, a base de cartas e o banco estão funcionando
 
@@ -68,8 +72,10 @@ async function handleCommand(text, reply) {
       return sendCardResults(cards, reply);
     }
 
+    case 'app':
     case 'site':
-      return reply({ text: SITE_URL ? `🌐 ${SITE_URL}` : 'O site ainda não foi configurado (SITE_URL).' });
+    case 'link':
+      return reply({ text: APP_TEXTO });
 
     case 'troca':
     case 'trocas': {
@@ -88,7 +94,7 @@ async function handleCommand(text, reply) {
           `📒 *Trocas de ${profile.display_name}* (${cards.length} cartas · ~${usd(total)})\n\n` +
           lines.join('\n') +
           (cards.length > 25 ? `\n… e mais ${cards.length - 25}` : '') +
-          (SITE_URL ? `\n\nPedir troca: ${SITE_URL}/perfil/${profile.username}` : ''),
+          `\n\nPedir troca no app: ${APP_URL}/galera/${encodeURIComponent(profile.username)}`,
       });
     }
 
@@ -96,20 +102,21 @@ async function handleCommand(text, reply) {
       if (!db.supabase) return reply({ text: 'Banco de dados não configurado.' });
       if (arg.length < 2) return reply({ text: 'Manda o nome, ex: *!quemtem charizard*' });
       const rows = await db.whoHas(arg);
-      if (!rows.length) return reply({ text: `Ninguém tem *${arg}* pra troca ainda.` });
+      if (!rows.length) return reply({ text: `Ninguém tem *${arg}* pra troca ainda.\nQuer ser avisado? Ponha na sua lista de desejos no app: ${APP_URL}/desejos` });
       return reply({
         text:
           `🔎 *Quem tem “${arg}”*\n\n` +
           rows
             .map((r) => `• ${r.name} #${r.number} — ${r.profiles.display_name} (${r.condition}) · ${usd(r.price_usd == null ? null : Number(r.price_usd))}`)
-            .join('\n'),
+            .join('\n') +
+          `\n\nPedir troca no app: ${APP_URL}/trocas`,
       });
     }
 
     case 'galera': {
       if (!db.supabase) return reply({ text: 'Banco de dados não configurado.' });
       const members = await db.listMembers();
-      if (!members.length) return reply({ text: `Ninguém cadastrado ainda.${SITE_URL ? ` Crie sua conta: ${SITE_URL}` : ''}` });
+      if (!members.length) return reply({ text: `Ninguém cadastrado ainda. Crie sua conta no app: ${APP_URL}/entrar` });
       return reply({ text: '👥 *Galera cadastrada*\n\n' + members.map((p) => `• ${p.display_name} — !troca ${p.username}`).join('\n') });
     }
 
@@ -157,4 +164,4 @@ async function handlePhoto(buffer, mimetype, reply) {
   return sendCardResults(cards, reply, intro);
 }
 
-module.exports = { handleCommand, handlePhoto, PERSONALIZAR };
+module.exports = { handleCommand, handlePhoto, PERSONALIZAR, APP_URL };

@@ -15,7 +15,7 @@ test('modo grátis entende as perguntas mais comuns', () => {
     'trocas do @wender': '!troca wender',
     'o que o joao tem?': '!troca joao',
     'quem está cadastrado?': '!galera',
-    'manda o link do site': '!site',
+    'manda o link do site': '!app',
     'oi': '!ajuda',
     'bom dia, como funciona?': '!ajuda',
     'deixa o app azul': '!personalizar',

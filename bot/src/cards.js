@@ -1,5 +1,6 @@
 // Consulta de cartas na TCGdex (gratuita, sem chave): https://tcgdex.dev
 const { ServicoFora } = require('./seguranca');
+const { linksTexto } = require('./lojas');
 const BASE = 'https://api.tcgdex.net/v2/en';
 
 const VARIANT_LABEL = {
@@ -30,12 +31,22 @@ function parseQuery(q) {
 // Cache curto: a mesma carta pedida várias vezes responde na hora e alivia a TCGdex.
 const CACHE_MS = 10 * 60 * 1000;
 const CACHE_MAX = 500;
+const CACHE_VELHO_MS = 24 * 60 * 60 * 1000;
 const cache = new Map(); // url -> { em, valor }
 
 async function getJson(url, tentativas = 2) {
   const hit = cache.get(url);
   if (hit && Date.now() - hit.em < CACHE_MS) return hit.valor;
-  const valor = await getJsonSemCache(url, tentativas);
+  let valor;
+  try {
+    valor = await getJsonSemCache(url, tentativas);
+  } catch (err) {
+    // Plano B: a TCGdex caiu, mas já buscamos isso antes (mesmo há mais de 10 min). Melhor um preço
+    // de algumas horas atrás do que "fora do ar". Até 24 h.
+    if (hit && Date.now() - hit.em < CACHE_VELHO_MS) return hit.valor;
+    throw err;
+  }
+  cache.delete(url); // volta para o fim da fila: o que é muito pedido fica guardado
   cache.set(url, { em: Date.now(), valor });
   if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value);
   return valor;
@@ -73,6 +84,7 @@ async function getCard(id) {
     .filter((p) => p.market != null || p.low != null);
   const markets = prices.map((p) => p.market).filter((n) => n != null);
   const cm = raw.pricing && raw.pricing.cardmarket;
+  const tcgplayer = Object.values(tp).find((v) => v && typeof v === 'object' && Number.isFinite(v.productId));
 
   return {
     id: raw.id,
@@ -85,6 +97,9 @@ async function getCard(id) {
     prices,
     priceUsd: markets.length ? Math.max(...markets) : null,
     priceEur: cm ? cm.trend ?? cm.avg ?? null : null,
+    tcgplayerId: tcgplayer ? tcgplayer.productId : null,
+    cardmarketId: cm && Number.isFinite(cm.idProduct) ? cm.idProduct : null,
+    updatedAt: tp.updated || (cm && cm.updated) || null,
   };
 }
 
@@ -122,8 +137,17 @@ async function searchCards(q, { limit = 6, total = null } = {}) {
 
 const usd = (n) => (n == null ? '—' : `$${n.toFixed(2)}`);
 
+/** "2026-11-30T..." → "30/11" (data do preço, para a pessoa saber se é recente). */
+function dataCurta(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ''));
+  return m ? `${m[3]}/${m[2]}` : null;
+}
+
+// Links da Liga Pokémon e do Mercado Livre (LOJAS_BRASIL=0 no .env tira).
+const LOJAS_BR = !/^(0|false|nao|não)$/i.test(process.env.LOJAS_BRASIL || '');
+
 /** Texto bonito para o WhatsApp */
-function cardCaption(c) {
+function cardCaption(c, { links = true } = {}) {
   const lines = [
     `*${c.name}*`,
     `${c.setName} · #${c.number}${c.setTotal ? `/${c.setTotal}` : ''}`,
@@ -135,7 +159,10 @@ function cardCaption(c) {
   } else {
     lines.push('', '💵 Sem preço no TCGplayer');
   }
-  if (c.priceEur != null) lines.push(`💶 Cardmarket: €${c.priceEur.toFixed(2)}`);
+  if (c.priceEur != null) lines.push(`💶 *Cardmarket (tendência)*: €${c.priceEur.toFixed(2)}`);
+  const quando = dataCurta(c.updatedAt);
+  lines.push(`_Preços da TCGdex${quando ? `, atualizados em ${quando}` : ''}: carta em inglês, quase nova (NM)._`);
+  if (links) lines.push('', linksTexto(c, { brasil: LOJAS_BR }));
   return lines.join('\n');
 }
 

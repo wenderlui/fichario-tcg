@@ -1,16 +1,17 @@
 // Trocas com a galera: quem tem a carta, os amigos, os pedidos e as minhas cartas para troca.
-// Usa as mesmas tabelas do site e do bot do WhatsApp, então tudo aparece nos três lugares.
+// Tudo direto no banco (Supabase), sem passar pelo site: o bot do WhatsApp lê as mesmas tabelas e avisa o grupo.
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Share, TextInput, View } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
 import { confirm } from '../../components/confirm';
 import { RequestItem, TradeRow } from '../../components/TradeBits';
 import { Button, Card as Box, DexHeader, HeaderSub, HeaderTitle, Hint, Row, SectionTitle, Segmented, T, Tag, useTheme } from '../../components/ui';
 import * as C from '../../core/collection';
 import { Member, notListed, sortMembers, splitRequests, Status, TradeCard, TradeRequest, wishMatches } from '../../core/trades';
 import { useStore } from '../../lib/store';
-import { supabaseConfigured } from '../../lib/supabase';
+import { APP_URL, supabaseConfigured } from '../../lib/supabase';
 import * as api from '../../lib/trades';
 import { FIXED } from '../../lib/theme';
 
@@ -18,6 +19,14 @@ type Seg = 'galera' | 'pedidos' | 'minhas';
 
 const profile = (m: Member) => router.push({ pathname: '/galera/[username]', params: { username: m.username } });
 const ask = (c: TradeCard) => router.push({ pathname: '/pedir/[id]', params: { id: String(c.id) } });
+
+/** Convite para a galera: link do app (e do meu perfil, se tiver usuário). Sem compartilhar, copia. */
+async function invite(username: string | null | undefined, show: (t: string) => void) {
+  const text = `Bora trocar cartas Pokémon no Fichário TCG? Monte seu álbum, veja preços e peça trocas: ${APP_URL}` +
+    (username ? `\nMinhas cartas para troca: ${APP_URL}/galera/${username}` : '');
+  try { await Share.share({ message: text }); }
+  catch { await Clipboard.setStringAsync(text); show('Convite copiado. Cole no WhatsApp'); }
+}
 
 function BotBanner() {
   const { top, surface, line } = useTheme();
@@ -153,7 +162,8 @@ export default function Trades() {
             )}
 
             <SectionTitle title="A galera" right={members.length ? undefined : ''} />
-            {members.length === 0 && <T muted>Só você por aqui ainda. Chame os amigos para baixar o app ou entrar no site.</T>}
+            {members.length === 0 && <T muted>Só você por aqui ainda. Chame os amigos: o app abre no navegador, no iPhone e no Android.</T>}
+            <Button title="Convidar amigos" kind="ghost" icon="share-social" onPress={() => invite(account?.username, show)} />
             {members.map((m) => (
               <Pressable key={m.id} accessibilityRole="button" accessibilityLabel={`Perfil de ${m.display_name}`} onPress={() => profile(m)}>
                 <Box style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 }}>

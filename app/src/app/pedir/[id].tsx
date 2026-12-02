@@ -92,7 +92,7 @@ export default function AskTrade() {
                 <TextInput value={message} onChangeText={setMessage} multiline maxLength={400} placeholder="Ex: topa essa + uma comum?" placeholderTextColor={muted}
                   accessibilityLabel="Mensagem do pedido" style={{ minHeight: 80, backgroundColor: sunk, borderRadius: 14, padding: 12, fontSize: 15, color: text, textAlignVertical: 'top' }} />
                 <Button title="Enviar pedido" icon="paper-plane" busy={sending} onPress={send} />
-                <T size={12} muted>A pessoa vê o pedido no app e no site, e o bot avisa no grupo do WhatsApp.</T>
+                <T size={12} muted>A pessoa vê o pedido no app (com aviso na aba Trocas), e o bot avisa no grupo do WhatsApp.</T>
               </>
             )}
           </>

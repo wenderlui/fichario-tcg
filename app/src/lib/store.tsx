@@ -13,6 +13,7 @@ import { appData } from '../core/normalize';
 import * as P from '../core/personalization';
 import { headlineUSD } from '../core/pricing';
 import { resolveScan, ScanOutcome } from '../core/scan';
+import { OfflineCache } from '../core/offlineCache';
 import { TcgdexClient } from '../core/tcgdex';
 import { getClaudeKey, setClaudeKey } from './secrets';
 import { supabase } from './supabase';
@@ -105,7 +106,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [tradeCards, setTradeCards] = useState<TradeCard[]>([]);
   const cache = useRef<Record<string, { card: Card; set: CardSet | null }>>({});
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const tcg = useMemo(() => new TcgdexClient(), []);
+  // Plano B: as respostas da TCGdex ficam salvas no aparelho; se ela cair, o app mostra a última versão.
+  const tcg = useMemo(() => { const c = new TcgdexClient(); c.useOffline(new OfflineCache(AsyncStorage)); return c; }, []);
   const started = useRef(false);
   // Segurança da nuvem: só grava depois de ler a versão da nuvem (senão a cópia do aparelho
   // poderia apagar cartas salvas de outro aparelho) e tenta de novo sozinho quando falha.

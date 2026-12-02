@@ -50,6 +50,8 @@ const web = http.createServer((req, res) => {
   await page.getByRole('button', { name: 'Entrar', exact: true }).click();
   await page.getByText('VALOR DA COLEÇÃO').waitFor({ timeout: 20000 });
   ok(true, 'entrou com e-mail no Supabase falso');
+  await page.getByLabel('1 pedido(s) de troca esperando você').waitFor({ timeout: 10000 });
+  ok(true, 'aba Trocas mostra o número de pedidos esperando (sem depender do site)');
 
   // Aba Trocas › Galera
   await page.getByRole('tab', { name: 'Trocas' }).click();

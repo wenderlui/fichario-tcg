@@ -1,6 +1,7 @@
 // Catálogo de cartas: TCGdex (https://tcgdex.dev), grátis e sem chave. Preços: TCGplayer (US$)
 // e Cardmarket (€). A mesma fonte do site (web/lib/tcgdex.ts) e do bot (bot/src/cards.js).
 import { Card, CardSet, energyFromApi, rarityFromApi, Variant } from './models';
+import { OfflineCache } from './offlineCache';
 
 export const TCGDEX = 'https://api.tcgdex.net/v2/en';
 
@@ -76,21 +77,58 @@ const stripZeros = (s: string) => s.replace(/^0+(?=\d)/, '').toLowerCase();
 
 export type Sleep = (ms: number) => Promise<void>;
 
+/** Data de quando a resposta salva foi buscada (para a tela avisar "preço de dd/mm"). */
+export type StaleInfo = { path: string; at: number };
+
 export class TcgdexClient {
+  /** Última vez que o app usou uma resposta salva porque a TCGdex não respondeu (null = tudo ao vivo). */
+  stale: StaleInfo | null = null;
+  private memory = new Map<string, { at: number; value: unknown }>();
+
   constructor(
     private fetchFn: Fetch = (u, i) => fetch(u, i as RequestInit) as any,
     private base = TCGDEX,
     private sleep: Sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
     private attempts = 3,
+    private offline: OfflineCache | null = null,
+    private timeoutMs = 12000,
+    private now: () => number = () => Date.now(),
   ) {}
 
-  /** GET com nova tentativa em falhas passageiras (rede, 429, 5xx). 404 vira null. */
+  /** Liga o plano B no aparelho depois de criado (o store faz isso com o AsyncStorage). */
+  useOffline(cache: OfflineCache) { this.offline = cache; }
+
+  /** Uma tentativa com tempo-limite: rede lenta não deixa a tela girando para sempre. */
+  private async fetchOnce(url: string) {
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => { ctrl?.abort(); reject(new Error('A TCGdex demorou demais')); }, this.timeoutMs);
+    });
+    try {
+      return await Promise.race([this.fetchFn(url, ctrl ? { signal: ctrl.signal } : undefined), timeout]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  /**
+   * GET com nova tentativa em falhas passageiras (rede, 429, 5xx). 404 vira null.
+   * Respostas iguais em menos de 5 min vêm da memória. Se tudo falhar, usa a última resposta salva
+   * no aparelho (e marca `stale`); só lança erro se nunca buscou isso antes.
+   */
   async get<T = any>(path: string): Promise<T | null> {
+    const hot = this.memory.get(path);
+    if (hot && this.now() - hot.at < 5 * 60 * 1000) return hot.value as T;
     let lastErr: unknown = null;
     for (let i = 0; i < this.attempts; i++) {
       try {
-        const res = await this.fetchFn(this.base + path);
-        if (res.ok) return (await res.json()) as T;
+        const res = await this.fetchOnce(this.base + path);
+        if (res.ok) {
+          const value = (await res.json()) as T;
+          this.remember(path, value);
+          return value;
+        }
         if (res.status === 404) return null;
         lastErr = new Error(`TCGdex respondeu ${res.status}`);
         if (res.status !== 429 && res.status < 500) break;
@@ -99,7 +137,20 @@ export class TcgdexClient {
       }
       if (i < this.attempts - 1) await this.sleep(500 * 2 ** i);
     }
+    const saved = (hot ? { at: hot.at, value: hot.value } : null) ?? (await this.offline?.get<T>(path)) ?? null;
+    if (saved) {
+      this.stale = { path, at: saved.at };
+      return saved.value as T;
+    }
     throw lastErr ?? new Error('Falha na TCGdex');
+  }
+
+  private remember(path: string, value: unknown) {
+    this.memory.delete(path);
+    this.memory.set(path, { at: this.now(), value });
+    if (this.memory.size > 300) this.memory.delete(this.memory.keys().next().value!);
+    this.stale = null;
+    void this.offline?.set(path, value);
   }
 
   async card(id: string): Promise<{ card: Card; set: CardSet } | null> {
@@ -130,7 +181,10 @@ export class TcgdexClient {
       if (exact.length) candidates = exact;
     }
     candidates = [...candidates].reverse().slice(0, limit); // as mais novas vêm no fim
-    const out = await Promise.all(candidates.map((c) => this.card(c.id).catch(() => null)));
+    const settled = await Promise.allSettled(candidates.map((c) => this.card(c.id)));
+    // Todas falharam: é a TCGdex fora, não "não achei" (a tela mostra o aviso certo).
+    if (settled.length && settled.every((x) => x.status === 'rejected')) throw (settled[0] as PromiseRejectedResult).reason;
+    const out = settled.map((x) => (x.status === 'fulfilled' ? x.value : null));
     return out.filter((x): x is { card: Card; set: CardSet } => !!x);
   }
 
