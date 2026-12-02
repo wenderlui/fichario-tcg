@@ -30,7 +30,7 @@ test('com id da fonte: links abrem a carta certa no TCGplayer e no Cardmarket', 
   assert.deepStrictEqual(links.map((l) => l.nome), ['TCGplayer', 'Cardmarket', 'Liga Pokémon', 'Mercado Livre']);
   assert.strictEqual(links[0].url, 'https://www.tcgplayer.com/product/517045');
   assert.strictEqual(links[1].url, 'https://www.cardmarket.com/en/Pokemon/Products?idProduct=730123');
-  assert.match(links[2].url, /ligapokemon\.com\.br.*card=Charizard%20ex%20199%2F165/);
+  assert.match(links[2].url, /ligapokemon\.com\.br.*card=Charizard\+ex\+199%2F165/);
   assert.match(links[3].url, /mercadolivre\.com\.br\/Charizard-ex-199-165-151$/);
 });
 
@@ -47,13 +47,15 @@ test('!carta mostra preço, de onde veio, a data e os links de compra', async ()
   const respostas = [];
   await handleCommand('!carta charizard ex 199', async (c) => respostas.push(c));
   const txt = respostas[0].caption ?? respostas[0].text;
-  assert.match(txt, /TCGplayer \(mercado\)/);
-  assert.match(txt, /Holo: \$250\.50/);
-  assert.match(txt, /Cardmarket \(tendência\)\*: €210\.40/);
-  assert.match(txt, /atualizados em 30\/11/);
-  assert.match(txt, /Onde ver e comprar/);
-  assert.match(txt, /TCGplayer \(fonte do preço\): https:\/\/www\.tcgplayer\.com\/product\/517045/);
-  assert.match(txt, /Liga Pokémon: https:\/\/www\.ligapokemon\.com\.br/);
+  assert.match(txt, /\*Charizard ex\* · 151 #199\/165/);
+  assert.match(txt, /💵 TCGplayer: Holo \*\$250\.50\*/);
+  assert.match(txt, /💶 Cardmarket: €210\.40/);
+  assert.match(txt, /_Via TCGdex, 30\/11 · carta em inglês, NM_/);
+  assert.match(txt, /🛒 TCGplayer: https:\/\/www\.tcgplayer\.com\/product\/517045/);
+  assert.match(txt, /🇧🇷 Liga: https:\/\/www\.ligapokemon\.com\.br/);
+  assert.match(txt, /➕ Mais lojas: https:\/\/wenderlui\.github\.io\/fichario-tcg\/app\/carta\/sv03\.5-199/);
+  assert.ok(!/Mercado Livre|eBay/.test(txt), 'mensagem curta: as outras lojas ficam no app');
+  assert.ok(txt.split('\n').length <= 9, `no máximo 9 linhas (veio ${txt.split('\n').length})`);
 });
 
 test('TCGdex caiu depois de já ter buscado: responde com o preço guardado', async () => {

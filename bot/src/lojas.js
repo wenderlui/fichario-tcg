@@ -28,7 +28,7 @@ function storeLinks(c, { brasil = true } = {}) {
     },
   ];
   if (brasil) {
-    out.push({ nome: 'Liga Pokémon', fonte: false, detalhe: 'lojas do Brasil', url: `https://www.ligapokemon.com.br/?view=cards/search&card=${e(curto)}` });
+    out.push({ nome: 'Liga Pokémon', fonte: false, detalhe: 'lojas do Brasil', url: `https://www.ligapokemon.com.br/?view=cards/search&card=${e(curto).replace(/%20/g, '+')}` });
     out.push({
       nome: 'Mercado Livre',
       fonte: false,
@@ -39,10 +39,28 @@ function storeLinks(c, { brasil = true } = {}) {
   return out;
 }
 
-/** Bloco de texto para o WhatsApp. */
-function linksTexto(c, opts) {
+const APP_URL = () => (process.env.APP_URL || 'https://wenderlui.github.io/fichario-tcg/app').replace(/\/$/, '');
+
+/**
+ * Bloco curto para o WhatsApp: a loja de onde veio o preço, uma do Brasil e um link do app com
+ * todas as lojas (eBay, PriceCharting, Cardmarket, Mercado Livre…). LINKS_COMPLETOS=1 mostra todas aqui.
+ */
+function linksTexto(c, opts = {}) {
   const links = storeLinks(c, opts);
-  return ['🛒 *Onde ver e comprar*', ...links.map((l) => `• ${l.nome}${l.fonte ? ' (fonte do preço)' : ''}: ${l.url}`)].join('\n');
+  if (/^(1|true|sim)$/i.test(process.env.LINKS_COMPLETOS || '')) {
+    return ['🛒 *Onde comprar*', ...links.map((l) => `• ${l.nome}: ${l.url}`)].join('\n');
+  }
+  const tp = links.find((l) => l.nome === 'TCGplayer');
+  const br = links.find((l) => l.nome === 'Liga Pokémon');
+  const out = [`🛒 TCGplayer: ${tp.url}`];
+  if (br) out.push(`🇧🇷 Liga: ${br.url}`);
+  // A página da carta no app tem todas as lojas; só existe para cartas da TCGdex (id do app).
+  if (!c.fonte) out.push(`➕ Mais lojas: ${APP_URL()}/carta/${encodeURIComponent(c.id)}`);
+  else {
+    const cm = links.find((l) => l.nome === 'Cardmarket');
+    out.push(`🇪🇺 Cardmarket: ${cm.url}`);
+  }
+  return out.join('\n');
 }
 
 module.exports = { storeLinks, linksTexto };

@@ -98,11 +98,12 @@ test('TCGdex com certificado vencido: usa a base reserva (Pokémon TCG API) com 
   const txt = respostas[0].caption ?? respostas[0].text;
   assert.ok(pedidos.some((u) => u.includes('api.pokemontcg.io/v2/cards?q=') && decodeURIComponent(u).includes('name:"charizard ex" number:199')));
   assert.match(txt, /\*Charizard ex\*/);
-  assert.match(txt, /Holo: \$250\.50/);
+  assert.match(txt, /Holo \*\$250\.50\*/);
   assert.match(txt, /€210\.40/);
-  assert.match(txt, /Preços via Pokémon TCG API, atualizados em 01\/12/);
-  assert.match(txt, /TCGplayer \(fonte do preço\): https:\/\/prices\.pokemontcg\.io\/tcgplayer\/sv3pt5-199/);
-  assert.match(txt, /Liga Pokémon: https:\/\/www\.ligapokemon\.com\.br/);
+  assert.match(txt, /_Via Pokémon TCG API, 01\/12/);
+  assert.match(txt, /🛒 TCGplayer: https:\/\/prices\.pokemontcg\.io\/tcgplayer\/sv3pt5-199/);
+  assert.match(txt, /🇧🇷 Liga: https:\/\/www\.ligapokemon\.com\.br/);
+  assert.match(txt, /🇪🇺 Cardmarket: https:\/\/prices\.pokemontcg\.io\/cardmarket\/sv3pt5-199/);
 });
 
 test('TCGdex e reserva fora: avisa que a base não respondeu, com o motivo no erro', async () => {

@@ -169,20 +169,15 @@ const LOJAS_BR = !/^(0|false|nao|não)$/i.test(process.env.LOJAS_BRASIL || '');
 /** Texto bonito para o WhatsApp */
 function cardCaption(c, { links = true } = {}) {
   const lines = [
-    `*${c.name}*`,
-    `${c.setName} · #${c.number}${c.setTotal ? `/${c.setTotal}` : ''}`,
+    `*${c.name}* · ${c.setName} #${c.number}${c.setTotal ? `/${c.setTotal}` : ''}`,
   ];
-  if (c.rarity) lines.push(`Raridade: ${c.rarity}`);
-  if (c.prices.length) {
-    lines.push('', '💵 *TCGplayer (mercado)*');
-    c.prices.forEach((p) => lines.push(`• ${p.variant}: ${usd(p.market)}${p.low != null ? ` (mín. ${usd(p.low)})` : ''}`));
-  } else {
-    lines.push('', '💵 Sem preço no TCGplayer');
-  }
-  if (c.priceEur != null) lines.push(`💶 *Cardmarket (tendência)*: €${c.priceEur.toFixed(2)}`);
+  if (c.rarity) lines.push(`_${c.rarity}_`);
+  const precos = c.prices.map((p) => `${p.variant} *${usd(p.market ?? p.low)}*`);
+  lines.push(precos.length ? `💵 TCGplayer: ${precos.join(' · ')}` : '💵 Sem preço no TCGplayer');
+  if (c.priceEur != null) lines.push(`💶 Cardmarket: €${c.priceEur.toFixed(2)}`);
   const quando = dataCurta(c.updatedAt);
-  lines.push(`_Preços via ${c.fonte || 'TCGdex'}${quando ? `, atualizados em ${quando}` : ''}: carta em inglês, quase nova (NM)._`);
-  if (links) lines.push('', linksTexto(c, { brasil: LOJAS_BR }));
+  lines.push(`_Via ${c.fonte || 'TCGdex'}${quando ? `, ${quando}` : ''} · carta em inglês, NM_`);
+  if (links) lines.push(linksTexto(c, { brasil: LOJAS_BR }));
   return lines.join('\n');
 }
 
