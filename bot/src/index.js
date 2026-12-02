@@ -27,7 +27,7 @@ const { usd } = require('./cards');
 const logger = pino({ level: 'warn' });
 const GROUP_IDS = (process.env.GROUP_IDS || '').split(',').map((s) => s.trim()).filter(Boolean);
 const NOTIFY_GROUP_ID = (process.env.NOTIFY_GROUP_ID || '').trim();
-const SITE_URL = (process.env.SITE_URL || '').replace(/\/$/, '');
+const { APP_URL } = require('./commands');
 const AUTH_DIR = process.env.AUTH_DIR || path.join(__dirname, '..', 'auth');
 const CONVERSA_PRIVADO = process.env.CONVERSA_PRIVADO !== '0'; // conversa no privado com o bot
 
@@ -225,7 +225,7 @@ function startNotifier(sock) {
           r.status === 'pendente'
             ? `🔄 *Novo pedido de troca*\n${r.from.display_name} quer ${wanted} de ${r.to.display_name}${offered}.` +
               (r.message ? `\n💬 “${r.message}”` : '') +
-              (SITE_URL ? `\n\nResponder: ${SITE_URL}/trocas` : '')
+              `\n\nResponder no app: ${APP_URL}/trocas`
             : `🤝 *Troca aceita!*\n${r.to.display_name} aceitou trocar ${wanted} com ${r.from.display_name}${offered}. Agora é só combinar a entrega.`;
         await sock.sendMessage(NOTIFY_GROUP_ID, { text });
         avisados.add(chave);

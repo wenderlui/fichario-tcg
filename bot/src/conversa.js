@@ -5,9 +5,10 @@ const { betaTool } = require('@anthropic-ai/sdk/helpers/beta/json-schema');
 const { client, MODEL, FALLBACK, textOf } = require('./claude');
 const { entender, NAO_ENTENDI } = require('./conversaLivre');
 const { searchCards, usd } = require('./cards');
+const { storeLinks } = require('./lojas');
 const db = require('./db');
 
-const SITE_URL = (process.env.SITE_URL || '').replace(/\/$/, '');
+const APP_URL = (process.env.APP_URL || 'https://wenderlui.github.io/fichario-tcg/app').replace(/\/$/, '');
 const LIMITE_HORA = Number(process.env.CONVERSA_LIMITE_HORA || 20); // por pessoa
 const LIMITE_DIA = Number(process.env.CONVERSA_LIMITE_DIA || 300); // no total, protege o seu crédito
 const MEMORIA_MIN = 30; // o bot lembra a conversa de cada chat por 30 min
@@ -19,14 +20,17 @@ Para preço, raridade e coleção, use buscar_carta: nunca invente preço. Os pr
 Para trocas use quem_tem, cartas_de e galera. Elas mostram o que a galera cadastrou para troca no app ou no site.
 Nomes de carta na busca vão em inglês, como na TCGdex (ex.: "Pikachu", "Charizard ex"). Traduza se a pessoa escrever em português.
 Se não achar, diga isso e sugira como procurar (nome em inglês e número, ex.: "charizard ex 199").
-Se pedirem para personalizar o app (cor, tema, fichário, tela de início, álbuns, meta), explique que cada pessoa personaliza o próprio app em ${(process.env.APP_URL || 'https://wenderlui.github.io/fichario-tcg/app').replace(/\/$/, '')}/personalizar (ou Perfil › Personalizar com IA), que o app mostra a mudança antes de aplicar e dá para desfazer; você não muda o app de ninguém.
-Para cadastrar cartas, pedir ou aceitar trocas, mande a pessoa para o app ou o site${SITE_URL ? ` (${SITE_URL})` : ''}: pela conversa você só consulta.
-Os comandos com ! continuam funcionando (!carta, !quemtem, !troca, !galera, !site, !ajuda) e foto com a legenda !carta identifica a carta.
+Se pedirem para personalizar o app (cor, tema, fichário, tela de início, álbuns, meta), explique que cada pessoa personaliza o próprio app em ${APP_URL}/personalizar (ou Perfil › Personalizar com IA), que o app mostra a mudança antes de aplicar e dá para desfazer; você não muda o app de ninguém.
+Para cadastrar cartas, pedir ou aceitar trocas, mande a pessoa para o app (${APP_URL}/trocas): pela conversa você só consulta.
+Quando falar de preço, diga de onde veio (TCGplayer em US$, Cardmarket em €) e mande os links de compra da carta (campo links_compra), um por linha.
+Os comandos com ! continuam funcionando (!carta, !quemtem, !troca, !galera, !app, !ajuda) e foto com a legenda !carta identifica a carta.
 Se a pergunta não tiver nada a ver com cartas, Pokémon ou o grupo, responda numa frase e volte ao assunto.`;
 
-const cardLine = (c) =>
+// Links só da primeira carta, para não gastar crédito à toa com texto que o Claude não vai usar.
+const cardLine = (c, i) =>
   ({ nome: c.name, numero: c.number, colecao: c.setName, total_da_colecao: c.setTotal, raridade: c.rarity, preco_usd: c.priceUsd, preco_eur: c.priceEur,
-    variantes: c.prices.map((p) => `${p.variant}: ${usd(p.market ?? p.low)}`) });
+    variantes: c.prices.map((p) => `${p.variant}: ${usd(p.market ?? p.low)}`),
+    ...(i === 0 ? { links_compra: storeLinks(c).map((l) => `${l.nome}: ${l.url}`) } : {}) });
 
 const tools = [
   betaTool({

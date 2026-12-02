@@ -1,19 +1,19 @@
 # Bot do WhatsApp
 
-O "plus" do Fichário: fica no grupo dos amigos, responde preço e "quem tem", e avisa quando chega ou é aceito um pedido de troca feito no app ou no site.
+O "plus" do Fichário: fica no grupo dos amigos, responde preço e "quem tem", e avisa quando chega ou é aceito um pedido de troca feito no app.
 Lê o mesmo banco (veja [`../supabase`](../supabase)) com a chave `service_role`, que fica **só** no `.env` deste bot.
 
 ## Comandos
 
 | Comando | O que faz |
 |---|---|
-| `!carta charizard ex 199` | Preço, raridade e foto da carta |
+| `!carta charizard ex 199` | Preço (com a fonte e a data), raridade, foto e links de compra: TCGplayer, Cardmarket, Liga Pokémon e Mercado Livre |
 | Foto com legenda `!carta` | Identifica a carta pela foto (Claude) e mostra o preço |
 | Responder uma foto com `!carta` | Mesma coisa, para fotos já enviadas |
 | `!troca wender` | Lista as cartas de troca de alguém |
 | `!quemtem pikachu` | Quem tem essa carta para trocar |
 | `!galera` | Quem está cadastrado |
-| `!site` | Link do site |
+| `!app` (ou `!site`) | Link do app, onde ficam as trocas |
 | `!grupo` | Mostra o id do grupo (para configurar) |
 | `!personalizar` | Explica que a personalização é no app (cor, fichário, tela de início) e manda o link |
 | `!status` | Mostra se o bot, a base de cartas (TCGdex) e o banco estão funcionando |
@@ -41,10 +41,10 @@ Além dos comandos com `!`, dá para conversar:
 - **No grupo:** comece com "bot" ou "fichário", marque o bot com @ ou responda uma mensagem dele. Ex.: _bot, quanto vale um charizard ex 199?_ ou _bot, alguém tem pikachu pra trocar?_
 - **No privado:** é só mandar a mensagem ou a foto da carta.
 
-**Modo grátis (sem chave do Claude):** o bot entende as perguntas mais comuns por palavras-chave e responde com os mesmos dados dos comandos: _quanto vale…_, _alguém tem…_, _cartas da ana_, _quem está cadastrado_, _link do site_. Pergunta fora disso recebe a lista de exemplos. Foto precisa do Claude.
+**Modo grátis (sem chave do Claude):** o bot entende as perguntas mais comuns por palavras-chave e responde com os mesmos dados dos comandos: _quanto vale…_, _alguém tem…_, _cartas da ana_, _quem está cadastrado_, _link do app_. Pergunta fora disso recebe a lista de exemplos. Foto precisa do Claude.
 **Com a chave do Claude:** a conversa fica livre, ele entende qualquer jeito de perguntar e identifica a carta pela foto. Se o Claude falhar (sem crédito, fora do ar), o bot volta sozinho para o modo grátis.
 
-O Claude usa ferramentas que só **leem** dados: a busca de cartas na TCGdex e as consultas de troca (quem tem, cartas de alguém, galera). Pela conversa o bot não cadastra, não pede e não aceita trocas: isso é no app ou no site.
+O Claude usa ferramentas que só **leem** dados: a busca de cartas na TCGdex e as consultas de troca (quem tem, cartas de alguém, galera). Pela conversa o bot não cadastra, não pede e não aceita trocas: isso é no app.
 Para proteger o seu crédito, cada pessoa tem um limite por hora (`CONVERSA_LIMITE_HORA`) e o bot tem um limite por dia (`CONVERSA_LIMITE_DIA`). 
 
 ## Como configurar no Windows (no seu PC)

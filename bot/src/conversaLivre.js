@@ -1,5 +1,5 @@
 // Conversa grátis, sem IA: entende as perguntas mais comuns por palavras-chave e
-// transforma num comando (!carta, !quemtem, !troca, !galera, !site).
+// transforma num comando (!carta, !quemtem, !troca, !galera, !app).
 // É usada quando não há chave do Claude, ou quando o Claude falha (sem crédito, fora do ar).
 
 const semAcento = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -45,8 +45,8 @@ function entender(texto) {
   }
   // Pedido para personalizar o app (cor, tema, fichário, tela de início…): o bot explica onde fazer
   if (/\b(personaliz\w*|tema|layout|fonte|papel de parede|modo escuro|cor d[oa] app|cores? d[oa]|mud(a|e|ar) (a )?cor|deix(a|e) (o app |tudo )?(azul|vermelho|verde|amarelo|roxo|rosa|preto|escuro|claro)|fichario (3|4) ?x ?(3|4)|tela de inicio)\b/.test(t)) return '!personalizar';
-  // Link do site ou do app
-  if (/\b(site|link|app|aplicativo|baixar)\b/.test(t)) return '!site';
+  // Link do app (o antigo "site" também cai aqui)
+  if (/\b(site|link|app|aplicativo|baixar)\b/.test(t)) return '!app';
   // Ajuda
   if (/^(oi|ola|eai|e ai|opa|bom dia|boa tarde|boa noite|ajuda|help|comandos|o que voce faz|como funciona)\b/.test(t)) return '!ajuda';
   return null;
