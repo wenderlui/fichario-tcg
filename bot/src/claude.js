@@ -9,10 +9,14 @@ const hasClaude = KEY.startsWith('sk-ant-') && !KEY.includes('...') && KEY.lengt
 // antes do limite de 1 min por mensagem.
 const client = hasClaude ? new Anthropic({ apiKey: KEY, timeout: Number(process.env.CLAUDE_TIMEOUT_MS || 20000), maxRetries: 1 }) : null;
 const MODEL = process.env.CLAUDE_MODEL || 'claude-opus-5-5';
+// Ler a carta na foto é simples: o Haiku faz isso por uma fração do preço do Opus.
+const VISION_MODEL = process.env.CLAUDE_VISION_MODEL || 'claude-haiku-5-5';
 
 // Se o modelo principal recusar um pedido, a API tenta de novo em outro modelo na mesma chamada.
+// O Haiku não tem esse modelo reserva: para ele não mandamos nada.
 const FALLBACK = { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' };
+const fallbackFor = (model) => (String(model).startsWith('claude-haiku') ? {} : FALLBACK);
 
 const textOf = (msg) => msg.content.filter((b) => b.type === 'text').map((b) => b.text).join('').trim();
 
-module.exports = { client, hasClaude, MODEL, FALLBACK, textOf, Anthropic };
+module.exports = { client, hasClaude, MODEL, VISION_MODEL, FALLBACK, fallbackFor, textOf, Anthropic };

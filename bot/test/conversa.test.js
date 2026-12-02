@@ -95,3 +95,16 @@ test('Claude travado: o bot não fica esperando, responde no modo grátis', asyn
   assert.deepStrictEqual(r, { comando: '!personalizar' });
   assert.ok(Date.now() - inicio < 10000, 'demorou ' + (Date.now() - inicio) + ' ms');
 });
+
+test('foto de carta vai para o Haiku (mais barato), sem modelo reserva', async () => {
+  const { identifyCard } = require('../src/vision');
+  const lida = { found: true, name: 'Pikachu', number: '25', set_total: '102', set_hint: null, language: 'EN' };
+  respostas = [{ stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(lida) }] }];
+  const r = await identifyCard(Buffer.from('foto'), 'image/jpeg');
+  assert.deepStrictEqual(r, lida);
+  const p = pedidos.at(-1);
+  assert.strictEqual(p.corpo.model, 'claude-haiku-5-5');
+  assert.strictEqual(p.corpo.fallbacks, undefined);
+  assert.doesNotMatch(p.beta || '', /server-side-fallback/);
+  assert.strictEqual(p.corpo.messages[0].content[0].type, 'image');
+});

@@ -1,5 +1,5 @@
 // Identifica uma carta Pokémon a partir de uma foto, usando o Claude.
-const { client, MODEL, FALLBACK, textOf } = require('./claude');
+const { client, VISION_MODEL, fallbackFor, textOf } = require('./claude');
 
 const PROMPT = `Esta é uma foto de uma carta de Pokémon TCG. Identifique a carta.
 - name: nome oficial em INGLÊS como aparece na base TCGdex (ex.: "Charizard ex"). Se a carta estiver em português, japonês ou outro idioma, traduza para o nome oficial em inglês.
@@ -27,10 +27,10 @@ async function identifyCard(buffer, mimetype = 'image/jpeg') {
   if (!client) return { found: false };
   const media = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(mimetype) ? mimetype : 'image/jpeg';
   const res = await client.beta.messages.create({
-    model: MODEL,
+    model: VISION_MODEL,
     // O modelo pensa antes de responder e o pensamento conta aqui: com pouco espaço a resposta era cortada.
     max_tokens: 4000,
-    ...FALLBACK,
+    ...fallbackFor(VISION_MODEL),
     output_config: { effort: 'medium', format: { type: 'json_schema', schema: SCHEMA } },
     messages: [
       {
