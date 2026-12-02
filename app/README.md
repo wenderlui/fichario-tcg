@@ -42,13 +42,20 @@ Sem Supabase configurado (testes locais), o app funciona inteiro no aparelho.
 - **Galera**: busca “quem tem” a carta, cartas da galera que estão na sua lista de desejos, e o perfil de cada amigo.
 - **Pedidos**: os que você recebeu (aceitar ou recusar) e os que enviou (cancelar). Depois de aceita, o botão “Combinar no WhatsApp” abre a conversa.
 - **Minhas**: suas cartas para troca, as repetidas que ainda dá para pôr, e o seu WhatsApp.
-- **Bot do WhatsApp (plus)**: os comandos do grupo, para copiar. Pedidos feitos pelo app aparecem no site, e o bot avisa no grupo como sempre.
+- **Bot do WhatsApp (plus)**: os comandos do grupo, para copiar. O bot avisa no grupo os pedidos feitos pelo app.
+
+As trocas são todas pelo app, direto no Supabase: não precisa do site da Vercel. Pedidos esperando resposta aparecem como número na aba Trocas (confere ao abrir e a cada 2 minutos), e o botão **Convidar amigos** manda o link do app e do seu perfil.
+
+## Aparência e plano B
+
+- **Perfil › Aparência**: Automático (segue o celular), Claro ou Escuro. Fica salvo no aparelho, vale até sem conta.
+- **Sem internet ou TCGdex fora do ar**: o app guarda no aparelho as últimas respostas da TCGdex (até 120, por 30 dias) e mostra a versão salva com o aviso “mostrando os preços salvos em …”. Cada busca tem tempo-limite de 12 s e tenta de novo 3 vezes (`src/core/offlineCache.ts`, `src/core/tcgdex.ts`).
 
 ## Testes
 
-- `npm test`: regras do app (coleção, preços, personalização, trocas).
+- `npm test`: regras do app (coleção, preços, personalização, trocas) e a redundância (`test/redundancia.test.ts`: TCGdex fora, rede travada, aparelho cheio).
 - `npm run typecheck` e `npm run lint`.
-- `npm run e2e`: no navegador, contra um Supabase falso: troca inteira, nuvem fora do ar sem perder cartas, personalização (pedidos estranhos, desfazer, Claude travado) e o modo sem conta (só consulta).
+- `npm run e2e`: no navegador, contra um Supabase falso: troca inteira (com o número de pedidos na aba), nuvem fora do ar sem perder cartas, personalização (pedidos estranhos, desfazer, Claude travado), o modo sem conta (só consulta) e o modo escuro com a TCGdex fora do ar (`e2e/tema.js`).
 - `npm run e2e:album`: álbum, preços, personalização e scan com a TCGdex de verdade (precisa de internet).
 
 ## Pastas

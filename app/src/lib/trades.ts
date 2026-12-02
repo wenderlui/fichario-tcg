@@ -82,6 +82,14 @@ export async function setStatus(id: number, status: Status): Promise<string | nu
   return error.message && error.code === '42501' ? error.message : 'Não consegui mudar o pedido agora. Confira a internet e tente de novo.';
 }
 
+/** Quantos pedidos recebidos esperam minha resposta (só conta, não baixa os pedidos). */
+export async function pendingCount(me: string): Promise<number | null> {
+  if (!supabase) return null;
+  const { count, error } = await supabase.from('trade_requests').select('id', { count: 'exact', head: true })
+    .eq('to_user', me).eq('status', 'pendente');
+  return error ? null : count ?? 0;
+}
+
 export async function myWhatsapp(me: string): Promise<string | null> {
   if (!supabase) return null;
   const { data } = await supabase.from('profiles').select('whatsapp').eq('id', me).maybeSingle();

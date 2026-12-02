@@ -146,7 +146,7 @@ export default function CardSheet() {
         {owned && account && card.verified && (
           <Button kind="ghost" icon="swap-horizontal" busy={trading} title="Pôr para troca" onPress={async () => {
             setTrading(true); const err = await putForTrade(card, set2, draft); setTrading(false);
-            show(err ?? 'Carta para troca. A galera já pode pedir pelo app, pelo site e pelo bot.');
+            show(err ?? 'Carta para troca. A galera já pode pedir pelo app e ver pelo bot.');
           }} />
         )}
       </View>

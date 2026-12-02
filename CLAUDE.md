@@ -9,12 +9,13 @@ Responda e escreva textos de interface em **português do Brasil**.
 - `app/` — app Expo SDK 58 (web, iOS e Android), expo-router em `src/app/`. Abas: Álbum, Preços, Escanear, Trocas, Perfil. A lógica pura fica em `src/core/` (com testes em `test/`, vitest); o banco e o login em `src/lib/` (`store.tsx`, `trades.ts`). A coleção vai para a tabela `fichario_state`; as trocas usam `trade_cards` e `trade_requests`, iguais ao site.
 - `docs/` — GitHub Pages: `index.html` (início), `app/` (build web do app, gerado — veja `app/README.md`), `prototipos/`.
 - `legado/ios-swiftui/` — primeira versão, só iPhone (SwiftUI + Firebase). Guardada como referência; o app principal é o `app/`.
-- `bot/` — Node 20+, CommonJS, Baileys (`@whiskeysockets/baileys` 6.x). `src/index.js` (conexão e mensagens), `src/commands.js` (comandos), `src/cards.js` (TCGdex), `src/vision.js` (Claude identifica carta por foto), `src/conversa.js` (conversa normal: Claude com ferramentas só de leitura), `src/chamada.js` (quando o bot é chamado no grupo), `src/conversaLivre.js` (modo grátis por palavras-chave), `src/seguranca.js` (tempo-limite, anti-spam, sugestão de comando, mensagens de erro), `src/db.js` (Supabase com service_role). Testes: `npm test` (node:test, API do Claude falsa). No Windows: `iniciar-bot.bat`.
+- `bot/` — Node 20+, CommonJS, Baileys (`@whiskeysockets/baileys` 6.x). `src/index.js` (conexão e mensagens), `src/commands.js` (comandos), `src/cards.js` (TCGdex, com cache e plano B), `src/lojas.js` (links de compra do `!carta`, iguais ao `storeLinks` do app), `src/vision.js` (Claude identifica carta por foto), `src/conversa.js` (conversa normal: Claude com ferramentas só de leitura), `src/chamada.js` (quando o bot é chamado no grupo), `src/conversaLivre.js` (modo grátis por palavras-chave), `src/seguranca.js` (tempo-limite, anti-spam, sugestão de comando, mensagens de erro), `src/db.js` (Supabase com service_role). Testes: `npm test` (node:test, API do Claude falsa). No Windows: `iniciar-bot.bat`.
 
 ## Fonte de cartas
 TCGdex `https://api.tcgdex.net/v2/en`: `GET /cards?name=` (lista resumida) e `GET /cards/{id}` (detalhe com `pricing.tcgplayer` em USD e `pricing.cardmarket` em EUR). Imagens: `{image}/high.webp` (site) ou `{image}/high.png` (bot).
 A lógica de busca está duplicada em `web/lib/tcgdex.ts`, `bot/src/cards.js` e `app/src/core/tcgdex.ts` — ao mudar uma, mude as outras.
-Os comandos do bot aparecem também na tela `app/src/app/bot.tsx`: ao mudar um comando em `bot/src/commands.js`, atualize essa lista.
+Os comandos do bot aparecem também na tela `app/src/app/bot.tsx`: ao mudar um comando em `bot/src/commands.js`, atualize essa lista. Os links de compra estão em `app/src/core/pricing.ts` (`storeLinks`) e `bot/src/lojas.js`: ao mudar um, mude o outro.
+As trocas são todas pelo app (Supabase direto); o bot manda para `APP_URL`, e o site `web/` é opcional.
 
 ## Comandos úteis
 - Site: `cd web && npm run dev` / `npm run build`

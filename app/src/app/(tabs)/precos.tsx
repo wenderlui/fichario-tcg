@@ -28,6 +28,7 @@ export default function Prices() {
       const r = await tcg.search(t, 12);
       for (const x of r) remember(x.card, x.set);
       setResults(r);
+      if (tcg.stale && r.length) setMsg(`Sem conexão com a TCGdex agora: mostrando os preços salvos em ${new Date(tcg.stale.at).toLocaleDateString('pt-BR')}.`);
       if (!r.length) setMsg(`Não achei cartas com “${t}”. Use o nome em inglês (ex.: Charizard, Pikachu).`);
     } catch { setResults([]); setMsg('Não consegui buscar agora. Confira a internet e tente de novo.'); }
     setBusy(false);
