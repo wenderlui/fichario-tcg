@@ -58,20 +58,51 @@ async function noCarro(fn) {
   }
 }
 
-/** Cabeçalhos do Bluelink EUA. Além dos da biblioteca, manda os nomes que o app e o
- *  hyundai_kia_connect_api (Home Assistant) usam (accessToken, blueLinkServicePin), porque o
- *  vehicleStatus respondeu vazio só com os da biblioteca. */
+/** Cabeçalhos do Bluelink EUA iguais aos do hyundai_kia_connect_api (Home Assistant), que funciona hoje.
+ *  Os da biblioteca bluelinky fazem o vehicleStatus responder 400 vazio. Não misturamos os dois:
+ *  nomes repetidos com letra diferente (bluelinkservicepin e blueLinkServicePin) também dão 400. */
+const HOST = 'api.telematics.hyundaiusa.com';
 async function cabecalhos(carro) {
   await carro.controller.refreshAccessToken();
-  const token = carro.controller.session.accessToken;
-  return { ...carro.getDefaultHeaders(), access_token: token, accessToken: token, blueLinkServicePin: env().pin, 'APPCLOUD-VIN': carro.vin() };
+  const vc = carro.vehicleConfig || {};
+  return {
+    'content-type': 'application/json;charset=UTF-8',
+    accept: 'application/json, text/plain, */*',
+    'accept-language': 'en-US,en;q=0.9',
+    'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/75.0.3770.142 Safari/537.36',
+    host: HOST,
+    origin: `https://${HOST}`,
+    referer: `https://${HOST}/login`,
+    from: 'SPA',
+    to: 'ISS',
+    language: '0',
+    offset: String(Math.trunc(-new Date().getTimezoneOffset() / 60)),
+    refresh: 'false',
+    encryptFlag: 'false',
+    brandIndicator: vc.brandIndicator || 'H',
+    client_id: carro.controller.environment?.clientId || 'm66129Bb-em93-SPAHYN-bZ91-am4540zp19920',
+    clientSecret: carro.controller.environment?.clientSecret || 'v558o935-6nne-423i-baa8',
+    username: env().username,
+    accessToken: carro.controller.session.accessToken,
+    blueLinkServicePin: env().pin,
+    registrationId: vc.regId,
+    gen: String(vc.generation ?? ''),
+    vin: carro.vin(),
+    'APPCLOUD-VIN': carro.vin(),
+  };
 }
 
 const detalhe = (r) => { let j = {}; try { j = JSON.parse(r.body); } catch {} return j.errorMessage || j.errorSubMessage || j.message || ''; };
 
+/** Pedido direto (sem a biblioteca, que junta "//" no endereço). Devolve { statusCode, body }. */
+let enviar = async (caminho, { method, headers, body }) => {
+  const r = await fetch(`https://${HOST}${caminho}`, { method, headers, body, signal: AbortSignal.timeout(25000) });
+  return { statusCode: r.status, body: await r.text() };
+};
+
 /** GET direto na API do Bluelink, com o motivo no console se falhar. */
 async function ler(carro, caminho, headers = {}) {
-  const r = await carro._request(caminho, { method: 'GET', headers: { ...(await cabecalhos(carro)), ...headers } });
+  const r = await enviar(caminho, { method: 'GET', headers: { ...(await cabecalhos(carro)), ...headers } });
   if (r.statusCode === 200 && r.body) { try { return JSON.parse(r.body); } catch {} }
   console.error(`Bluelink recusou ${caminho} (${r.statusCode}):`, String(r.body || '(vazio)').slice(0, 300));
   throw new CasaErro(`🚗 O Bluelink não mandou o status (${r.statusCode})${detalhe(r) ? `: ${detalhe(r)}` : ''}. Tenta *!carro atualizar* daqui a pouco.`);
@@ -86,7 +117,7 @@ async function pedido(carro, caminho, { headers = {}, corpo }) {
   ];
   let ultimo = null;
   for (const t of tentativas) {
-    const r = await carro._request(caminho, { method: 'POST', headers: { ...(await cabecalhos(carro)), 'Content-Type': t.tipo, ...headers }, body: t.body });
+    const r = await enviar(caminho, { method: 'POST', headers: { ...(await cabecalhos(carro)), 'content-type': t.tipo, ...headers }, body: t.body });
     if (r.statusCode === 200) { try { return JSON.parse(r.body); } catch { return {}; } }
     ultimo = r;
     console.error(`Bluelink recusou ${caminho} (${r.statusCode}, ${t.tipo}):`, String(r.body || '(vazio)').slice(0, 300));
@@ -147,7 +178,7 @@ const NOMES = { frontLeft: 'motorista', frontRight: 'passageiro', backLeft: 'tra
 
 /** `fresco` = acorda o carro e pede o estado agora (gasta bateria; a Hyundai limita quantas vezes por dia). */
 async function status(fresco = false) {
-  const v = await noCarro(async (carro) => (await ler(carro, '/ac/v2/rcs/rvs/vehicleStatus', { REFRESH: String(fresco) }))?.vehicleStatus || {});
+  const v = await noCarro(async (carro) => (await ler(carro, '/ac/v2/rcs/rvs/vehicleStatus', { refresh: String(fresco) }))?.vehicleStatus || {});
   const odometro = await obterCarro().then((carro) => carro.odometer()).then((o) => o?.value).catch(() => null); // opcional: se falhar, mostra o resto
   return formatarStatus(v, { odometro }) +
     (fresco ? '' : '\n\n_Para pedir o estado agora ao carro: *!carro atualizar*_') +
@@ -222,4 +253,4 @@ async function mandar(arg, { pessoa = 'eu' } = {}) {
 /** Tem confirmação esperando dessa pessoa? (para um "sim" falado ou escrito virar "!carro sim") */
 const esperando = (pessoa) => { const p = pendentes.get(pessoa); return Boolean(p && Date.now() <= p.ate); };
 
-module.exports = { mandar, configurado, esperando, temperatura, formatarStatus, _trocarBiblioteca: (fn) => { criar = fn; carroCache = null; } };
+module.exports = { mandar, configurado, esperando, temperatura, formatarStatus, _trocarBiblioteca: (fn) => { criar = fn; carroCache = null; }, _trocarEnvio: (fn) => { enviar = fn; } };

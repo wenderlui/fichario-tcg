@@ -21,9 +21,10 @@ const falso = {
   odometer: async () => ({ value: 10000 }),
   getDefaultHeaders: () => ({ vin: 'KM8TEST' }),
   controller: { refreshAccessToken: async () => {}, session: { accessToken: 'tok' } },
+  vehicleConfig: { regId: 'R1', generation: '2', brandIndicator: 'H' },
   _request: async (caminho, opcoes) => {
     feitos.push(['request', caminho, opcoes]);
-    if (recusarJson && opcoes.headers['Content-Type'] === 'application/json') return { statusCode: 400, body: '{"errorMessage":"bad"}' };
+    if (recusarJson && opcoes.headers['content-type'] === 'application/json') return { statusCode: 400, body: '{"errorMessage":"bad"}' };
     if (caminho.endsWith('vehicleStatus')) return statusVazio ? { statusCode: 400, body: '' } : { statusCode: 200, body: JSON.stringify({ vehicleStatus: STATUS }) };
     return { statusCode: 200, body: '{}' };
   },
@@ -36,6 +37,7 @@ const STATUS = {
   tirePressure: { tirePressureFrontLeft: 35, tirePressureFrontRight: 35, tirePressureRearLeft: 34, tirePressureRearRight: 34 },
   tirePressureLamp: { tirePressureWarningLampAll: 0 },
 };
+carro._trocarEnvio((caminho, opcoes) => falso._request(caminho, opcoes));
 carro._trocarBiblioteca(() => { const e = new EventEmitter(); setImmediate(() => e.emit('ready', [falso])); return e; });
 
 test('ligar e destravar só com confirmação da mesma pessoa', async () => {
@@ -71,11 +73,12 @@ test('status completo e atualizar', async () => {
   for (const r of [/Motor: 🟢 \*ligado\*/, /Destravado/, /Ar: 🟢 ligado em 22 °C/, /Porta aberta: motorista/, /Combustível: 40%/, /Autonomia: 402 km \(250 mi\)/,
     /Hodômetro: 16\.090 km/, /Bateria 12 V: 88%/, /Pneus \(psi\): 35 \/ 35 \/ 34 \/ 34/, /!carro atualizar/]) assert.match(txt, r);
   const ultimoStatus = () => feitos.filter((f) => f[1] === '/ac/v2/rcs/rvs/vehicleStatus').at(-1)[2].headers;
-  assert.strictEqual(ultimoStatus().REFRESH, 'false');
+  assert.strictEqual(ultimoStatus().refresh, 'false');
+  assert.ok(!('bluelinkservicepin' in ultimoStatus()), 'sem PIN repetido');
   assert.strictEqual(ultimoStatus().accessToken, 'tok');
   assert.strictEqual(ultimoStatus().blueLinkServicePin, '1234');
   await carro.mandar('atualizar');
-  assert.strictEqual(ultimoStatus().REFRESH, 'true');
+  assert.strictEqual(ultimoStatus().refresh, 'true');
   statusVazio = true;
   await assert.rejects(carro.mandar(''), /não mandou o status \(400\)/);
   statusVazio = false;
