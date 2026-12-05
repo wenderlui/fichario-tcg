@@ -8,10 +8,10 @@ function botIds(sock) {
 function contextOf(m) {
   return m.extendedTextMessage?.contextInfo || m.imageMessage?.contextInfo || m.audioMessage?.contextInfo || null;
 }
-// Nomes que chamam o bot no começo da frase. BOT_NOMES no .env troca a lista (separada por vírgula).
+// Nomes que chamam o bot no começo da frase (os das IAs do Tony Stark). BOT_NOMES no .env troca a lista (separada por vírgula).
 const semAcento = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 function nomes() {
-  const lista = String(process.env.BOT_NOMES || 'bot, fichario, sexta feira, sexta-feira, sexta')
+  const lista = String(process.env.BOT_NOMES || 'bot, fichario, visao, jarvis, sexta feira, sexta-feira, sexta, friday, karen, edith')
     .split(',').map((n) => semAcento(n).trim().toLowerCase()).filter(Boolean)
     .sort((a, b) => b.length - a.length) // "sexta feira" antes de "sexta"
     .map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[\s-]+/g, '[\\s-]+'));

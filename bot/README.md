@@ -43,6 +43,7 @@ Os comandos também aparecem no app, na tela "Bot do WhatsApp" (`app/src/app/bot
 - **Entender:** o texto do áudio segue o mesmo caminho da conversa: com a chave do Claude ele entende tudo; sem ela, o modo grátis por palavras-chave.
 - **Falar:** a resposta também vai como mensagem de voz, com a voz neural do Microsoft Edge (grátis, sem chave). O `ffmpeg-static`, instalado junto, converte para o formato de voz do WhatsApp; sem ele, vai um arquivo MP3. `VOZ_RESPONDER=0` desliga.
 - **No grupo** o bot só escuta áudio que **responde uma mensagem dele** (`VOZ_GRUPO=responder`), para não mandar os áudios da galera para fora. Com `VOZ_GRUPO=todos` ele ouve todos e responde quando o áudio começa com o nome do bot ("bot", "fichário" ou "Sexta").
+- **Nome e voz:** o bot se apresenta como `BOT_NOME` (padrão "Visão") e chama cada pessoa pelo nome de `PESSOAS_NOMES` (número=nome). A voz padrão é grave, calma e com eco (`VOZ_NOME`, `VOZ_VELOCIDADE`, `VOZ_TOM`, `VOZ_EFEITO`; `VOZ_EFEITO=0` tira o eco).
 - Testar: `npm run teste -- --voz "!lorcana elsa 207"` grava `teste-voz.ogg`. `npm run teste -- --ouvir audio.ogg` transcreve um áudio.
 
 ## Lorcana
@@ -52,7 +53,7 @@ Os comandos também aparecem no app, na tela "Bot do WhatsApp" (`app/src/app/bot
 ## Conversa normal (com o Claude)
 
 Além dos comandos com `!`, dá para conversar:
-- **No grupo:** comece com "bot", "fichário", "Sexta" ou "Sexta-feira" (outros nomes em `BOT_NOMES` no .env), marque o bot com @ ou responda uma mensagem dele. Ex.: _bot, quanto vale um charizard ex 199?_ ou _bot, alguém tem pikachu pra trocar?_
+- **No grupo:** comece com o nome do bot: "Visão", "Jarvis", "Sexta-feira", "Karen", "Edith", "bot" ou "fichário" (lista em `BOT_NOMES` no .env), marque o bot com @ ou responda uma mensagem dele. Ex.: _bot, quanto vale um charizard ex 199?_ ou _bot, alguém tem pikachu pra trocar?_
 - **No privado:** é só mandar a mensagem ou a foto da carta.
 
 **Modo grátis (sem chave do Claude):** o bot entende as perguntas mais comuns por palavras-chave e responde com os mesmos dados dos comandos: _quanto vale…_, _alguém tem…_, _cartas da ana_, _quem está cadastrado_, _link do app_. Pergunta fora disso recebe a lista de exemplos. Foto precisa do Claude.
