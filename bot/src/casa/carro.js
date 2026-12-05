@@ -188,6 +188,39 @@ function formatarStatus(v = {}, { odometro } = {}) {
 const NOMES = { frontLeft: 'motorista', frontRight: 'passageiro', backLeft: 'traseira esquerda', backRight: 'traseira direita' };
 
 /** `fresco` = acorda o carro e pede o estado agora (gasta bateria; a Hyundai limita quantas vezes por dia). */
+/**
+ * Onde está o carro. Igual ao Home Assistant: GET rcs/rfc/findMyCar; se falhar (ou passar do limite
+ * da Hyundai, HT_534), usa a última posição que veio no status (vehicleStatus.vehicleLocation).
+ */
+async function localizacao() {
+  const coordDe = (o) => {
+    const c = o?.coord || o?.vehicleLocation?.coord;
+    const lat = Number(c?.lat), lon = Number(c?.lon);
+    return Number.isFinite(lat) && Number.isFinite(lon) && (lat || lon) ? { latitude: lat, longitude: lon } : null;
+  };
+  return noCarro(async (carro) => {
+    const r = await enviar('/ac/v2/rcs/rfc/findMyCar', { method: 'GET', headers: await cabecalhos(carro), ms: 30000 }).catch(() => null);
+    let j = null;
+    try { j = r?.body ? JSON.parse(r.body) : null; } catch {}
+    const agora = coordDe(j);
+    if (agora) return agora;
+    if (r) console.error(`Bluelink findMyCar (${r.statusCode}):`, String(r.body || '(vazio)').slice(0, 300));
+    // Plano B: a última posição guardada no status
+    const st = await enviar('/ac/v2/rcs/rvs/vehicleStatus', { method: 'GET', headers: { ...(await cabecalhos(carro)), refresh: 'false' }, ms: 25000 }).catch(() => null);
+    let v = null;
+    try { v = st?.body ? JSON.parse(st.body)?.vehicleStatus : null; } catch {}
+    const antes = coordDe(v);
+    if (antes) {
+      const t = v?.vehicleLocation?.time || v?.dateTime;
+      const d = t ? new Date(t) : null;
+      return { ...antes, quando: d && !Number.isNaN(+d) ? d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'antes' };
+    }
+    if (/HT_534/.test(String(r?.body))) throw new CasaErro('🚗 A Hyundai limita quantas vezes por dia dá para pedir a localização, e o limite de hoje acabou. Tenta mais tarde.');
+    if (ocupado(r || {})) throw new CasaErro(MSG_OCUPADO);
+    throw new CasaErro('🚗 O Bluelink não mandou a localização agora. Tenta de novo em alguns minutos.');
+  });
+}
+
 async function status(fresco = false) {
   // Pedir ao carro agora (fresco) pode levar mais de 1 minuto: o carro precisa acordar.
   const v = await noCarro(async (carro) => (await ler(carro, '/ac/v2/rcs/rvs/vehicleStatus', { refresh: String(fresco) }, fresco ? 150000 : 25000))?.vehicleStatus || {});
@@ -216,7 +249,8 @@ let atualizando = false;
 
 async function mandar(arg, { pessoa = 'eu', reply } = {}) {
   const t = semAcento(arg);
-  if (!t || /^(status|estado|como esta|info|tudo)$/.test(t)) return status(false);
+  const ACAO = /\b(liga|ligar|ligue|desliga|desligar|desligue|trava|travar|tranca|trancar|destrava|destravar|abre|abrir|fecha|fechar|buzina|buzinar|pisca|piscar|onde|cade|localiza|localizacao|atualiza|atualizar|esquenta|esfria)\b/;
+  if (!t || (/\b(status|estatus|estado|como esta|como ta|info|informacoes|situacao|tudo)\b/.test(t) && !ACAO.test(t))) return status(false);
   if (/\b(atualiza|atualizar|ao vivo)\b/.test(t) && !/\b(liga|ligar|destrava|onde)/.test(t)) {
     if (!reply) return status(true);
     if (atualizando) return '🚗 ⏳ Já pedi o estado ao carro. Assim que ele responder eu te mando.';
@@ -264,12 +298,12 @@ async function mandar(arg, { pessoa = 'eu', reply } = {}) {
     return `🚗 ⚠️ Vou *ligar o carro* com o ar em ${c} °C. Para confirmar, responda *sim* em até 1 minuto.`;
   }
   if (/\b(onde|localiza|localizacao|cade|mapa)\b/.test(t)) {
-    const l = await noCarro((carro) => carro.location());
+    const l = await localizacao();
     const link = `https://maps.google.com/?q=${l.latitude},${l.longitude}`;
     // Localização de verdade do WhatsApp (abre no mapa do celular) e o link, para quem ouve por áudio
     return [
       { location: { degreesLatitude: Number(l.latitude), degreesLongitude: Number(l.longitude), name: 'Carro', address: link } },
-      { text: `🚗 📍 O carro está aqui: ${link}` },
+      { text: `🚗 📍 O carro está aqui${l.quando ? ` (posição de ${l.quando})` : ''}: ${link}` },
     ];
   }
   return '🚗 Não entendi. ' + 'Ex.: *!carro*, *!carro atualizar*, *!carro ligar 20 graus*, *!carro desligar*, *!carro travar*, *!carro destravar*, *!carro buzina*, *!carro piscar*, *!carro onde*';

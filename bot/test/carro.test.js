@@ -10,6 +10,7 @@ const casa = require('../src/casa');
 const feitos = [];
 let recusarJson = false;
 let statusVazio = false;
+let semGps = false;
 let ocupadoAgora = false;
 const falso = {
   vin: () => 'KM8TEST',
@@ -27,6 +28,7 @@ const falso = {
     feitos.push(['request', caminho, opcoes]);
     if (ocupadoAgora) return { statusCode: 502, body: '{"errorSubCode":"HT_533","errorMessage":"a previous request is pending"}' };
     if (recusarJson && opcoes.headers['content-type'] === 'application/json') return { statusCode: 400, body: '{"errorMessage":"bad"}' };
+    if (caminho.endsWith('findMyCar')) return semGps ? { statusCode: 502, body: '{"errorMessage":"failed to get location"}' } : { statusCode: 200, body: '{"coord":{"lat":-20.8,"lon":-49.3,"alt":0}}' };
     if (caminho.endsWith('vehicleStatus')) return statusVazio ? { statusCode: 400, body: '' } : { statusCode: 200, body: JSON.stringify({ vehicleStatus: STATUS }) };
     return { statusCode: 200, body: '{}' };
   },
@@ -167,4 +169,23 @@ test('frases normais do carro, sem "!"', () => {
 
 test('"liga ... para esquentar" liga, não desliga', async () => {
   assert.match(await carro.mandar('liga para esquentar', { pessoa: 'z' }), /ligar o carro/);
+});
+
+test('status do carro por frases faladas', async () => {
+  const carro2 = require('../src/casa/carro');
+  for (const f of ['qual o status', 'me fala o status', 'como esta', 'estatus']) {
+    const r = await carro2.mandar(f, { pessoa: 's' }).catch((e) => e.message);
+    assert.doesNotMatch(String(r), /Não entendi/, f);
+  }
+});
+
+test('onde: se o findMyCar falhar, usa a última posição do status', async () => {
+  semGps = true;
+  STATUS.vehicleLocation = { coord: { lat: -20.5, lon: -49.1 }, time: '2026-12-05T20:00:00Z' };
+  const r = await carro.mandar('onde');
+  assert.strictEqual(r[0].location.degreesLatitude, -20.5);
+  assert.match(r[1].text, /posição de/);
+  delete STATUS.vehicleLocation;
+  await assert.rejects(carro.mandar('onde'), /não mandou a localização/);
+  semGps = false;
 });

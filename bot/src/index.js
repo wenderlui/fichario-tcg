@@ -20,6 +20,7 @@ const fs = require('fs');
 const seg = require('./seguranca');
 const casa = require('./casa');
 const acesso = casa.criarAcesso(); // quem pode mandar na casa: CASA_NUMEROS no .env
+const { nomeDe } = require('./casa/acesso'); // nome de quem fala: PESSOAS_NOMES no .env
 
 const TEMPO_LIMITE_MS = 60000; // nenhuma resposta passa de 1 minuto
 const TEMPO_LIMITE_AUDIO_MS = 100000; // áudio: ouvir + responder + falar
@@ -211,9 +212,10 @@ async function comandoDeCasa(sock, msg, texto, isGroup, reply) {
 }
 
 /** Frase normal ou áudio pedindo algo da casa ("apaga a luz da sala"): só para os números liberados, sem gastar o Claude. */
-function pedidoDeCasa(msg, pergunta, isGroup) {
+async function pedidoDeCasa(msg, pergunta, isGroup) {
   if (casa.permissao(acesso, msg, isGroup) !== 'rodar') return null;
-  return casa.entenderCasa(pergunta, quem(msg));
+  // Palavras-chave primeiro (grátis); se não der, o Haiku tenta (só quando a frase fala de algo da casa)
+  return casa.entenderCasa(pergunta, quem(msg)) || (await casa.entenderComIA(pergunta));
 }
 const quem = (msg) => msg.key.participant || msg.key.remoteJid;
 
@@ -247,11 +249,11 @@ async function onConversation(sock, msg, m, text, isGroup) {
   }
 
   const question = cleanQuestion(sock, text);
-  if (!question) return reply({ text: 'Oi! Me pergunte de cartas, preços ou trocas. Ex.: "quanto vale um charizard ex 199?" ou "alguém tem pikachu?" Ou mande *!ajuda*.' });
-  const daCasa = pedidoDeCasa(msg, question, isGroup);
+  if (!question) return reply({ text: `Olá${nomeDe(msg) ? `, ${nomeDe(msg)}` : ''}. Eu sou o ${process.env.BOT_NOME || 'Visão'}. Me pergunte de cartas, preços ou trocas. Ex.: "quanto vale um charizard ex 199?" ou "alguém tem pikachu?" Ou mande *!ajuda*.` });
+  const daCasa = await pedidoDeCasa(msg, question, isGroup);
   if (daCasa) return casa.rodar(daCasa, reply, { pessoa: quem(msg) });
   const pessoa = msg.key.participant || jid;
-  const answer = await conversar({ chat: jid, pessoa, nome: msg.pushName || '', texto: question });
+  const answer = await conversar({ chat: jid, pessoa, nome: nomeDe(msg) || msg.pushName || '', texto: question });
   if (answer.comando) return handleCommand(answer.comando, reply);
   return reply({ text: answer.texto });
 }
@@ -297,12 +299,12 @@ async function onAudio(sock, msg, m, isGroup) {
     return reply(content);
   };
 
-  const daCasa = pedidoDeCasa(msg, question, isGroup);
+  const daCasa = await pedidoDeCasa(msg, question, isGroup);
   if (daCasa) {
     await casa.rodar(daCasa, replyAudio, { pessoa: quem(msg) });
   } else {
     const pessoa = msg.key.participant || jid;
-    const answer = await conversar({ chat: jid, pessoa, nome: msg.pushName || '', texto: question });
+    const answer = await conversar({ chat: jid, pessoa, nome: nomeDe(msg) || msg.pushName || '', texto: question });
     if (answer.comando) await handleCommand(answer.comando, replyAudio);
     else await replyAudio({ text: answer.texto });
   }

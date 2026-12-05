@@ -100,3 +100,24 @@ test('caminho da foto da Blink', () => {
     '/api/v3/media/accounts/55/networks/1/owl/9/thumbnail/thumbnail.jpg?ts=1700000000&ext=');
   assert.strictEqual(caminhoFoto({ thumbnail: '/media/x/thumb' }, 55), '/media/x/thumb.jpg');
 });
+
+test('chamar o bot pelo nome: "Sexta" ou "Sexta-feira"', () => {
+  const c = require('../src/chamada');
+  const sock = { user: { id: '1@s.whatsapp.net' } };
+  assert.ok(c.calledBot(sock, {}, 'Sexta, liga o carro'));
+  assert.ok(c.calledBot(sock, {}, 'Ei sexta-feira, foto da sala'));
+  assert.ok(c.calledBot(sock, {}, 'bot quanto vale pikachu'));
+  assert.ok(!c.calledBot(sock, {}, 'sextas são legais'));
+  assert.strictEqual(c.cleanQuestion(sock, 'Sexta feira, status do carro'), 'status do carro');
+  assert.strictEqual(c.cleanQuestion(sock, 'Fichário, quanto é a ação?'), 'quanto é a ação?');
+});
+
+test('nome de quem fala pelo número (PESSOAS_NOMES)', () => {
+  const { nomeDe } = require('../src/casa/acesso');
+  const env = { PESSOAS_NOMES: '5517991112222=Rafaela; +55 17 99333-4444=Wender' };
+  const msg = (jid) => ({ key: { remoteJid: jid } });
+  assert.strictEqual(nomeDe(msg('5517991112222@s.whatsapp.net'), env), 'Rafaela');
+  assert.strictEqual(nomeDe(msg('551791112222@s.whatsapp.net'), env), 'Rafaela', 'sem o 9 também');
+  assert.strictEqual(nomeDe(msg('5517993334444@s.whatsapp.net'), env), 'Wender');
+  assert.strictEqual(nomeDe(msg('5511900000000@s.whatsapp.net'), env), null);
+});

@@ -183,6 +183,7 @@ const APELIDOS_PADRAO = {
   varanda: ['porch', 'balcony', 'patio'],
   escritorio: ['office'],
   corredor: ['hallway', 'hall'],
+  janela: ['window', 'janela'],
 };
 function apelidos() {
   const a = Object.fromEntries(Object.entries(APELIDOS_PADRAO).map(([k, v]) => [k, [...v]]));
@@ -193,27 +194,37 @@ function apelidos() {
   return a;
 }
 
-/** Acha a câmera pelo nome da Blink ou por um apelido ("sala" → "Living Room"). */
-function acharCamera(cams, nome) {
-  const n = semAcento(nome || '');
-  if (!n) return null;
-  const direto = cams.find((c) => semAcento(c.name) === n);
-  if (direto) return direto;
-  for (const [apelido, nomes] of Object.entries(apelidos())) {
-    if (!new RegExp(`\\b${apelido}\\b`).test(n)) continue;
-    for (const alvo of nomes) {
-      const cam = cams.find((c) => semAcento(c.name) === alvo) || cams.find((c) => semAcento(c.name).includes(alvo));
-      if (cam) return cam;
-    }
+/**
+ * Acha as câmeras pelo nome da Blink ou por um apelido ("sala" → "Living Room").
+ * Sem nome, ou "todas", são todas. Um apelido que serve para várias ("janelas") traz todas elas.
+ */
+function acharCameras(cams, nome) {
+  const n = semAcento(nome || '').trim();
+  if (!n || /\b(todas?|todos?|tudo)\b/.test(n)) return cams;
+  // Várias numa frase: "quarto e sala", "sala, garagem"
+  const partes = n.split(/\s*(?:,|\be\b|\+)\s*/).filter(Boolean);
+  if (partes.length > 1) {
+    const juntas = new Set();
+    for (const p of partes) for (const c of acharCameras(cams, p)) juntas.add(c);
+    return [...juntas];
   }
-  return acharPorNome(cams, n);
+  const direto = cams.filter((c) => semAcento(c.name) === n);
+  if (direto.length) return direto;
+  const singular = n.replace(/s\b/g, '');
+  const contem = cams.filter((c) => { const x = semAcento(c.name); return x.includes(n) || x.includes(singular); });
+  if (contem.length) return contem;
+  const achadas = new Set();
+  for (const [apelido, nomes] of Object.entries(apelidos())) {
+    if (!new RegExp(`\\b${apelido}s?\\b`).test(n)) continue;
+    for (const alvo of [apelido, ...nomes]) for (const c of cams) if (semAcento(c.name).includes(alvo)) achadas.add(c);
+  }
+  if (achadas.size) return [...achadas];
+  const uma = acharPorNome(cams, n);
+  return uma ? [uma] : [];
 }
+const acharCamera = (cams, nome) => (semAcento(nome || '').trim() ? acharCameras(cams, nome)[0] || null : null);
 
-async function foto(nome) {
-  const { cams } = await inicio();
-  if (!cams.length) return '📷 Não achei câmeras nessa conta Blink.';
-  const cam = nome ? acharCamera(cams, nome) : cams[0];
-  if (!cam) return `📷 Não achei a câmera "${nome}". Câmeras: ${cams.map((c) => c.name).join(', ')}`;
+async function fotoDe(cam) {
   const base = { mini: `/api/v1/accounts/{conta}/networks/${cam.network_id}/owls/${cam.id}`, doorbell: `/api/v1/accounts/{conta}/networks/${cam.network_id}/doorbells/${cam.id}` }[cam.tipo] || `/network/${cam.network_id}/camera/${cam.id}`;
   await esperar(await api(`${base}/thumbnail`, { method: 'POST' }));
   await new Promise((r) => setTimeout(r, 1500));
@@ -223,6 +234,19 @@ async function foto(nome) {
   if (!caminho) return `📷 A câmera ${cam.name} não mandou a foto. Ela está com bateria e sinal?`;
   const img = await api(caminho.startsWith('http') ? caminho.replace(c.host, '') : caminho, { bruto: true });
   return { image: img, caption: `📷 ${cam.name} agora` };
+}
+
+/** Foto de uma ou de várias câmeras (sem nome = todas). */
+async function foto(nome) {
+  const { cams } = await inicio();
+  if (!cams.length) return '📷 Não achei câmeras nessa conta Blink.';
+  const alvo = acharCameras(cams, nome);
+  if (!alvo.length) return `📷 Não achei a câmera "${nome}". Câmeras: ${cams.map((c) => c.name).join(', ')}`;
+  const fotos = [];
+  for (const cam of alvo.slice(0, 6)) {
+    fotos.push(await fotoDe(cam).catch((err) => (err instanceof CasaErro ? err.message : `📷 A câmera ${cam.name} não respondeu agora.`)));
+  }
+  return fotos.length === 1 ? fotos[0] : fotos;
 }
 
 async function armar(ligar, nome) {
@@ -245,11 +269,13 @@ async function listar() {
 
 async function mandar(arg) {
   const t = semAcento(arg);
-  const tirar = (re) => t.replace(re, ' ').replace(/\b(a|o|as|os|da|do|das|dos|na|no|de|uma|um|me|manda|mande|tira|tirar|tire|pra|para|por favor|camera|cameras|cam|blink|todas?|todos?)\b/g, ' ').replace(/\s+/g, ' ').trim();
+  const tirar = (re) => t.replace(re, ' ').replace(/\b(a|o|as|os|da|do|das|dos|na|no|de|uma|um|me|manda|mande|tira|tirar|tire|pra|para|por favor|quero|queria|preciso|pode|poderia|envia|enviar|camera|cameras|cam|blink|todas?|todos?)\b/g, ' ').replace(/\s+/g, ' ').trim();
   if (/\b(desarma|desarmar|desativa|desliga|desligar)\b/.test(t)) return armar(false, tirar(/\b(desarma|desarmar|desativa|desliga|desligar)\b/));
   if (/\b(arma|armar|ativa|liga|ligar)\b/.test(t)) return armar(true, tirar(/\b(arma|armar|ativa|liga|ligar)\b/));
-  if (/\b(foto|ver|olha|mostra|print|imagem|agora)\b/.test(t)) return foto(tirar(/\b(foto|ver|olha|mostra|print|imagem|agora)\b/));
-  return listar();
+  const FOTO = /\b(fotos?|ver|veja|olha|olhar|mostra|mostrar|print|imagem|imagens|agora|como esta|como estao)\b/g;
+  if (!t.trim() || /^(lista|listar|quais|status|estado)\b/.test(t.trim())) return listar();
+  // Qualquer outra coisa é pedido de foto: "!cam sala", "!cam janelas", "!cam" + "câmeras" (todas)
+  return foto(tirar(FOTO));
 }
 
 // ---------- vídeos guardados no pen drive do Sync Module 2 (sem plano pago) ----------
@@ -296,4 +322,4 @@ async function baixarVideo(v) {
 
 const configurado = () => Boolean(config.ler().blink?.refresh);
 
-module.exports = { entrar, mandar, configurado, acharCamera, apelidos, caminhoFoto, videosDoPenDrive, baixarVideo };
+module.exports = { entrar, mandar, configurado, acharCamera, acharCameras, apelidos, caminhoFoto, videosDoPenDrive, baixarVideo };

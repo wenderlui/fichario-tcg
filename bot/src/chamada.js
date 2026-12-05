@@ -8,13 +8,24 @@ function botIds(sock) {
 function contextOf(m) {
   return m.extendedTextMessage?.contextInfo || m.imageMessage?.contextInfo || m.audioMessage?.contextInfo || null;
 }
-/** No grupo, o bot só conversa quando é chamado: marcado com @, respondido, ou "bot"/"fichário" no começo. */
+// Nomes que chamam o bot no começo da frase (os das IAs do Tony Stark). BOT_NOMES no .env troca a lista (separada por vírgula).
+const semAcento = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+function nomes() {
+  const lista = String(process.env.BOT_NOMES || 'bot, fichario, visao, jarvis, sexta feira, sexta-feira, sexta, friday, karen, edith')
+    .split(',').map((n) => semAcento(n).trim().toLowerCase()).filter(Boolean)
+    .sort((a, b) => b.length - a.length) // "sexta feira" antes de "sexta"
+    .map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[\s-]+/g, '[\\s-]+'));
+  return new RegExp(`^\\s*(?:(?:ei|oi|ola|o|e ai|fala)[\\s,]+)?(?:${lista.join('|')})\\b[\\s,:!.?-]*`, 'i');
+}
+const chamouPeloNome = (text) => nomes().test(semAcento(text));
+
+/** No grupo, o bot só conversa quando é chamado: marcado com @, respondido, ou pelo nome no começo ("bot", "Sexta"). */
 function calledBot(sock, m, text) {
   const me = botIds(sock);
   const ctx = contextOf(m);
   if ((ctx?.mentionedJid || []).some((j) => me.has(bare(j)))) return true;
   if (ctx?.quotedMessage && me.has(bare(ctx.participant))) return true;
-  return /^(bot|fich[aá]rio)\b/i.test(text);
+  return chamouPeloNome(text);
 }
 /** A mensagem responde (cita) uma mensagem do bot. */
 function respondeuOBot(sock, m) {
@@ -25,7 +36,10 @@ function respondeuOBot(sock, m) {
 function cleanQuestion(sock, text) {
   let t = text;
   for (const id of botIds(sock)) t = t.split('@' + id).join(' ');
-  return t.replace(/^\s*(bot|fich[aá]rio)\b[\s,:!-]*/i, '').replace(/\s+/g, ' ').trim();
+  // Tira o nome do começo ("Sexta, liga o carro" → "liga o carro"), sem perder os acentos do resto
+  const m = semAcento(t).match(nomes());
+  if (m) t = t.slice(m[0].length);
+  return t.replace(/\s+/g, ' ').trim();
 }
 
-module.exports = { bare, botIds, contextOf, calledBot, cleanQuestion, respondeuOBot };
+module.exports = { chamouPeloNome, bare, botIds, contextOf, calledBot, cleanQuestion, respondeuOBot };

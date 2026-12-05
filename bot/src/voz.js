@@ -18,7 +18,11 @@ const temGroq = GROQ_KEY.startsWith('gsk_') && GROQ_KEY.length > 20;
 const temOpenai = OPENAI_KEY.startsWith('sk-') && !OPENAI_KEY.includes('...') && OPENAI_KEY.length > 20;
 const podeOuvir = !desligado(process.env.VOZ_OUVIR) && (temGroq || temOpenai);
 const podeFalar = !desligado(process.env.VOZ_RESPONDER);
-const VOZ = process.env.VOZ_NOME || 'pt-BR-FranciscaNeural'; // ou pt-BR-AntonioNeural (voz de homem)
+const VOZ = process.env.VOZ_NOME || 'pt-BR-AntonioNeural'; // ou pt-BR-FranciscaNeural (voz de mulher)
+// Jeito da voz (padrão "Visão": calma, grave, com eco). VOZ_EFEITO=0 tira o efeito.
+const VOZ_VELOCIDADE = process.env.VOZ_VELOCIDADE || '+0%'; // velocidade normal de fala
+const VOZ_TOM = process.env.VOZ_TOM || '-12Hz';
+const VOZ_EFEITO = process.env.VOZ_EFEITO === '0' ? '' : (process.env.VOZ_EFEITO || 'aecho=0.8:0.7:45|90:0.25|0.12,lowpass=f=7000,loudnorm');
 const MAX_SEGUNDOS = Number(process.env.VOZ_MAX_SEGUNDOS || 90);
 const MAX_FALA = 600; // caracteres lidos em voz alta: o resto (links, outras versões) fica no texto
 
@@ -97,7 +101,7 @@ async function sintetizarMp3(texto) {
   const tts = new MsEdgeTTS();
   try {
     await tts.setMetadata(VOZ, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
-    const { audioStream } = tts.toStream(escaparXml(texto));
+    const { audioStream } = tts.toStream(escaparXml(texto), { rate: VOZ_VELOCIDADE, pitch: VOZ_TOM });
     const partes = [];
     await new Promise((resolve, reject) => {
       audioStream.on('data', (c) => partes.push(c));
@@ -121,7 +125,7 @@ function caminhoFfmpeg() {
 /** MP3 → OGG/Opus (formato da mensagem de voz do WhatsApp). */
 function mp3ParaOgg(mp3) {
   return new Promise((resolve, reject) => {
-    const p = spawn(caminhoFfmpeg(), ['-hide_banner', '-loglevel', 'error', '-i', 'pipe:0', '-vn', '-ac', '1', '-ar', '48000', '-c:a', 'libopus', '-b:a', '32k', '-f', 'ogg', 'pipe:1']);
+    const p = spawn(caminhoFfmpeg(), ['-hide_banner', '-loglevel', 'error', '-i', 'pipe:0', '-vn', ...(VOZ_EFEITO ? ['-af', VOZ_EFEITO] : []), '-ac', '1', '-ar', '48000', '-c:a', 'libopus', '-b:a', '32k', '-f', 'ogg', 'pipe:1']);
     const saida = [];
     let erro = '';
     const t = setTimeout(() => { p.kill(); reject(new Error('ffmpeg demorou')); }, 20000);
