@@ -95,14 +95,24 @@ async function cabecalhos(carro) {
 const detalhe = (r) => { let j = {}; try { j = JSON.parse(r.body); } catch {} return j.errorMessage || j.errorSubMessage || j.message || ''; };
 
 /** Pedido direto (sem a biblioteca, que junta "//" no endereço). Devolve { statusCode, body }. */
-let enviar = async (caminho, { method, headers, body }) => {
-  const r = await fetch(`https://${HOST}${caminho}`, { method, headers, body, signal: AbortSignal.timeout(25000) });
-  return { statusCode: r.status, body: await r.text() };
+let enviar = async (caminho, { method, headers, body, ms = 25000 }) => {
+  try {
+    const r = await fetch(`https://${HOST}${caminho}`, { method, headers, body, signal: AbortSignal.timeout(ms) });
+    return { statusCode: r.status, body: await r.text() };
+  } catch (err) {
+    if (err?.name === 'TimeoutError' || err?.name === 'AbortError') throw new CasaErro('🚗 O carro demorou demais para responder. Espera 1 minuto e tenta de novo.');
+    throw new CasaErro(`🚗 Não consegui falar com o Bluelink: ${err?.message || err}`);
+  }
 };
 
+/** O carro ainda está fazendo o pedido anterior (ex.: um "atualizar"): a Hyundai recusa outro até terminar. */
+const ocupado = (r) => /pending|HT_533/i.test(String(r?.body || ''));
+const MSG_OCUPADO = '🚗 ⏳ O carro ainda está respondendo o pedido anterior. Espera 1 ou 2 minutos e manda de novo.';
+
 /** GET direto na API do Bluelink, com o motivo no console se falhar. */
-async function ler(carro, caminho, headers = {}) {
-  const r = await enviar(caminho, { method: 'GET', headers: { ...(await cabecalhos(carro)), ...headers } });
+async function ler(carro, caminho, headers = {}, ms = 25000) {
+  const r = await enviar(caminho, { method: 'GET', headers: { ...(await cabecalhos(carro)), ...headers }, ms });
+  if (ocupado(r)) throw new CasaErro(MSG_OCUPADO);
   if (r.statusCode === 200 && r.body) { try { return JSON.parse(r.body); } catch {} }
   console.error(`Bluelink recusou ${caminho} (${r.statusCode}):`, String(r.body || '(vazio)').slice(0, 300));
   throw new CasaErro(`🚗 O Bluelink não mandou o status (${r.statusCode})${detalhe(r) ? `: ${detalhe(r)}` : ''}. Tenta *!carro atualizar* daqui a pouco.`);
@@ -119,6 +129,7 @@ async function pedido(carro, caminho, { headers = {}, corpo }) {
   for (const t of tentativas) {
     const r = await enviar(caminho, { method: 'POST', headers: { ...(await cabecalhos(carro)), 'content-type': t.tipo, ...headers }, body: t.body });
     if (r.statusCode === 200) { try { return JSON.parse(r.body); } catch { return {}; } }
+    if (ocupado(r)) throw new CasaErro(MSG_OCUPADO);
     ultimo = r;
     console.error(`Bluelink recusou ${caminho} (${r.statusCode}, ${t.tipo}):`, String(r.body || '(vazio)').slice(0, 300));
   }
@@ -178,7 +189,8 @@ const NOMES = { frontLeft: 'motorista', frontRight: 'passageiro', backLeft: 'tra
 
 /** `fresco` = acorda o carro e pede o estado agora (gasta bateria; a Hyundai limita quantas vezes por dia). */
 async function status(fresco = false) {
-  const v = await noCarro(async (carro) => (await ler(carro, '/ac/v2/rcs/rvs/vehicleStatus', { refresh: String(fresco) }))?.vehicleStatus || {});
+  // Pedir ao carro agora (fresco) pode levar mais de 1 minuto: o carro precisa acordar.
+  const v = await noCarro(async (carro) => (await ler(carro, '/ac/v2/rcs/rvs/vehicleStatus', { refresh: String(fresco) }, fresco ? 150000 : 25000))?.vehicleStatus || {});
   const odometro = await obterCarro().then((carro) => carro.odometer()).then((o) => o?.value).catch(() => null); // opcional: se falhar, mostra o resto
   return formatarStatus(v, { odometro }) +
     (fresco ? '' : '\n\n_Para pedir o estado agora ao carro: *!carro atualizar*_') +
@@ -193,17 +205,29 @@ async function executar(acao, t) {
     return `🚗 ✅ Liguei o carro com o ar em ${c} °C${degelo ? ' e desembaçador' : ''}. Ele desliga sozinho em 10 min se ninguém entrar.`;
   }
   if (acao === 'destravar') {
-    conferir(await noCarro((carro) => carro.unlock()));
+    await noCarro((c) => pedido(c, '/ac/v2/rcs/rdo/on', { corpo: { userName: env().username, vin: c.vin() } }));
     return '🚗 🔓 Destravei o carro. Para travar: *!carro travar*';
   }
   throw new Error(`ação desconhecida ${acao}`);
 }
 
 /** Texto já sem o "!carro". `pessoa` separa as confirmações de cada um. */
-async function mandar(arg, { pessoa = 'eu' } = {}) {
+let atualizando = false;
+
+async function mandar(arg, { pessoa = 'eu', reply } = {}) {
   const t = semAcento(arg);
   if (!t || /^(status|estado|como esta|info|tudo)$/.test(t)) return status(false);
-  if (/\b(atualiza|atualizar|ao vivo)\b/.test(t) && !/\b(liga|ligar|destrava|onde)/.test(t)) return status(true);
+  if (/\b(atualiza|atualizar|ao vivo)\b/.test(t) && !/\b(liga|ligar|destrava|onde)/.test(t)) {
+    if (!reply) return status(true);
+    if (atualizando) return '🚗 ⏳ Já pedi o estado ao carro. Assim que ele responder eu te mando.';
+    atualizando = true;
+    // Responde já e manda o status quando o carro acordar (pode passar de 1 minuto)
+    status(true)
+      .then((txt) => reply({ text: txt }))
+      .catch((err) => reply({ text: err instanceof CasaErro ? err.message : '🚗 O carro não respondeu ao pedido de atualizar. Tenta de novo mais tarde.' }))
+      .finally(() => { atualizando = false; });
+    return '🚗 📡 Pedi o estado ao carro agora. Ele precisa acordar, então pode levar até 2 minutos. Te mando assim que chegar.';
+  }
 
   if (/^(sim|s|confirmo|confirma|pode|ok|isso)\b/.test(t)) {
     const p = pendentes.get(pessoa);
@@ -230,7 +254,7 @@ async function mandar(arg, { pessoa = 'eu' } = {}) {
     return '🚗 ⚠️ Vou *destravar* o carro. Para confirmar, mande *!carro sim* em até 1 minuto.';
   }
   if (/\b(trava|travar|tranca|trancar|fecha|fechar)\b/.test(t)) {
-    conferir(await noCarro((c) => c.lock()));
+    await noCarro((c) => pedido(c, '/ac/v2/rcs/rdo/off', { corpo: { userName: env().username, vin: c.vin() } }));
     return '🚗 🔒 Travei o carro.';
   }
   if (/\b(liga|ligar|ligue|esquenta|esfria|gela|climatiza|partida)\b/.test(t)) {

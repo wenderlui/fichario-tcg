@@ -74,7 +74,7 @@ async function rodar(texto, reply, { pessoa } = {}) {
     else if (qual === 'tv') r = await tv.mandar(arg);
     else if (qual === 'pc') r = await pc.mandar(arg);
     else if (qual === 'cam') r = await blink.mandar(arg);
-    else if (qual === 'carro') r = await carro.mandar(arg, { pessoa });
+    else if (qual === 'carro') r = await carro.mandar(arg, { pessoa, reply });
     else r = await estado();
     for (const parte of Array.isArray(r) ? r : [r]) await reply(typeof parte === 'string' ? { text: parte } : parte);
     return;

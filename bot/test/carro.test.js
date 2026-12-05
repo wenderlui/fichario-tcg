@@ -10,6 +10,7 @@ const casa = require('../src/casa');
 const feitos = [];
 let recusarJson = false;
 let statusVazio = false;
+let ocupadoAgora = false;
 const falso = {
   vin: () => 'KM8TEST',
   start: async (o) => feitos.push(['start', o]),
@@ -24,6 +25,7 @@ const falso = {
   vehicleConfig: { regId: 'R1', generation: '2', brandIndicator: 'H' },
   _request: async (caminho, opcoes) => {
     feitos.push(['request', caminho, opcoes]);
+    if (ocupadoAgora) return { statusCode: 502, body: '{"errorSubCode":"HT_533","errorMessage":"a previous request is pending"}' };
     if (recusarJson && opcoes.headers['content-type'] === 'application/json') return { statusCode: 400, body: '{"errorMessage":"bad"}' };
     if (caminho.endsWith('vehicleStatus')) return statusVazio ? { statusCode: 400, body: '' } : { statusCode: 200, body: JSON.stringify({ vehicleStatus: STATUS }) };
     return { statusCode: 200, body: '{}' };
@@ -91,11 +93,30 @@ test('buzina: se o Bluelink recusar JSON, tenta como formulário', async () => {
   recusarJson = false;
 });
 
-test('se a biblioteca diz que falhou, o bot não diz que travou', async () => {
-  const lockAntigo = falso.lock;
-  falso.lock = async () => 'Something went wrong!';
-  await assert.rejects(carro.mandar('travar'), /não confirmou/);
-  falso.lock = lockAntigo;
+test('travar e destravar vão pela API com os cabeçalhos do app', async () => {
+  assert.match(await carro.mandar('travar'), /Travei/);
+  assert.strictEqual(feitos.at(-1)[1], '/ac/v2/rcs/rdo/off');
+  await carro.mandar('destravar', { pessoa: 'z' });
+  assert.match(await carro.mandar('sim', { pessoa: 'z' }), /Destravei/);
+  assert.strictEqual(feitos.at(-1)[1], '/ac/v2/rcs/rdo/on');
+  assert.strictEqual(feitos.at(-1)[2].headers.accessToken, 'tok');
+});
+
+test('carro ocupado com o pedido anterior: aviso claro, sem tentar de novo', async () => {
+  ocupadoAgora = true;
+  const antes = feitos.length;
+  await assert.rejects(carro.mandar('travar'), /ainda está respondendo o pedido anterior/);
+  assert.strictEqual(feitos.length - antes, 1, 'um pedido só');
+  ocupadoAgora = false;
+});
+
+test('atualizar responde na hora e manda o status depois', async () => {
+  const depois = [];
+  const r = await carro.mandar('atualizar', { reply: (c) => depois.push(c.text) });
+  assert.match(r, /Pedi o estado ao carro/);
+  assert.match(await carro.mandar('atualizar', { reply: () => {} }), /Já pedi/);
+  await new Promise((ok) => setTimeout(ok, 50));
+  assert.match(depois[0], /Motor: 🟢/);
 });
 
 test('localização chega como mapa do WhatsApp pela casa', async () => {
