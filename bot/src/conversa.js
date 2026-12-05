@@ -2,7 +2,7 @@
 // (busca de cartas na TCGdex e consultas de troca no banco). Todas só LEEM dados:
 // o bot não cria, muda nem apaga nada pela conversa.
 const { betaTool } = require('@anthropic-ai/sdk/helpers/beta/json-schema');
-const { client, MODEL, FALLBACK, textOf } = require('./claude');
+const { client, MODEL, fallbackFor, textOf } = require('./claude');
 const { entender, NAO_ENTENDI } = require('./conversaLivre');
 const { searchCards, usd } = require('./cards');
 const { searchLorcana } = require('./lorcana');
@@ -139,7 +139,7 @@ async function conversar({ chat, pessoa, nome, texto }) {
       model: MODEL,
       max_tokens: 4000,
       max_iterations: 6,
-      ...FALLBACK,
+      ...fallbackFor(MODEL), // o Haiku não tem modelo reserva: assim dá para usar CLAUDE_MODEL=claude-haiku-5-5
       output_config: { effort: 'low' },
       system: SYSTEM,
       tools,
