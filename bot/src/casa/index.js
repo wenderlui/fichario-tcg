@@ -54,16 +54,20 @@ function entenderCasa(texto, pessoa) {
     if (!resto || INFO_CARRO.test(resto)) return '!carro status';
     return null;
   }
+  // Câmeras: não precisa de verbo. "câmeras" (todas), "câmeras da janela", "janelas", "foto da sala".
+  const lugares = Object.keys(blink.apelidos());
+  const ehLugar = (x) => lugares.some((l) => new RegExp(`\\b${l}s?\\b`).test(x));
+  const curto = t.replace(/\b(a|o|as|os|da|do|das|dos|na|no|de|me|manda|mande|mostra|ver|foto|fotos|imagem|por favor|todas?|agora)\b/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!/\b(luz|luzes|lampadas?|tv|televisao|pc|computador)\b/.test(t)) {
+    if (/\b(cameras?|cam|blink)\b/.test(t)) return `!cam ${t}`;
+    if (curto && curto.split(' ').length <= 2 && ehLugar(curto)) return `!cam ${t}`;
+  }
   if (!ACAO.test(t)) return null;
   if (/\b(luz|luzes|lampada|lampadas|abajur|luminaria)\b/.test(t)) return `!luz ${t}`;
   if (/\b(tv|televisao|televisor|netflix|youtube)\b/.test(t)) return `!tv ${t.replace(/\b(a|o|na|no|da|do)?\s*(tv|televisao|televisor)\b/g, ' ').replace(/\s+/g, ' ').trim()}`;
   if (/\b(pc|computador|notebook)\b/.test(t)) return `!pc ${t.replace(/\b(o|no|do)?\s*(pc|computador|notebook)\b/g, ' ').replace(/\s+/g, ' ').trim()}`;
-  if (/\b(camera|cameras|blink)\b/.test(t)) return `!cam ${t}`;
   // "foto da sala", "mostra a garagem": foto + um apelido de câmera (sala, garagem, quintal…)
-  if (/\b(foto|imagem|mostra|ver|olha)\b/.test(t)) {
-    const lugares = Object.keys(blink.apelidos());
-    if (lugares.some((l) => new RegExp(`\\b${l}\\b`).test(t))) return `!cam ${t}`;
-  }
+  if (/\b(fotos?|imagem|mostra|ver|olha)\b/.test(t) && ehLugar(t)) return `!cam ${t}`;
   return null;
 }
 
