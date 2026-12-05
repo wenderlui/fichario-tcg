@@ -201,6 +201,13 @@ function apelidos() {
 function acharCameras(cams, nome) {
   const n = semAcento(nome || '').trim();
   if (!n || /\b(todas?|todos?|tudo)\b/.test(n)) return cams;
+  // Várias numa frase: "quarto e sala", "sala, garagem"
+  const partes = n.split(/\s*(?:,|\be\b|\+)\s*/).filter(Boolean);
+  if (partes.length > 1) {
+    const juntas = new Set();
+    for (const p of partes) for (const c of acharCameras(cams, p)) juntas.add(c);
+    return [...juntas];
+  }
   const direto = cams.filter((c) => semAcento(c.name) === n);
   if (direto.length) return direto;
   const singular = n.replace(/s\b/g, '');
@@ -209,7 +216,7 @@ function acharCameras(cams, nome) {
   const achadas = new Set();
   for (const [apelido, nomes] of Object.entries(apelidos())) {
     if (!new RegExp(`\\b${apelido}s?\\b`).test(n)) continue;
-    for (const alvo of nomes) for (const c of cams) if (semAcento(c.name).includes(alvo)) achadas.add(c);
+    for (const alvo of [apelido, ...nomes]) for (const c of cams) if (semAcento(c.name).includes(alvo)) achadas.add(c);
   }
   if (achadas.size) return [...achadas];
   const uma = acharPorNome(cams, n);
@@ -262,7 +269,7 @@ async function listar() {
 
 async function mandar(arg) {
   const t = semAcento(arg);
-  const tirar = (re) => t.replace(re, ' ').replace(/\b(a|o|as|os|da|do|das|dos|na|no|de|uma|um|me|manda|mande|tira|tirar|tire|pra|para|por favor|camera|cameras|cam|blink|todas?|todos?)\b/g, ' ').replace(/\s+/g, ' ').trim();
+  const tirar = (re) => t.replace(re, ' ').replace(/\b(a|o|as|os|da|do|das|dos|na|no|de|uma|um|me|manda|mande|tira|tirar|tire|pra|para|por favor|quero|queria|preciso|pode|poderia|envia|enviar|camera|cameras|cam|blink|todas?|todos?)\b/g, ' ').replace(/\s+/g, ' ').trim();
   if (/\b(desarma|desarmar|desativa|desliga|desligar)\b/.test(t)) return armar(false, tirar(/\b(desarma|desarmar|desativa|desliga|desligar)\b/));
   if (/\b(arma|armar|ativa|liga|ligar)\b/.test(t)) return armar(true, tirar(/\b(arma|armar|ativa|liga|ligar)\b/));
   const FOTO = /\b(fotos?|ver|veja|olha|olhar|mostra|mostrar|print|imagem|imagens|agora|como esta|como estao)\b/g;

@@ -88,3 +88,14 @@ test('câmeras: "câmeras" e "janelas" trazem todas as que servem', () => {
   assert.strictEqual(casa.entenderCasa('apaga a luz da sala'), '!luz apaga a luz da sala');
   assert.strictEqual(casa.entenderCasa('qual a carta mais cara?'), null);
 });
+
+test('voz: várias câmeras numa frase e status do carro de vários jeitos', async () => {
+  const blink = require('../src/casa/blink');
+  const casa = require('../src/casa');
+  const cams = [{ name: 'Quarto' }, { name: 'Living Room' }, { name: 'Garage' }];
+  assert.deepStrictEqual(blink.acharCameras(cams, 'quarto e sala').map((c) => c.name), ['Quarto', 'Living Room']);
+  assert.deepStrictEqual(blink.acharCameras(cams, 'sala, garagem').map((c) => c.name), ['Living Room', 'Garage']);
+  assert.strictEqual(casa.entenderCasa('Quero imagens das câmeras do quarto e sala.'), '!cam quero imagens das cameras do quarto e sala');
+  assert.strictEqual(casa.entenderCasa('Qual o status do carro?'), '!carro qual o status');
+  assert.strictEqual(await casa.entenderComIA('quanto vale um pikachu?'), null, 'sem assunto da casa, nem chama a IA');
+});

@@ -216,7 +216,8 @@ let atualizando = false;
 
 async function mandar(arg, { pessoa = 'eu', reply } = {}) {
   const t = semAcento(arg);
-  if (!t || /^(status|estado|como esta|info|tudo)$/.test(t)) return status(false);
+  const ACAO = /\b(liga|ligar|ligue|desliga|desligar|desligue|trava|travar|tranca|trancar|destrava|destravar|abre|abrir|fecha|fechar|buzina|buzinar|pisca|piscar|onde|cade|localiza|localizacao|atualiza|atualizar|esquenta|esfria)\b/;
+  if (!t || (/\b(status|estatus|estado|como esta|como ta|info|informacoes|situacao|tudo)\b/.test(t) && !ACAO.test(t))) return status(false);
   if (/\b(atualiza|atualizar|ao vivo)\b/.test(t) && !/\b(liga|ligar|destrava|onde)/.test(t)) {
     if (!reply) return status(true);
     if (atualizando) return '🚗 ⏳ Já pedi o estado ao carro. Assim que ele responder eu te mando.';

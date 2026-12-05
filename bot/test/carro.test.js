@@ -168,3 +168,11 @@ test('frases normais do carro, sem "!"', () => {
 test('"liga ... para esquentar" liga, não desliga', async () => {
   assert.match(await carro.mandar('liga para esquentar', { pessoa: 'z' }), /ligar o carro/);
 });
+
+test('status do carro por frases faladas', async () => {
+  const carro2 = require('../src/casa/carro');
+  for (const f of ['qual o status', 'me fala o status', 'como esta', 'estatus']) {
+    const r = await carro2.mandar(f, { pessoa: 's' }).catch((e) => e.message);
+    assert.doesNotMatch(String(r), /Não entendi/, f);
+  }
+});

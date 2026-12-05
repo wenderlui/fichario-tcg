@@ -20,7 +20,7 @@ const podeOuvir = !desligado(process.env.VOZ_OUVIR) && (temGroq || temOpenai);
 const podeFalar = !desligado(process.env.VOZ_RESPONDER);
 const VOZ = process.env.VOZ_NOME || 'pt-BR-AntonioNeural'; // ou pt-BR-FranciscaNeural (voz de mulher)
 // Jeito da voz (padrão "Visão": calma, grave, com eco). VOZ_EFEITO=0 tira o efeito.
-const VOZ_VELOCIDADE = process.env.VOZ_VELOCIDADE || '-18%';
+const VOZ_VELOCIDADE = process.env.VOZ_VELOCIDADE || '+0%'; // velocidade normal de fala
 const VOZ_TOM = process.env.VOZ_TOM || '-12Hz';
 const VOZ_EFEITO = process.env.VOZ_EFEITO === '0' ? '' : (process.env.VOZ_EFEITO || 'aecho=0.8:0.7:45|90:0.25|0.12,lowpass=f=7000,loudnorm');
 const MAX_SEGUNDOS = Number(process.env.VOZ_MAX_SEGUNDOS || 90);
