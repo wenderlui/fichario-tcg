@@ -16,6 +16,21 @@ const falso = {
   unlock: async () => feitos.push(['unlock']),
   status: async () => ({ chassis: { locked: true, openDoors: {} }, engine: { ignition: false, range: 300 }, climate: { active: false } }),
   location: async () => ({ latitude: -20.8, longitude: -49.3 }),
+  odometer: async () => ({ value: 10000 }),
+  getDefaultHeaders: () => ({ vin: 'KM8TEST' }),
+  _request: async (caminho, opcoes) => {
+    feitos.push(['request', caminho, opcoes]);
+    if (caminho.endsWith('vehicleStatus')) return { statusCode: 200, body: JSON.stringify({ vehicleStatus: STATUS }) };
+    return { statusCode: 200, body: '{}' };
+  },
+};
+const STATUS = {
+  dateTime: '2026-12-05T20:30:00Z', engine: true, doorLock: false, airCtrlOn: true, airTemp: { value: '72', unit: 1 }, defrost: false,
+  doorOpen: { frontLeft: 1, frontRight: 0, backLeft: 0, backRight: 0 }, trunkOpen: false, hoodOpen: false,
+  windowOpen: { frontLeft: 0, frontRight: 0, backLeft: 0, backRight: 0 }, fuelLevel: 40, lowFuelLight: false,
+  dte: { value: 250, unit: 3 }, battery: { batSoc: 88 },
+  tirePressure: { tirePressureFrontLeft: 35, tirePressureFrontRight: 35, tirePressureRearLeft: 34, tirePressureRearRight: 34 },
+  tirePressureLamp: { tirePressureWarningLampAll: 0 },
 };
 carro._trocarBiblioteca(() => { const e = new EventEmitter(); setImmediate(() => e.emit('ready', [falso])); return e; });
 
@@ -32,11 +47,41 @@ test('ligar e destravar só com confirmação da mesma pessoa', async () => {
   assert.ok(!feitos.some((f) => f[0] === 'unlock'));
 });
 
-test('travar, desligar, status e onde vão direto', async () => {
+test('travar, desligar, buzina, piscar e onde vão direto', async () => {
   assert.match(await carro.mandar('travar'), /Travei/);
   assert.match(await carro.mandar('desligar'), /Desliguei/);
-  assert.match(await carro.mandar(''), /Travado[\s\S]*483 km/);
-  assert.match(await carro.mandar('onde'), /maps\.google\.com\/\?q=-20\.8,-49\.3/);
+  assert.match(await carro.mandar('desliga o ar'), /Desliguei/);
+  assert.match(await carro.mandar('buzina'), /Buzina/);
+  assert.deepStrictEqual([feitos.at(-1)[1], JSON.parse(feitos.at(-1)[2].body)], ['/ac/v2/rcs/rhl/hnl', { userName: 'eu@exemplo.com', vin: 'KM8TEST' }]);
+  assert.strictEqual(feitos.at(-1)[2].headers['APPCLOUD-VIN'], 'KM8TEST');
+  assert.match(await carro.mandar('piscar as luzes'), /Piscando/);
+  assert.strictEqual(feitos.at(-1)[1], '/ac/v2/rcs/rhl/light');
+  const onde = await carro.mandar('onde');
+  assert.deepStrictEqual(onde[0].location, { degreesLatitude: -20.8, degreesLongitude: -49.3, name: 'Carro', address: 'https://maps.google.com/?q=-20.8,-49.3' });
+  assert.match(onde[1].text, /maps\.google\.com/);
+});
+
+test('status completo e atualizar', async () => {
+  const txt = await carro.mandar('');
+  for (const r of [/Motor: 🟢 \*ligado\*/, /Destravado/, /Ar: 🟢 ligado em 22 °C/, /Porta aberta: motorista/, /Combustível: 40%/, /Autonomia: 402 km \(250 mi\)/,
+    /Hodômetro: 16\.090 km/, /Bateria 12 V: 88%/, /Pneus \(psi\): 35 \/ 35 \/ 34 \/ 34/, /!carro atualizar/]) assert.match(txt, r);
+  assert.strictEqual(feitos.filter((f) => f[1] === '/ac/v2/rcs/rvs/vehicleStatus').at(-1)[2].headers.REFRESH, 'false');
+  await carro.mandar('atualizar');
+  assert.strictEqual(feitos.filter((f) => f[1] === '/ac/v2/rcs/rvs/vehicleStatus').at(-1)[2].headers.REFRESH, 'true');
+});
+
+test('se a biblioteca diz que falhou, o bot não diz que travou', async () => {
+  const lockAntigo = falso.lock;
+  falso.lock = async () => 'Something went wrong!';
+  await assert.rejects(carro.mandar('travar'), /não confirmou/);
+  falso.lock = lockAntigo;
+});
+
+test('localização chega como mapa do WhatsApp pela casa', async () => {
+  const enviados = [];
+  await casa.rodar('!carro onde', (c) => enviados.push(c), { pessoa: 'x' });
+  assert.ok(enviados[0].location);
+  assert.ok(enviados[1].text);
 });
 
 test('temperatura: °C, °F e padrão', () => {
@@ -49,6 +94,8 @@ test('frase e "sim" falado viram comando do carro', async () => {
   assert.strictEqual(casa.entenderCasa('liga o carro'), '!carro liga');
   assert.strictEqual(casa.entenderCasa('trava o carro por favor'), '!carro trava por favor');
   assert.strictEqual(casa.entenderCasa('cadê o carro?'), '!carro cade');
+  assert.strictEqual(casa.entenderCasa('buzina o carro'), '!carro buzina');
+  assert.strictEqual(casa.entenderCasa('status do carro'), '!carro status');
   assert.strictEqual(casa.entenderCasa('sim', 'p1'), null, 'sem nada esperando, "sim" não é do carro');
   await carro.mandar('ligar', { pessoa: 'p1' });
   assert.strictEqual(casa.entenderCasa('Sim.', 'p1'), '!carro sim');

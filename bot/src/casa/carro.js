@@ -58,6 +58,25 @@ async function noCarro(fn) {
   }
 }
 
+/** Comando direto na API do Bluelink (o que a biblioteca não tem, como buzina e luzes). */
+async function pedido(carro, caminho, { metodo = 'POST', headers = {}, corpo } = {}) {
+  const r = await carro._request(caminho, {
+    method: metodo,
+    headers: { ...carro.getDefaultHeaders(), ...(corpo ? { 'Content-Type': 'application/json' } : {}), ...headers },
+    ...(corpo ? { body: JSON.stringify(corpo) } : {}),
+  });
+  let json = null;
+  try { json = JSON.parse(r.body); } catch {}
+  if (r.statusCode !== 200) throw new CasaErro(`🚗 O Bluelink recusou (${r.statusCode})${json?.errorMessage ? `: ${json.errorMessage}` : ''}.`);
+  return json;
+}
+
+/** A biblioteca às vezes devolve um texto de erro em vez de dar erro: aqui vira erro de verdade. */
+function conferir(resposta) {
+  if (typeof resposta === 'string' && /fail|wrong|erro/i.test(resposta)) throw new CasaErro('🚗 O Bluelink não confirmou o comando. Tenta de novo em 1 minuto.');
+  return resposta;
+}
+
 /** "ligar 20 graus" → temperatura em °F (o Bluelink dos EUA usa Fahrenheit). Padrão 22 °C. */
 function temperatura(t) {
   const n = Number((t.match(/\b(\d{2})\b/) || [])[1]);
@@ -67,30 +86,63 @@ function temperatura(t) {
   return { f: Math.round((c * 9) / 5 + 32), c };
 }
 
-async function status() {
-  const s = await noCarro((c) => c.status({ refresh: false, parsed: true }));
-  const portas = Object.entries(s?.chassis?.openDoors || {}).filter(([, v]) => v).length;
+const fParaC = (f) => Math.round(((Number(f) - 32) * 5) / 9);
+const sim = (v) => v === true || v === 1 || v === '1';
+
+/** Monta o status completo a partir do vehicleStatus cru do Bluelink dos EUA. */
+function formatarStatus(v = {}, { odometro } = {}) {
+  const portas = Object.entries(v.doorOpen || {}).filter(([, x]) => sim(x)).map(([k]) => NOMES[k] || k);
+  const janelas = ['frontLeft', 'frontRight', 'backLeft', 'backRight'].filter((k) => sim(v.windowOpen?.[k])).map((k) => NOMES[k]);
+  const tempAr = v.airTemp?.value;
+  const ar = /^\d+$/.test(String(tempAr)) ? `${fParaC(tempAr)} °C` : tempAr === 'LO' ? 'mínimo' : tempAr === 'HI' ? 'máximo' : null;
+  const pneus = v.tirePressure
+    ? ['FrontLeft', 'FrontRight', 'RearLeft', 'RearRight'].map((k) => v.tirePressure[`tirePressure${k}`]).filter((x) => x != null)
+    : [];
+  const alertaPneu = sim(v.tirePressureLamp?.tirePressureWarningLampAll);
+  const km = (x) => Math.round(Number(x) * 1.609);
+  const autonomia = v.dte?.value != null ? (v.dte.unit === 1 ? `${Math.round(v.dte.value)} km` : `${km(v.dte.value)} km (${Math.round(v.dte.value)} mi)`) : null;
+  const quando = v.dateTime ? new Date(v.dateTime).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : null;
   return [
-    '🚗 *Carro*',
-    `• ${s?.chassis?.locked ? '🔒 Travado' : '🔓 *Destravado*'}`,
-    `• Motor: ${s?.engine?.ignition ? '🟢 ligado' : '⚫ desligado'}`,
-    `• Ar: ${s?.climate?.active ? `ligado (${s.climate.temperatureSetpoint}°)` : 'desligado'}`,
-    portas ? `• ⚠️ ${portas} porta(s) aberta(s)` : '• Portas fechadas',
-    s?.chassis?.trunkOpen ? '• ⚠️ Porta-malas aberto' : null,
-    s?.engine?.range ? `• Autonomia: ${s.engine.range} mi (~${Math.round(s.engine.range * 1.609)} km)` : null,
-    '\nEx.: *!carro ligar*, *!carro ligar 20 graus*, *!carro desligar*, *!carro travar*, *!carro destravar*, *!carro onde*',
+    '🚗 *Carro*' + (quando ? ` _(atualizado ${quando})_` : ''),
+    `• Motor: ${sim(v.engine) ? '🟢 *ligado*' : '⚫ desligado'}`,
+    `• ${sim(v.doorLock) ? '🔒 Travado' : '🔓 *Destravado*'}`,
+    `• Ar: ${sim(v.airCtrlOn) ? `🟢 ligado${ar ? ` em ${ar}` : ''}` : 'desligado'}${sim(v.defrost) ? ' · desembaçador ligado' : ''}${sim(v.steerWheelHeat) ? ' · volante aquecido' : ''}`,
+    portas.length ? `• ⚠️ Porta aberta: ${portas.join(', ')}` : '• Portas fechadas',
+    sim(v.trunkOpen) ? '• ⚠️ Porta-malas aberto' : null,
+    sim(v.hoodOpen) ? '• ⚠️ Capô aberto' : null,
+    janelas.length ? `• ⚠️ Janela aberta: ${janelas.join(', ')}` : null,
+    v.fuelLevel != null ? `• ⛽ Combustível: ${v.fuelLevel}%${sim(v.lowFuelLight) ? ' (⚠️ reserva)' : ''}` : sim(v.lowFuelLight) ? '• ⛽ ⚠️ Combustível na reserva' : null,
+    autonomia ? `• Autonomia: ${autonomia}` : null,
+    odometro ? `• Hodômetro: ${km(odometro).toLocaleString('pt-BR')} km` : null,
+    v.battery?.batSoc != null ? `• Bateria 12 V: ${v.battery.batSoc}%` : null,
+    pneus.length ? `• Pneus (psi): ${pneus.join(' / ')}${alertaPneu ? ' ⚠️' : ''}` : alertaPneu ? '• ⚠️ Alerta de pressão dos pneus' : null,
+    sim(v.smartKeyBatteryWarning) ? '• ⚠️ Bateria da chave fraca' : null,
+    v.washerFluidStatus === true ? '• ⚠️ Pouco fluido do limpador' : null,
   ].filter(Boolean).join('\n');
+}
+const NOMES = { frontLeft: 'motorista', frontRight: 'passageiro', backLeft: 'traseira esquerda', backRight: 'traseira direita' };
+
+/** `fresco` = acorda o carro e pede o estado agora (gasta bateria; a Hyundai limita quantas vezes por dia). */
+async function status(fresco = false) {
+  const v = await noCarro(async (carro) => {
+    const j = await pedido(carro, '/ac/v2/rcs/rvs/vehicleStatus', { metodo: 'GET', headers: { REFRESH: String(fresco) } });
+    return j?.vehicleStatus || {};
+  });
+  const odometro = await noCarro((carro) => carro.odometer()).then((o) => o?.value).catch(() => null);
+  return formatarStatus(v, { odometro }) +
+    (fresco ? '' : '\n\n_Para pedir o estado agora ao carro: *!carro atualizar*_') +
+    '\n\nEx.: *!carro ligar*, *!carro desligar*, *!carro travar*, *!carro buzina*, *!carro piscar*, *!carro onde*';
 }
 
 async function executar(acao, t) {
   if (acao === 'ligar') {
     const { f, c } = temperatura(t);
     const degelo = /\b(desembaca|desembacar|degelo|defrost)\b/.test(t);
-    await noCarro((carro) => carro.start({ hvac: true, duration: 10, temperature: f, defrost: degelo, heatedFeatures: 0, unit: 'F' }));
+    conferir(await noCarro((carro) => carro.start({ hvac: true, duration: 10, temperature: f, defrost: degelo, heatedFeatures: 0, unit: 'F' })));
     return `🚗 ✅ Liguei o carro com o ar em ${c} °C${degelo ? ' e desembaçador' : ''}. Ele desliga sozinho em 10 min se ninguém entrar.`;
   }
   if (acao === 'destravar') {
-    await noCarro((carro) => carro.unlock());
+    conferir(await noCarro((carro) => carro.unlock()));
     return '🚗 🔓 Destravei o carro. Para travar: *!carro travar*';
   }
   throw new Error(`ação desconhecida ${acao}`);
@@ -99,7 +151,8 @@ async function executar(acao, t) {
 /** Texto já sem o "!carro". `pessoa` separa as confirmações de cada um. */
 async function mandar(arg, { pessoa = 'eu' } = {}) {
   const t = semAcento(arg);
-  if (!t || /^(status|estado|como esta|info)$/.test(t)) return status();
+  if (!t || /^(status|estado|como esta|info|tudo)$/.test(t)) return status(false);
+  if (/\b(atualiza|atualizar|ao vivo)\b/.test(t) && !/\b(liga|ligar|destrava|onde)/.test(t)) return status(true);
 
   if (/^(sim|s|confirmo|confirma|pode|ok|isso)\b/.test(t)) {
     const p = pendentes.get(pessoa);
@@ -109,16 +162,24 @@ async function mandar(arg, { pessoa = 'eu' } = {}) {
   }
   if (/^(nao|n|cancela|cancelar)\b/.test(t)) { pendentes.delete(pessoa); return '🚗 Cancelado.'; }
 
-  if (/\b(desliga|desligar|desligue|para|parar)\b/.test(t)) {
+  if (/\b(buzina|buzinar|buzine|horn|alarme)\b/.test(t)) {
+    await noCarro((c) => pedido(c, '/ac/v2/rcs/rhl/hnl', { headers: { 'APPCLOUD-VIN': c.vin() }, corpo: { userName: env().username, vin: c.vin() } }));
+    return '🚗 📯 Buzina e pisca-alerta ligados por alguns segundos.';
+  }
+  if (/\b(pisca|piscar|farol|farois|luz|luzes|lights|alerta)\b/.test(t)) {
+    await noCarro((c) => pedido(c, '/ac/v2/rcs/rhl/light', { headers: { 'APPCLOUD-VIN': c.vin() }, corpo: { userName: env().username, vin: c.vin() } }));
+    return '🚗 💡 Piscando o pisca-alerta por alguns segundos.';
+  }
+  if (/\b(desliga|desligar|desligue|para|parar|stop)\b/.test(t)) {
     await noCarro((c) => c.stop());
-    return '🚗 Desliguei o carro.';
+    return '🚗 Desliguei o carro e o ar.';
   }
   if (/\b(destrava|destravar|abre|abrir|destranca)\b/.test(t)) {
     pendentes.set(pessoa, { acao: 'destravar', arg: t, ate: Date.now() + CONFIRMAR_MS });
     return '🚗 ⚠️ Vou *destravar* o carro. Para confirmar, mande *!carro sim* em até 1 minuto.';
   }
   if (/\b(trava|travar|tranca|trancar|fecha|fechar)\b/.test(t)) {
-    await noCarro((c) => c.lock());
+    conferir(await noCarro((c) => c.lock()));
     return '🚗 🔒 Travei o carro.';
   }
   if (/\b(liga|ligar|ligue|esquenta|esfria|gela|climatiza|partida)\b/.test(t)) {
@@ -128,12 +189,17 @@ async function mandar(arg, { pessoa = 'eu' } = {}) {
   }
   if (/\b(onde|localiza|localizacao|cade|mapa)\b/.test(t)) {
     const l = await noCarro((carro) => carro.location());
-    return `🚗 📍 O carro está aqui: https://maps.google.com/?q=${l.latitude},${l.longitude}`;
+    const link = `https://maps.google.com/?q=${l.latitude},${l.longitude}`;
+    // Localização de verdade do WhatsApp (abre no mapa do celular) e o link, para quem ouve por áudio
+    return [
+      { location: { degreesLatitude: Number(l.latitude), degreesLongitude: Number(l.longitude), name: 'Carro', address: link } },
+      { text: `🚗 📍 O carro está aqui: ${link}` },
+    ];
   }
-  return '🚗 Não entendi. ' + 'Ex.: *!carro*, *!carro ligar*, *!carro ligar 20 graus*, *!carro desligar*, *!carro travar*, *!carro destravar*, *!carro onde*';
+  return '🚗 Não entendi. ' + 'Ex.: *!carro*, *!carro atualizar*, *!carro ligar 20 graus*, *!carro desligar*, *!carro travar*, *!carro destravar*, *!carro buzina*, *!carro piscar*, *!carro onde*';
 }
 
 /** Tem confirmação esperando dessa pessoa? (para um "sim" falado ou escrito virar "!carro sim") */
 const esperando = (pessoa) => { const p = pendentes.get(pessoa); return Boolean(p && Date.now() <= p.ate); };
 
-module.exports = { mandar, configurado, esperando, temperatura, _trocarBiblioteca: (fn) => { criar = fn; carroCache = null; } };
+module.exports = { mandar, configurado, esperando, temperatura, formatarStatus, _trocarBiblioteca: (fn) => { criar = fn; carroCache = null; } };
