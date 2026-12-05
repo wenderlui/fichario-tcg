@@ -27,13 +27,15 @@ function comTempoLimite(promessa, ms) {
 function mensagemDeErro(err) {
   if (err instanceof Demorou) return '⏳ Demorou demais para responder. Tenta de novo daqui a pouco.';
   if (err instanceof ServicoFora && err.servico === 'TCGdex') return '🌐 A base de cartas (TCGdex) não respondeu agora. Tenta de novo em 1 minuto.';
+  if (err instanceof ServicoFora && err.servico === 'Lorcast') return '🌐 A base de cartas de Lorcana (Lorcast) não respondeu agora. Tenta de novo em 1 minuto.';
+  if (err instanceof ServicoFora && err.servico === 'transcrição') return '🎤 Não consegui ouvir o áudio agora. Tenta de novo ou escreve a pergunta.';
   if (err instanceof ServicoFora && err.servico === 'banco') return '🗄️ O banco de trocas não respondeu agora. Tenta de novo em 1 minuto.';
   return '⚠️ Deu um erro aqui, tenta de novo em instantes. Se continuar, mande *!status*.';
 }
 
 // ---------- comandos que existem e sugestão para os errados ----------
-const COMANDOS = ['ajuda', 'carta', 'preco', 'troca', 'quemtem', 'galera', 'app', 'site', 'status', 'grupo', 'personalizar'];
-const APELIDOS = { help: 'ajuda', comandos: 'ajuda', 'preço': 'preco', trocas: 'troca', foto: 'carta' };
+const COMANDOS = ['ajuda', 'carta', 'preco', 'troca', 'quemtem', 'galera', 'app', 'site', 'status', 'grupo', 'personalizar', 'lorcana'];
+const APELIDOS = { help: 'ajuda', comandos: 'ajuda', 'preço': 'preco', trocas: 'troca', foto: 'carta', lor: 'lorcana' };
 
 function distancia(a, b) {
   const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);

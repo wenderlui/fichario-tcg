@@ -1,6 +1,6 @@
 # Bot do WhatsApp
 
-O "plus" do Fichário: fica no grupo dos amigos, responde preço e "quem tem", e avisa quando chega ou é aceito um pedido de troca feito no app.
+O "plus" do Fichário: fica no grupo dos amigos, responde preço (Pokémon e Disney Lorcana) e "quem tem", entende áudio e responde por voz, e avisa quando chega ou é aceito um pedido de troca feito no app.
 Lê o mesmo banco (veja [`../supabase`](../supabase)) com a chave `service_role`, que fica **só** no `.env` deste bot.
 
 ## Comandos
@@ -8,7 +8,9 @@ Lê o mesmo banco (veja [`../supabase`](../supabase)) com a chave `service_role`
 | Comando | O que faz |
 |---|---|
 | `!carta charizard ex 199` | Preço (com a fonte e a data), raridade, foto e links de compra: TCGplayer, Cardmarket, Liga Pokémon e Mercado Livre |
-| Foto com legenda `!carta` | Identifica a carta pela foto (Claude) e mostra o preço |
+| `!lorcana elsa 207` (ou `!lor 1-207`) | Carta de Disney Lorcana (Lorcast): preço Normal e Foil no TCGplayer, raridade, tinta, foto e links (TCGplayer, Cardmarket, Mercado Livre) |
+| Foto com legenda `!carta` | Identifica a carta pela foto (Claude), Pokémon ou Lorcana, e mostra o preço |
+| 🎤 Mensagem de voz | No privado, ou respondendo uma mensagem do bot no grupo: o bot transcreve, responde por escrito e também em áudio |
 | Responder uma foto com `!carta` | Mesma coisa, para fotos já enviadas |
 | `!troca wender` | Lista as cartas de troca de alguém |
 | `!quemtem pikachu` | Quem tem essa carta para trocar |
@@ -35,6 +37,18 @@ Comando errado não fica sem resposta: o bot avisa e sugere o mais parecido (ex.
 
 Os comandos também aparecem no app, na tela "Bot do WhatsApp" (`app/src/app/bot.tsx`). Mudou um comando aqui? Mude lá também.
 
+## Voz (áudio do WhatsApp)
+
+- **Ouvir:** o áudio vai para o **Groq** (Whisper large v3 turbo), que tem plano **grátis** (cerca de 2 h de áudio por hora e 8 h por dia; o pago custa US$ 0,04 por hora de áudio). Crie a chave em https://console.groq.com (API Keys, começa com `gsk_`) e ponha em `GROQ_API_KEY`. Opcional: `OPENAI_API_KEY` (pago, ~US$ 0,003 por minuto) como reserva.
+- **Entender:** o texto do áudio segue o mesmo caminho da conversa: com a chave do Claude ele entende tudo; sem ela, o modo grátis por palavras-chave.
+- **Falar:** a resposta também vai como mensagem de voz, com a voz neural do Microsoft Edge (grátis, sem chave). O `ffmpeg-static`, instalado junto, converte para o formato de voz do WhatsApp; sem ele, vai um arquivo MP3. `VOZ_RESPONDER=0` desliga.
+- **No grupo** o bot só escuta áudio que **responde uma mensagem dele** (`VOZ_GRUPO=responder`), para não mandar os áudios da galera para fora. Com `VOZ_GRUPO=todos` ele ouve todos e responde quando o áudio começa com "bot" ou "fichário".
+- Testar: `npm run teste -- --voz "!lorcana elsa 207"` grava `teste-voz.ogg`. `npm run teste -- --ouvir audio.ogg` transcreve um áudio.
+
+## Lorcana
+
+`!lorcana` (ou `!lor`) busca na **Lorcast** (grátis, sem chave), a mesma fonte do app de Lorcana. Os nomes vão em inglês: `!lorcana elsa`, `!lorcana elsa spirit of winter`, `!lorcana elsa 207` ou pelo id `!lor 1-207` (coleção-número). Preço só em US$ (TCGplayer), atualizado uma vez por dia. A foto vem do TCGplayer, porque a da Lorcast é AVIF e o WhatsApp não mostra. As trocas e o `!quemtem` continuam sendo do app de Pokémon.
+
 ## Conversa normal (com o Claude)
 
 Além dos comandos com `!`, dá para conversar:
@@ -44,8 +58,46 @@ Além dos comandos com `!`, dá para conversar:
 **Modo grátis (sem chave do Claude):** o bot entende as perguntas mais comuns por palavras-chave e responde com os mesmos dados dos comandos: _quanto vale…_, _alguém tem…_, _cartas da ana_, _quem está cadastrado_, _link do app_. Pergunta fora disso recebe a lista de exemplos. Foto precisa do Claude.
 **Com a chave do Claude:** a conversa fica livre, ele entende qualquer jeito de perguntar e identifica a carta pela foto. Se o Claude falhar (sem crédito, fora do ar), o bot volta sozinho para o modo grátis.
 
-O Claude usa ferramentas que só **leem** dados: a busca de cartas na TCGdex e as consultas de troca (quem tem, cartas de alguém, galera). Pela conversa o bot não cadastra, não pede e não aceita trocas: isso é no app.
+O Claude usa ferramentas que só **leem** dados: a busca de cartas na TCGdex e na Lorcast (Lorcana) e as consultas de troca (quem tem, cartas de alguém, galera). Pela conversa o bot não cadastra, não pede e não aceita trocas: isso é no app.
 Para proteger o seu crédito, cada pessoa tem um limite por hora (`CONVERSA_LIMITE_HORA`) e o bot tem um limite por dia (`CONVERSA_LIMITE_DIA`). 
+
+## Casa: luzes, TV, PC e câmeras (só para os donos)
+
+Comandos que mexem na casa. **Só os números de `CASA_NUMEROS`** (no `.env`) conseguem usar, e por padrão **só no privado** com o bot (`CASA_NO_GRUPO=0`), para as fotos das câmeras não irem para o grupo. Cartas e trocas continuam para todo mundo. (Quer o bot inteiro só para esses números? `BOT_SO_NUMEROS=1`.) Esses comandos não aparecem no `!ajuda` nem no app: mande `!casa` para ver.
+
+| Comando | O que faz |
+|---|---|
+| `!casa` | O que está configurado e a lista de comandos |
+| `!luz` · `!luz sala liga` · `!luz quarto 30%` · `!luz tv azul` · `!luz desliga tudo` | Philips Hue (cômodos e lâmpadas com os nomes do app Hue) e Govee |
+| `!tv liga` · `!tv desliga` · `!tv volume +5` · `!tv mudo` · `!tv canal 5` · `!tv netflix` · `!tv pausa` | TV Samsung |
+| `!pc` · `!pc travar` · `!pc desligar` · `!pc reiniciar` · `!pc cancelar` · `!pc volume +10` · `!pc tela` | O PC onde o bot roda (Windows). Desligar e reiniciar esperam 1 minuto: dá para cancelar |
+| `!cam` · `!cam foto garagem` · `!cam armar` · `!cam desarmar` | Câmeras Blink |
+| `!carro` · `!carro ligar 20 graus` · `!carro desligar` · `!carro travar` · `!carro destravar` · `!carro onde` | Hyundai com Bluelink dos EUA. **Ligar e destravar pedem confirmação**: o bot pergunta e só faz se a mesma pessoa mandar `!carro sim` (ou falar "sim") em até 1 minuto |
+| `!meuid` | Mostra o seu id no WhatsApp (se o número não for reconhecido, ponha esse id em `CASA_NUMEROS`) |
+
+Também dá para **falar normal ou mandar áudio**: _apaga a luz da sala_, _liga a tv_, _coloca netflix na tv_, _trava o pc_, _foto da câmera da garagem_. Isso é entendido por palavras-chave, **sem gastar o Claude**.
+
+### Configurar (uma vez, no PC do bot)
+
+Abra a pasta `bot`, clique na barra de endereço, digite `cmd` e Enter. Na janela preta:
+
+- **Philips Hue:** `npm run casa -- hue`. Ele acha a ponte e pede para **apertar o botão redondo da ponte**. Grátis e pela rede de casa.
+- **Govee:** no app Govee, em cada luz: ⚙️ › **LAN Control** ligado. Depois `npm run casa -- govee` e dê um nome para cada luz (ex.: `tv`). Se o modelo não tiver LAN Control, o configurador pede a **chave grátis da Govee** (app Govee › Perfil › ⚙️ › Apply for API Key).
+- **TV Samsung** (Smart TV 2016 ou mais nova): com a TV ligada, `npm run casa -- tv`, digite o IP da TV e escolha **Permitir** no aviso que aparece na TV. Para **ligar** a TV pelo bot, ative na TV: Configurações › Geral › Rede › Configurações avançadas › **Ligar com dispositivo móvel**. Não usa a nuvem do SmartThings, porque a chave pessoal dele agora vence em 24 horas.
+- **PC:** nada a configurar.
+- **Blink:** `npm run casa -- blink`, com e-mail e senha da Blink e o **código** que ela manda por SMS ou e-mail. A senha não é salva; o bot guarda só o acesso e renova sozinho. A Blink não tem API oficial: o bot usa o mesmo caminho do app (como o blinkpy do Home Assistant). Se a Blink mudar o login, pode parar até atualizarmos.
+- **Carro Hyundai (Bluelink dos EUA):** ponha no `.env` o login do app Bluelink (`BLUELINK_USUARIO`, `BLUELINK_SENHA`) e o PIN de 4 dígitos (`BLUELINK_PIN`) e reabra o bot. Usa a biblioteca não oficial [bluelinky](https://github.com/Hacksore/bluelinky), o mesmo caminho do app; a Hyundai pode mudar e parar até atualizarmos. A temperatura vai em °C (o bot converte para °F); o motor desliga sozinho em 10 min.
+- `npm run casa` mostra o que já está configurado. As chaves ficam em `bot/casa.json` (fora do GitHub; não mande para ninguém).
+
+### Câmeras Blink sem plano ("vigia")
+
+Sem o plano pago, a Blink não guarda os vídeos na nuvem. Com um **Sync Module 2 com pen drive**, ela grava os vídeos de movimento no pen drive, e o bot:
+1. a cada `CAMERA_VIGIA_MIN` minutos (padrão 5) vê se tem vídeo novo;
+2. copia para o PC (`CAMERA_PASTA`, padrão `bot/cameras/AAAA-MM-DD/`);
+3. manda no privado dos donos uma foto do vídeo: "Movimento: Garagem · 14:32";
+4. opcional, `CAMERA_IA=1`: o Claude Haiku olha a foto e diz se tem pessoa (~US$ 0,0006 por vídeo, menos de R$ 1 por mês com 50 vídeos por dia). Com `CAMERA_SO_PESSOAS=1` ele só avisa quando tem gente.
+
+As câmeras só gravam quando o sistema está **armado** (`!cam armar`). Sem o Sync Module 2 com pen drive, a vigia não tem de onde tirar os vídeos (o bot avisa isso uma vez no console); `!cam foto` continua funcionando.
 
 ## Como configurar no Windows (no seu PC)
 

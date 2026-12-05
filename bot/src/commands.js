@@ -1,5 +1,6 @@
 // Comandos do bot. Cada função recebe `reply(conteudo)` para responder.
 const { searchCards, cardCaption, usd } = require('./cards');
+const { searchLorcana, captionLorcana } = require('./lorcana');
 const db = require('./db');
 const { comandoDesconhecido } = require('./seguranca');
 
@@ -16,9 +17,11 @@ const PERSONALIZAR = `🎨 *Personalizar é no app*, cada um no seu: cor, fichá
 
 const AJUDA = `🃏 *Fichário TCG — comandos*
 
-*!carta charizard ex 199* — preço e raridade
-📷 Foto da carta com legenda *!carta* — identifica pela foto
+*!carta charizard ex 199* — preço e raridade (Pokémon)
+*!lorcana elsa 207* — carta de Disney Lorcana (ou *!lor 1-207*)
+📷 Foto da carta com legenda *!carta* — identifica pela foto (Pokémon ou Lorcana)
 ↩️ Ou responda uma foto com *!carta*
+🎤 *Mande um áudio* (no privado, ou respondendo uma mensagem do bot no grupo) que eu entendo e respondo também por áudio
 
 *!troca wender* — cartas de troca de alguém
 *!quemtem pikachu* — quem tem essa carta pra trocar
@@ -35,11 +38,12 @@ async function sendCardResults(cards, reply, intro = '') {
     return reply({ text: `${intro}Não achei essa carta 😕\nTente o nome em inglês e o número, ex: *!carta pikachu 25*` });
   }
   const [best, ...others] = cards;
-  let caption = intro + cardCaption(best);
+  const lorcana = best.jogo === 'lorcana';
+  let caption = intro + (lorcana ? captionLorcana(best) : cardCaption(best));
   if (others.length) {
     caption +=
       '\n\n_Outras versões:_\n' +
-      others.slice(0, 4).map((c) => `• ${c.name} — ${c.setName} #${c.number} · ${usd(c.priceUsd)}`).join('\n');
+      others.slice(0, 4).map((c) => `• ${c.name} — ${c.setName} #${c.number}${lorcana ? ` (!lor ${c.id})` : ''} · ${usd(c.priceUsd)}`).join('\n');
   }
   if (best.image) {
     // Se a imagem não carregar (site de imagens fora do ar), manda só o texto.
@@ -69,6 +73,14 @@ async function handleCommand(text, reply) {
     case 'preço': {
       if (!arg) return reply({ text: 'Manda o nome da carta, ex: *!carta charizard ex 199*\nOu uma foto com a legenda *!carta*' });
       const cards = await searchCards(arg);
+      return sendCardResults(cards, reply);
+    }
+
+    case 'lorcana':
+    case 'lor': {
+      if (!arg) return reply({ text: 'Manda o nome da carta de Lorcana em inglês, ex: *!lorcana elsa 207* ou *!lor 1-207*' });
+      const cards = await searchLorcana(arg);
+      if (!cards.length) return reply({ text: 'Não achei essa carta de Lorcana 😕\nTente o nome em inglês, com a versão ou o número, ex: *!lorcana elsa spirit of winter* ou *!lor 1-207*' });
       return sendCardResults(cards, reply);
     }
 
@@ -139,6 +151,8 @@ async function statusText() {
   let motivo = null;
   const tcgdex = await require('./cards').getCard('base1-4').then(Boolean).catch((e) => { motivo = e.motivo; return false; });
   const reserva = tcgdex ? null : await require('./reserva').searchCards({ name: 'charizard', number: '4' }, 1).then((r) => r.length > 0).catch(() => false);
+  const lorcast = await searchLorcana('1-1').then((r) => r.length > 0).catch(() => false);
+  const voz = require('./voz');
   const banco = await db.ping().catch(() => false);
   const min = Math.round((Date.now() - INICIO) / 60000);
   const ligado = min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${min % 60} min`;
@@ -147,8 +161,10 @@ async function statusText() {
     `• Ligado há ${ligado}`,
     `• Base de cartas (TCGdex): ${tcgdex ? '✅' : `❌ fora do ar${motivo === 'CERT_HAS_EXPIRED' ? ' (certificado do site vencido)' : motivo ? ` (${motivo})` : ''}`}`,
     ...(tcgdex ? [] : [`• Base reserva (Pokémon TCG API): ${reserva ? '✅ usando ela' : '❌ fora do ar'}`]),
+    `• Lorcana (Lorcast): ${lorcast ? '✅' : '❌ fora do ar'}`,
     `• Banco de trocas: ${db.supabase ? (banco ? '✅' : '❌ fora do ar') : '⚪ não configurado'}`,
     `• Claude: ${hasClaude ? `✅ foto ${VISION_MODEL}, conversa ${MODEL}` : '⚪ modo grátis'}`,
+    `• Voz: ${voz.statusTexto()}`,
   ].join('\n');
 }
 
@@ -160,6 +176,15 @@ async function handlePhoto(buffer, mimetype, reply) {
   const id = await identifyCard(buffer, mimetype);
   if (!id.found || !id.name) {
     return reply({ text: 'Não consegui ler a carta 😕 Tenta uma foto mais de perto, reta e com boa luz.' });
+  }
+  if (id.game === 'lorcana') {
+    const nome = [id.name, id.version].filter(Boolean).join(' - ');
+    const intro = `📷 Identifiquei (Lorcana): _${nome}${id.number ? ` #${id.number}` : ''}_\n\n`;
+    // Primeiro pelo nome + número; se não achar, pelo nome + versão.
+    let cards = id.number ? await searchLorcana(`${id.name} ${id.number}`) : [];
+    if (!cards.length) cards = await searchLorcana([id.name, id.version].filter(Boolean).join(' '));
+    if (!cards.length) return reply({ text: `${intro}Não achei essa carta na Lorcast 😕 Tente *!lorcana ${id.name}*` });
+    return sendCardResults(cards, reply, intro);
   }
   const query = id.number ? `${id.name} ${id.number}` : id.name;
   const cards = await searchCards(query, { total: id.set_total });

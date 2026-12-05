@@ -19,14 +19,16 @@ if not exist ".env" (
   exit /b 0
 )
 
-if not exist "node_modules" (
-  echo Instalando o bot pela primeira vez, espere um pouco...
+rem Instala de novo quando a versao do bot muda (pacotes novos, como a voz).
+if not exist "node_modules\.instalado-0.3.1" (
+  echo Instalando o bot, espere um pouco...
   call npm install --omit=dev
   if errorlevel 1 (
     echo Nao consegui instalar. Confira a internet e rode de novo.
     pause
     exit /b 1
   )
+  echo ok> "node_modules\.instalado-0.3.1"
 )
 
 :loop
