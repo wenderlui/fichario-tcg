@@ -111,7 +111,7 @@ function iniciar(avisar) {
       const r = await rodada(avisar);
       if (!r.algumAtivo && !avisouSemPenDrive) {
         avisouSemPenDrive = true;
-        console.log('📷 Vigia da Blink: nenhum Sync Module 2 com pen drive ativo. Sem ele, não dá para guardar os vídeos sem o plano.');
+        console.log('📷 Vigia da Blink: sem Sync Module 2 com pen drive, então não há vídeos para guardar (o !cam foto funciona normal). Vou conferir só 1 vez por hora. Para desligar de vez: CAMERA_VIGIA_MIN=0 no .env.');
       }
     } catch (err) {
       console.error('Vigia da Blink:', err.message);
@@ -119,8 +119,17 @@ function iniciar(avisar) {
       rodando = false;
     }
   };
-  setTimeout(vez, 20000);
-  return setInterval(vez, MIN * 60000);
+  // Sem Sync Module 2 com pen drive, não adianta perguntar à Blink a cada poucos minutos:
+  // depois do primeiro aviso, confere só 1 vez por hora (para notar quando ele for instalado).
+  let ultima = 0;
+  const tique = () => {
+    const intervalo = avisouSemPenDrive ? Math.max(MIN, 60) : MIN;
+    if (Date.now() - ultima < intervalo * 60000 - 1000) return;
+    ultima = Date.now();
+    vez();
+  };
+  setTimeout(tique, 20000);
+  return setInterval(tique, MIN * 60000);
 }
 
 module.exports = { iniciar, rodada, fotoDoVideo, nomeArquivo };
