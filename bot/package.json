@@ -1,8 +1,8 @@
 {
   "name": "fichario-tcg-bot",
-  "version": "0.2.0",
+  "version": "0.3.1",
   "private": true,
-  "description": "Bot de WhatsApp do Fichário TCG: cartas de Pokémon e Lorcana por texto, foto e áudio, e trocas entre amigos",
+  "description": "Bot de WhatsApp do Fichário TCG: cartas de Pokémon e Lorcana por texto, foto e áudio, trocas entre amigos e comandos da casa (luz, TV, PC e câmeras)",
   "main": "src/index.js",
   "engines": {
     "node": ">=20"
@@ -10,16 +10,19 @@
   "scripts": {
     "start": "node src/index.js",
     "teste": "node src/teste.js",
-    "test": "node --test"
+    "test": "node --test",
+    "casa": "node src/casa/configurar.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.14.0",
     "@supabase/supabase-js": "^2.47.0",
     "@whiskeysockets/baileys": "^6.7.18",
+    "bluelinky": "^10.0.0",
     "dotenv": "^16.4.7",
+    "msedge-tts": "^2.1.1",
     "pino": "^9.5.0",
     "qrcode-terminal": "^0.12.0",
-    "msedge-tts": "^2.1.1"
+    "ws": "^8.18.0"
   },
   "optionalDependencies": {
     "ffmpeg-static": "^5.2.0"

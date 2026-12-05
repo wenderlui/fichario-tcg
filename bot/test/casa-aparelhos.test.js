@@ -1,0 +1,52 @@
+// Testa Hue e Govee com aparelhos de mentira (servidor HTTP e UDP locais).
+const test = require('node:test');
+const assert = require('node:assert');
+const http = require('http');
+const dgram = require('dgram');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+process.env.CASA_ARQUIVO = path.join(os.tmpdir(), `casa-aparelhos-${process.pid}.json`);
+const config = require('../src/casa/config');
+const hue = require('../src/casa/hue');
+
+test('Hue: liga o cômodo pelo nome e a Govee pela rede', async (t) => {
+  const pedidos = [];
+  const ponte = http.createServer((req, res) => {
+    let corpo = '';
+    req.on('data', (c) => (corpo += c));
+    req.on('end', () => {
+      pedidos.push({ metodo: req.method, url: req.url, corpo: corpo ? JSON.parse(corpo) : null });
+      res.setHeader('Content-Type', 'application/json');
+      if (req.url.endsWith('/groups')) return res.end(JSON.stringify({ 1: { name: 'Sala de Estar', type: 'Room', state: { any_on: false } } }));
+      if (req.url.endsWith('/lights')) return res.end(JSON.stringify({ 5: { name: 'Abajur', state: { on: true, reachable: true } } }));
+      res.end(JSON.stringify([{ success: {} }]));
+    });
+  });
+  await new Promise((r) => ponte.listen(0, '127.0.0.1', r));
+  const udp = dgram.createSocket('udp4');
+  const pacotes = [];
+  udp.on('message', (m) => pacotes.push(JSON.parse(m)));
+  await new Promise((r) => udp.bind(4003, '127.0.0.1', r));
+  t.after(() => { ponte.close(); udp.close(); fs.rmSync(config.ARQUIVO, { force: true }); });
+
+  config.salvar({ hue: { ip: `127.0.0.1:${ponte.address().port}`, usuario: 'abc' }, govee: { luzes: [{ nome: 'tv', ip: '127.0.0.1' }] } });
+
+  assert.strictEqual(await hue.mandar('sala liga'), '💡 Pronto, liguei Sala de Estar.');
+  assert.deepStrictEqual(pedidos.at(-1), { metodo: 'PUT', url: '/api/abc/groups/1/action', corpo: { on: true } });
+
+  assert.strictEqual(await hue.mandar('abajur 40%'), '💡 Pronto, liguei Abajur (40%).');
+  assert.strictEqual(pedidos.at(-1).url, '/api/abc/lights/5/state');
+
+  assert.strictEqual(await hue.mandar('tv azul'), '💡 Pronto, liguei tv (azul).');
+  await new Promise((r) => setTimeout(r, 100));
+  assert.deepStrictEqual(pacotes.map((p) => p.msg.cmd), ['turn', 'colorwc']);
+  assert.deepStrictEqual(pacotes[1].msg.data.color, { r: 0, g: 0, b: 255 });
+
+  assert.strictEqual(await hue.mandar('desliga tudo'), '💡 Pronto, desliguei todas as luzes.');
+  assert.strictEqual(pedidos.at(-1).url, '/api/abc/groups/0/action');
+
+  const lista = await hue.listar();
+  assert.match(lista, /Sala de Estar/);
+  assert.match(lista, /🌈 tv/);
+});

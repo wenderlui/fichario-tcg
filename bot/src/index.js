@@ -17,6 +17,8 @@ const { calledBot, cleanQuestion, respondeuOBot } = require('./chamada');
 const voz = require('./voz');
 const fs = require('fs');
 const seg = require('./seguranca');
+const casa = require('./casa');
+const acesso = casa.criarAcesso(); // quem pode mandar na casa: CASA_NUMEROS no .env
 
 const TEMPO_LIMITE_MS = 60000; // nenhuma resposta passa de 1 minuto
 const TEMPO_LIMITE_AUDIO_MS = 100000; // áudio: ouvir + responder + falar
@@ -95,6 +97,7 @@ async function start() {
       reconexoes = 0;
       console.log('✅ Bot conectado ao WhatsApp');
       startNotifier(sock);
+      iniciarVigia(sock);
     }
     if (connection === 'close') {
       clearInterval(notifyTimer);
@@ -139,6 +142,7 @@ async function onMessage(sock, msg) {
   const text = seg.limitarTexto(textOf(m).trim());
   const isGroup = jid.endsWith('@g.us');
 
+  if (!acesso.podeBot(msg)) return; // BOT_SO_NUMEROS=1: o bot inteiro só para os números de CASA_NUMEROS
   if (m.audioMessage) return onAudio(sock, msg, m, isGroup);
 
   // Comando é "!" seguido de letra; "!!!" ou "! " no meio da conversa não é comando.
@@ -151,9 +155,14 @@ async function onMessage(sock, msg) {
   if (cmd.toLowerCase() === 'grupo') {
     return sock.sendMessage(jid, { text: isGroup ? `Id deste grupo:\n${jid}` : 'Mande isso dentro de um grupo.' }, { quoted: msg });
   }
-  if (isGroup && GROUP_IDS.length && !GROUP_IDS.includes(jid)) return;
+  if (cmd.toLowerCase() === 'meuid') return sock.sendMessage(jid, { text: casa.meuId(msg) }, { quoted: msg });
 
   const reply = (content) => sock.sendMessage(jid, content, { quoted: msg });
+
+  // Comandos da casa (!luz, !tv, !pc, !cam, !casa): só para os números liberados, em qualquer chat
+  if (casa.qualComando(text)) return comandoDeCasa(sock, msg, text, isGroup, reply);
+
+  if (isGroup && GROUP_IDS.length && !GROUP_IDS.includes(jid)) return;
 
   // Foto: legenda "!carta" na própria foto, ou responder uma foto com "!carta"
   const quoted = m.extendedTextMessage?.contextInfo?.quotedMessage;
@@ -171,6 +180,22 @@ async function onMessage(sock, msg) {
   await sock.sendPresenceUpdate('composing', jid);
   return handleCommand(text, reply);
 }
+
+/** Roda um comando da casa se a pessoa puder. Quem não pode recebe um aviso curto (no grupo, nada). */
+async function comandoDeCasa(sock, msg, texto, isGroup, reply) {
+  const p = casa.permissao(acesso, msg, isGroup);
+  if (p === 'negado') return isGroup ? undefined : reply({ text: casa.RESPOSTAS.negado });
+  if (p === 'privado') return reply({ text: casa.RESPOSTAS.privado });
+  await sock.sendPresenceUpdate('composing', msg.key.remoteJid);
+  return casa.rodar(texto, reply, { pessoa: quem(msg) });
+}
+
+/** Frase normal ou áudio pedindo algo da casa ("apaga a luz da sala"): só para os números liberados, sem gastar o Claude. */
+function pedidoDeCasa(msg, pergunta, isGroup) {
+  if (casa.permissao(acesso, msg, isGroup) !== 'rodar') return null;
+  return casa.entenderCasa(pergunta, quem(msg));
+}
+const quem = (msg) => msg.key.participant || msg.key.remoteJid;
 
 /** Anti-spam: até LIMITE_POR_MINUTO mensagens por pessoa por minuto. Avisa uma vez e depois ignora. */
 async function liberado(sock, msg) {
@@ -203,6 +228,8 @@ async function onConversation(sock, msg, m, text, isGroup) {
 
   const question = cleanQuestion(sock, text);
   if (!question) return reply({ text: 'Oi! Me pergunte de cartas, preços ou trocas. Ex.: "quanto vale um charizard ex 199?" ou "alguém tem pikachu?" Ou mande *!ajuda*.' });
+  const daCasa = pedidoDeCasa(msg, question, isGroup);
+  if (daCasa) return casa.rodar(daCasa, reply, { pessoa: quem(msg) });
   const pessoa = msg.key.participant || jid;
   const answer = await conversar({ chat: jid, pessoa, nome: msg.pushName || '', texto: question });
   if (answer.comando) return handleCommand(answer.comando, reply);
@@ -250,16 +277,30 @@ async function onAudio(sock, msg, m, isGroup) {
     return reply(content);
   };
 
-  const pessoa = msg.key.participant || jid;
-  const answer = await conversar({ chat: jid, pessoa, nome: msg.pushName || '', texto: question });
-  if (answer.comando) await handleCommand(answer.comando, replyAudio);
-  else await replyAudio({ text: answer.texto });
+  const daCasa = pedidoDeCasa(msg, question, isGroup);
+  if (daCasa) {
+    await casa.rodar(daCasa, replyAudio, { pessoa: quem(msg) });
+  } else {
+    const pessoa = msg.key.participant || jid;
+    const answer = await conversar({ chat: jid, pessoa, nome: msg.pushName || '', texto: question });
+    if (answer.comando) await handleCommand(answer.comando, replyAudio);
+    else await replyAudio({ text: answer.texto });
+  }
 
   const audio = await voz.respostaEmAudio(escrito.join('\n'));
   if (audio) {
     await sock.sendPresenceUpdate('recording', jid);
     await sock.sendMessage(jid, audio, { quoted: msg });
   }
+}
+
+/** Vigia das câmeras Blink: vídeo novo no pen drive vai para o PC e o aviso vai no privado dos donos. */
+let vigiaTimer = null;
+function iniciarVigia(sock) {
+  clearInterval(vigiaTimer);
+  vigiaTimer = require('./casa/vigia').iniciar(async (conteudo) => {
+    for (const n of acesso.numeros) await sock.sendMessage(`${n}@s.whatsapp.net`, conteudo).catch((e) => console.error('Aviso da câmera falhou:', e.message));
+  });
 }
 
 /** A cada 30s, avisa no grupo os pedidos de troca novos e aceitos */

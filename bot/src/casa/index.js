@@ -1,0 +1,105 @@
+// Comandos de casa: !luz (Philips Hue), !tv (Samsung), !pc (este PC) e !cam (Blink).
+// Só os números de CASA_NUMEROS (no .env) podem usar. Por padrão, só no privado com o bot.
+const hue = require('./hue');
+const tv = require('./tv');
+const pc = require('./pc');
+const blink = require('./blink');
+const carro = require('./carro');
+const { semAcento, CasaErro } = require('./util');
+const { criarAcesso, idsDe } = require('./acesso');
+
+const COMANDOS = {
+  luz: 'luz', luzes: 'luz', hue: 'luz', lampada: 'luz', govee: 'luz',
+  tv: 'tv', televisao: 'tv',
+  pc: 'pc', computador: 'pc',
+  cam: 'cam', camera: 'cam', cameras: 'cam', blink: 'cam',
+  carro: 'carro', car: 'carro', hyundai: 'carro', bluelink: 'carro',
+  casa: 'casa',
+};
+
+const AJUDA = `🏠 *Comandos da casa* (só para os donos)
+
+💡 *!luz* — ver as luzes · *!luz sala liga* · *!luz quarto 30%* · *!luz tv azul* (Govee) · *!luz desliga tudo*
+📺 *!tv liga* · *!tv desliga* · *!tv volume +5* · *!tv mudo* · *!tv canal 5* · *!tv netflix* · *!tv pausa*
+🖥️ *!pc* — status · *!pc travar* · *!pc desligar* · *!pc cancelar* · *!pc volume +10* · *!pc tela*
+📷 *!cam* — câmeras · *!cam foto sala* · *!cam armar* · *!cam desarmar*
+🚗 *!carro* — status · *!carro ligar 20 graus* · *!carro desligar* · *!carro travar* · *!carro destravar* · *!carro onde* (ligar e destravar pedem *!carro sim*)
+
+🎤 Também vale falar normal ou mandar áudio: _apaga a luz da sala_, _liga a tv_, _trava o pc_, _foto da câmera da garagem_, _liga o carro_.`;
+
+/** "!Luz sala" → "luz"; null se não for comando de casa. */
+function qualComando(texto) {
+  const m = String(texto).match(/^!\s*([a-zà-ú]+)/i);
+  return m ? COMANDOS[semAcento(m[1])] || null : null;
+}
+
+/** Frase normal → comando de casa, sem gastar o Claude. Ex.: "apaga a luz da sala" → "!luz apaga a luz da sala". */
+function entenderCasa(texto, pessoa) {
+  const t = semAcento(texto).replace(/[?!.,;:]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!t) return null;
+  // "sim" / "não" logo depois de "!carro ligar" ou "!carro destravar"
+  if (pessoa && carro.esperando(pessoa) && /^(sim|s|confirmo|confirma|pode|isso|nao|n|cancela)( pode)?$/.test(t)) return `!carro ${t}`;
+  const acao = /\b(liga|ligar|ligue|desliga|desligar|desligue|apaga|apagar|apague|acende|acender|acenda|trava|travar|bloqueia|reinicia|reiniciar|cancela|volume|som|mudo|abre|abrir|coloca|poe|bota|foto|mostra|ver|olha|arma|armar|desarma|desarmar|pausa|pausar|play|aumenta|abaixa|diminui|dormir|destrava|destravar|onde|cade|esquenta|esfria)\b|\d+%/;
+  if (!acao.test(t)) return null;
+  if (/\b(luz|luzes|lampada|lampadas|abajur|luminaria)\b/.test(t)) return `!luz ${t}`;
+  if (/\b(tv|televisao|televisor|netflix|youtube)\b/.test(t)) return `!tv ${t.replace(/\b(a|o|na|no|da|do)?\s*(tv|televisao|televisor)\b/g, ' ').replace(/\s+/g, ' ').trim()}`;
+  if (/\b(pc|computador|notebook)\b/.test(t)) return `!pc ${t.replace(/\b(o|no|do)?\s*(pc|computador|notebook)\b/g, ' ').replace(/\s+/g, ' ').trim()}`;
+  if (/\b(camera|cameras|blink)\b/.test(t)) return `!cam ${t}`;
+  if (/\b(carro|santa fe|hyundai)\b/.test(t)) return `!carro ${t.replace(/\b(o|no|do)?\s*(carro|santa fe|hyundai)\b/g, ' ').replace(/\s+/g, ' ').trim()}`;
+  return null;
+}
+
+async function estado() {
+  const ok = (x) => (x ? '✅' : '⚪ falta configurar');
+  return [
+    '🏠 *Casa*',
+    `• Luzes Hue: ${ok(hue.configurado())}`,
+    `• Luzes Govee: ${ok(require('./govee').configurado())}`,
+    `• TV Samsung: ${ok(tv.configurado())}`,
+    `• PC: ${pc.WINDOWS ? '✅' : '⚪ só no Windows'}`,
+    `• Câmeras Blink: ${ok(blink.configurado())}`,
+    `• Carro (Bluelink): ${ok(carro.configurado())}`,
+    '',
+    AJUDA,
+  ].join('\n');
+}
+
+/** Roda um comando de casa e responde. Erros conhecidos viram mensagem simples. */
+async function rodar(texto, reply, { pessoa } = {}) {
+  const qual = qualComando(texto);
+  const arg = String(texto).replace(/^!\s*\S+\s*/, '').slice(0, 120);
+  try {
+    let r;
+    if (qual === 'luz') r = await hue.mandar(arg);
+    else if (qual === 'tv') r = await tv.mandar(arg);
+    else if (qual === 'pc') r = await pc.mandar(arg);
+    else if (qual === 'cam') r = await blink.mandar(arg);
+    else if (qual === 'carro') r = await carro.mandar(arg, { pessoa });
+    else r = await estado();
+    return reply(typeof r === 'string' ? { text: r } : r);
+  } catch (err) {
+    if (err instanceof CasaErro) return reply({ text: err.message });
+    console.error(`Erro no comando de casa (${qual}):`, err?.message || err);
+    return reply({ text: '⚠️ Não consegui fazer isso agora. Tenta de novo em instantes.' });
+  }
+}
+
+/**
+ * Decide o que fazer com um comando de casa: 'rodar', 'privado' (pedir para mandar no privado)
+ * ou 'negado'. `isGroup` vem do index.js.
+ */
+function permissao(acesso, msg, isGroup) {
+  if (!acesso.podeCasa(msg)) return 'negado';
+  if (isGroup && !acesso.noGrupo) return 'privado';
+  return 'rodar';
+}
+
+const RESPOSTAS = {
+  negado: '🔒 Esse comando é só para os donos da casa.',
+  privado: '🔒 Comandos da casa só no privado com o bot. Me manda lá 🙂',
+};
+
+/** !meuid: mostra os ids de quem mandou (para pôr em CASA_NUMEROS se o número não funcionar). */
+const meuId = (msg) => `🪪 Seus ids no WhatsApp:\n${idsDe(msg).join('\n') || '(não achei)'}\n\nPara liberar os comandos da casa, ponha um deles em *CASA_NUMEROS* no .env do bot.`;
+
+module.exports = { qualComando, entenderCasa, rodar, permissao, RESPOSTAS, meuId, criarAcesso, AJUDA };
