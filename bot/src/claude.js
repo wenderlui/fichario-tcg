@@ -8,7 +8,7 @@ const hasClaude = KEY.startsWith('sk-ant-') && !KEY.includes('...') && KEY.lengt
 // Tempo-limite curto: se o Claude não responder em 20 s (2 tentativas, 40 s no máximo), o bot usa o modo grátis
 // antes do limite de 1 min por mensagem.
 const client = hasClaude ? new Anthropic({ apiKey: KEY, timeout: Number(process.env.CLAUDE_TIMEOUT_MS || 20000), maxRetries: 1 }) : null;
-const MODEL = process.env.CLAUDE_MODEL || 'claude-opus-5-5';
+const MODEL = process.env.CLAUDE_MODEL || 'claude-haiku-5-5'; // conversa: Haiku gasta ~40x menos que o Opus
 // Ler a carta na foto é simples: o Haiku faz isso por uma fração do preço do Opus.
 const VISION_MODEL = process.env.CLAUDE_VISION_MODEL || 'claude-haiku-5-5';
 
