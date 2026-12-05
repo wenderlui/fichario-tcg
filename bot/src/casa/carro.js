@@ -58,17 +58,24 @@ async function noCarro(fn) {
   }
 }
 
-/** Comando direto na API do Bluelink (o que a biblioteca não tem, como buzina e luzes). */
-async function pedido(carro, caminho, { metodo = 'POST', headers = {}, corpo } = {}) {
-  const r = await carro._request(caminho, {
-    method: metodo,
-    headers: { ...carro.getDefaultHeaders(), ...(corpo ? { 'Content-Type': 'application/json' } : {}), ...headers },
-    ...(corpo ? { body: JSON.stringify(corpo) } : {}),
-  });
-  let json = null;
-  try { json = JSON.parse(r.body); } catch {}
-  if (r.statusCode !== 200) throw new CasaErro(`🚗 O Bluelink recusou (${r.statusCode})${json?.errorMessage ? `: ${json.errorMessage}` : ''}.`);
-  return json;
+/** Comando direto na API do Bluelink (o que a biblioteca não tem, como buzina e luzes).
+ *  Tenta em JSON (como o app novo) e, se o Bluelink recusar, no formato de formulário (como o travar da biblioteca). */
+async function pedido(carro, caminho, { headers = {}, corpo }) {
+  const tentativas = [
+    { 'Content-Type': 'application/json', body: JSON.stringify(corpo) },
+    { 'Content-Type': 'application/x-www-form-urlencoded', body: new URLSearchParams(corpo).toString() },
+  ];
+  let ultimo = null;
+  for (const t of tentativas) {
+    const r = await carro._request(caminho, { method: 'POST', headers: { ...carro.getDefaultHeaders(), 'Content-Type': t['Content-Type'], ...headers }, body: t.body });
+    if (r.statusCode === 200) { try { return JSON.parse(r.body); } catch { return {}; } }
+    ultimo = r;
+    console.error(`Bluelink recusou ${caminho} (${r.statusCode}, ${t['Content-Type']}):`, String(r.body).slice(0, 300));
+  }
+  let j = {};
+  try { j = JSON.parse(ultimo.body); } catch {}
+  const motivo = j.errorMessage || j.errorSubMessage || j.message || '';
+  throw new CasaErro(`🚗 O Bluelink recusou (${ultimo.statusCode})${motivo ? `: ${motivo}` : ''}.`);
 }
 
 /** A biblioteca às vezes devolve um texto de erro em vez de dar erro: aqui vira erro de verdade. */
@@ -124,10 +131,8 @@ const NOMES = { frontLeft: 'motorista', frontRight: 'passageiro', backLeft: 'tra
 
 /** `fresco` = acorda o carro e pede o estado agora (gasta bateria; a Hyundai limita quantas vezes por dia). */
 async function status(fresco = false) {
-  const v = await noCarro(async (carro) => {
-    const j = await pedido(carro, '/ac/v2/rcs/rvs/vehicleStatus', { metodo: 'GET', headers: { REFRESH: String(fresco) } });
-    return j?.vehicleStatus || {};
-  });
+  // Mesmo pedido de antes (pela biblioteca), mas com os dados crus para mostrar tudo
+  const v = (await noCarro((carro) => carro.status({ refresh: fresco, parsed: false }))) || {};
   const odometro = await noCarro((carro) => carro.odometer()).then((o) => o?.value).catch(() => null);
   return formatarStatus(v, { odometro }) +
     (fresco ? '' : '\n\n_Para pedir o estado agora ao carro: *!carro atualizar*_') +
