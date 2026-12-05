@@ -187,14 +187,15 @@ async function comandoDeCasa(sock, msg, texto, isGroup, reply) {
   if (p === 'negado') return isGroup ? undefined : reply({ text: casa.RESPOSTAS.negado });
   if (p === 'privado') return reply({ text: casa.RESPOSTAS.privado });
   await sock.sendPresenceUpdate('composing', msg.key.remoteJid);
-  return casa.rodar(texto, reply);
+  return casa.rodar(texto, reply, { pessoa: quem(msg) });
 }
 
 /** Frase normal ou áudio pedindo algo da casa ("apaga a luz da sala"): só para os números liberados, sem gastar o Claude. */
 function pedidoDeCasa(msg, pergunta, isGroup) {
   if (casa.permissao(acesso, msg, isGroup) !== 'rodar') return null;
-  return casa.entenderCasa(pergunta);
+  return casa.entenderCasa(pergunta, quem(msg));
 }
+const quem = (msg) => msg.key.participant || msg.key.remoteJid;
 
 /** Anti-spam: até LIMITE_POR_MINUTO mensagens por pessoa por minuto. Avisa uma vez e depois ignora. */
 async function liberado(sock, msg) {
@@ -228,7 +229,7 @@ async function onConversation(sock, msg, m, text, isGroup) {
   const question = cleanQuestion(sock, text);
   if (!question) return reply({ text: 'Oi! Me pergunte de cartas, preços ou trocas. Ex.: "quanto vale um charizard ex 199?" ou "alguém tem pikachu?" Ou mande *!ajuda*.' });
   const daCasa = pedidoDeCasa(msg, question, isGroup);
-  if (daCasa) return casa.rodar(daCasa, reply);
+  if (daCasa) return casa.rodar(daCasa, reply, { pessoa: quem(msg) });
   const pessoa = msg.key.participant || jid;
   const answer = await conversar({ chat: jid, pessoa, nome: msg.pushName || '', texto: question });
   if (answer.comando) return handleCommand(answer.comando, reply);
@@ -278,7 +279,7 @@ async function onAudio(sock, msg, m, isGroup) {
 
   const daCasa = pedidoDeCasa(msg, question, isGroup);
   if (daCasa) {
-    await casa.rodar(daCasa, replyAudio);
+    await casa.rodar(daCasa, replyAudio, { pessoa: quem(msg) });
   } else {
     const pessoa = msg.key.participant || jid;
     const answer = await conversar({ chat: jid, pessoa, nome: msg.pushName || '', texto: question });

@@ -4,6 +4,7 @@ const hue = require('./hue');
 const tv = require('./tv');
 const pc = require('./pc');
 const blink = require('./blink');
+const carro = require('./carro');
 const { semAcento, CasaErro } = require('./util');
 const { criarAcesso, idsDe } = require('./acesso');
 
@@ -12,6 +13,7 @@ const COMANDOS = {
   tv: 'tv', televisao: 'tv',
   pc: 'pc', computador: 'pc',
   cam: 'cam', camera: 'cam', cameras: 'cam', blink: 'cam',
+  carro: 'carro', car: 'carro', hyundai: 'carro', bluelink: 'carro',
   casa: 'casa',
 };
 
@@ -21,8 +23,9 @@ const AJUDA = `🏠 *Comandos da casa* (só para os donos)
 📺 *!tv liga* · *!tv desliga* · *!tv volume +5* · *!tv mudo* · *!tv canal 5* · *!tv netflix* · *!tv pausa*
 🖥️ *!pc* — status · *!pc travar* · *!pc desligar* · *!pc cancelar* · *!pc volume +10* · *!pc tela*
 📷 *!cam* — câmeras · *!cam foto sala* · *!cam armar* · *!cam desarmar*
+🚗 *!carro* — status · *!carro ligar 20 graus* · *!carro desligar* · *!carro travar* · *!carro destravar* · *!carro onde* (ligar e destravar pedem *!carro sim*)
 
-🎤 Também vale falar normal ou mandar áudio: _apaga a luz da sala_, _liga a tv_, _trava o pc_, _foto da câmera da garagem_.`;
+🎤 Também vale falar normal ou mandar áudio: _apaga a luz da sala_, _liga a tv_, _trava o pc_, _foto da câmera da garagem_, _liga o carro_.`;
 
 /** "!Luz sala" → "luz"; null se não for comando de casa. */
 function qualComando(texto) {
@@ -31,15 +34,18 @@ function qualComando(texto) {
 }
 
 /** Frase normal → comando de casa, sem gastar o Claude. Ex.: "apaga a luz da sala" → "!luz apaga a luz da sala". */
-function entenderCasa(texto) {
+function entenderCasa(texto, pessoa) {
   const t = semAcento(texto).replace(/[?!.,;:]+/g, ' ').replace(/\s+/g, ' ').trim();
   if (!t) return null;
-  const acao = /\b(liga|ligar|ligue|desliga|desligar|desligue|apaga|apagar|apague|acende|acender|acenda|trava|travar|bloqueia|reinicia|reiniciar|cancela|volume|som|mudo|abre|abrir|coloca|poe|bota|foto|mostra|ver|olha|arma|armar|desarma|desarmar|pausa|pausar|play|aumenta|abaixa|diminui|dormir)\b|\d+%/;
+  // "sim" / "não" logo depois de "!carro ligar" ou "!carro destravar"
+  if (pessoa && carro.esperando(pessoa) && /^(sim|s|confirmo|confirma|pode|isso|nao|n|cancela)( pode)?$/.test(t)) return `!carro ${t}`;
+  const acao = /\b(liga|ligar|ligue|desliga|desligar|desligue|apaga|apagar|apague|acende|acender|acenda|trava|travar|bloqueia|reinicia|reiniciar|cancela|volume|som|mudo|abre|abrir|coloca|poe|bota|foto|mostra|ver|olha|arma|armar|desarma|desarmar|pausa|pausar|play|aumenta|abaixa|diminui|dormir|destrava|destravar|onde|cade|esquenta|esfria)\b|\d+%/;
   if (!acao.test(t)) return null;
   if (/\b(luz|luzes|lampada|lampadas|abajur|luminaria)\b/.test(t)) return `!luz ${t}`;
   if (/\b(tv|televisao|televisor|netflix|youtube)\b/.test(t)) return `!tv ${t.replace(/\b(a|o|na|no|da|do)?\s*(tv|televisao|televisor)\b/g, ' ').replace(/\s+/g, ' ').trim()}`;
   if (/\b(pc|computador|notebook)\b/.test(t)) return `!pc ${t.replace(/\b(o|no|do)?\s*(pc|computador|notebook)\b/g, ' ').replace(/\s+/g, ' ').trim()}`;
   if (/\b(camera|cameras|blink)\b/.test(t)) return `!cam ${t}`;
+  if (/\b(carro|santa fe|hyundai)\b/.test(t)) return `!carro ${t.replace(/\b(o|no|do)?\s*(carro|santa fe|hyundai)\b/g, ' ').replace(/\s+/g, ' ').trim()}`;
   return null;
 }
 
@@ -52,13 +58,14 @@ async function estado() {
     `• TV Samsung: ${ok(tv.configurado())}`,
     `• PC: ${pc.WINDOWS ? '✅' : '⚪ só no Windows'}`,
     `• Câmeras Blink: ${ok(blink.configurado())}`,
+    `• Carro (Bluelink): ${ok(carro.configurado())}`,
     '',
     AJUDA,
   ].join('\n');
 }
 
 /** Roda um comando de casa e responde. Erros conhecidos viram mensagem simples. */
-async function rodar(texto, reply) {
+async function rodar(texto, reply, { pessoa } = {}) {
   const qual = qualComando(texto);
   const arg = String(texto).replace(/^!\s*\S+\s*/, '').slice(0, 120);
   try {
@@ -67,6 +74,7 @@ async function rodar(texto, reply) {
     else if (qual === 'tv') r = await tv.mandar(arg);
     else if (qual === 'pc') r = await pc.mandar(arg);
     else if (qual === 'cam') r = await blink.mandar(arg);
+    else if (qual === 'carro') r = await carro.mandar(arg, { pessoa });
     else r = await estado();
     return reply(typeof r === 'string' ? { text: r } : r);
   } catch (err) {

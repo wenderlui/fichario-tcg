@@ -72,6 +72,7 @@ Comandos que mexem na casa. **Só os números de `CASA_NUMEROS`** (no `.env`) co
 | `!tv liga` · `!tv desliga` · `!tv volume +5` · `!tv mudo` · `!tv canal 5` · `!tv netflix` · `!tv pausa` | TV Samsung |
 | `!pc` · `!pc travar` · `!pc desligar` · `!pc reiniciar` · `!pc cancelar` · `!pc volume +10` · `!pc tela` | O PC onde o bot roda (Windows). Desligar e reiniciar esperam 1 minuto: dá para cancelar |
 | `!cam` · `!cam foto garagem` · `!cam armar` · `!cam desarmar` | Câmeras Blink |
+| `!carro` · `!carro ligar 20 graus` · `!carro desligar` · `!carro travar` · `!carro destravar` · `!carro onde` | Hyundai com Bluelink dos EUA. **Ligar e destravar pedem confirmação**: o bot pergunta e só faz se a mesma pessoa mandar `!carro sim` (ou falar "sim") em até 1 minuto |
 | `!meuid` | Mostra o seu id no WhatsApp (se o número não for reconhecido, ponha esse id em `CASA_NUMEROS`) |
 
 Também dá para **falar normal ou mandar áudio**: _apaga a luz da sala_, _liga a tv_, _coloca netflix na tv_, _trava o pc_, _foto da câmera da garagem_. Isso é entendido por palavras-chave, **sem gastar o Claude**.
@@ -85,6 +86,7 @@ Abra a pasta `bot`, clique na barra de endereço, digite `cmd` e Enter. Na janel
 - **TV Samsung** (Smart TV 2016 ou mais nova): com a TV ligada, `npm run casa -- tv`, digite o IP da TV e escolha **Permitir** no aviso que aparece na TV. Para **ligar** a TV pelo bot, ative na TV: Configurações › Geral › Rede › Configurações avançadas › **Ligar com dispositivo móvel**. Não usa a nuvem do SmartThings, porque a chave pessoal dele agora vence em 24 horas.
 - **PC:** nada a configurar.
 - **Blink:** `npm run casa -- blink`, com e-mail e senha da Blink e o **código** que ela manda por SMS ou e-mail. A senha não é salva; o bot guarda só o acesso e renova sozinho. A Blink não tem API oficial: o bot usa o mesmo caminho do app (como o blinkpy do Home Assistant). Se a Blink mudar o login, pode parar até atualizarmos.
+- **Carro Hyundai (Bluelink dos EUA):** ponha no `.env` o login do app Bluelink (`BLUELINK_USUARIO`, `BLUELINK_SENHA`) e o PIN de 4 dígitos (`BLUELINK_PIN`) e reabra o bot. Usa a biblioteca não oficial [bluelinky](https://github.com/Hacksore/bluelinky), o mesmo caminho do app; a Hyundai pode mudar e parar até atualizarmos. A temperatura vai em °C (o bot converte para °F); o motor desliga sozinho em 10 min.
 - `npm run casa` mostra o que já está configurado. As chaves ficam em `bot/casa.json` (fora do GitHub; não mande para ninguém).
 
 ### Câmeras Blink sem plano ("vigia")
