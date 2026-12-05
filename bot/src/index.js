@@ -111,7 +111,10 @@ async function start() {
       }
       // Espera cada vez mais entre as tentativas (3 s, 6 s, 12 s… até 1 min) para não martelar o WhatsApp.
       const espera = Math.min(60000, 3000 * 2 ** reconexoes++);
-      console.log(`Conexão caiu, reconectando em ${Math.round(espera / 1000)} s…`);
+      const motivo = code === DisconnectReason.connectionReplaced
+        ? ' (outro bot está ligado com a mesma conta: feche as outras janelas do bot ou finalize o Node.js no Gerenciador de Tarefas)'
+        : code ? ` (código ${code}${lastDisconnect?.error?.message ? `: ${lastDisconnect.error.message}` : ''})` : '';
+      console.log(`Conexão caiu${motivo}, reconectando em ${Math.round(espera / 1000)} s…`);
       setTimeout(() => start().catch((err) => { console.error('Falha ao reconectar:', err.message); process.exit(1); }), espera);
     }
   });
