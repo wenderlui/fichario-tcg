@@ -58,24 +58,40 @@ async function noCarro(fn) {
   }
 }
 
+/** Cabeçalhos do Bluelink EUA. Além dos da biblioteca, manda os nomes que o app e o
+ *  hyundai_kia_connect_api (Home Assistant) usam (accessToken, blueLinkServicePin), porque o
+ *  vehicleStatus respondeu vazio só com os da biblioteca. */
+async function cabecalhos(carro) {
+  await carro.controller.refreshAccessToken();
+  const token = carro.controller.session.accessToken;
+  return { ...carro.getDefaultHeaders(), access_token: token, accessToken: token, blueLinkServicePin: env().pin, 'APPCLOUD-VIN': carro.vin() };
+}
+
+const detalhe = (r) => { let j = {}; try { j = JSON.parse(r.body); } catch {} return j.errorMessage || j.errorSubMessage || j.message || ''; };
+
+/** GET direto na API do Bluelink, com o motivo no console se falhar. */
+async function ler(carro, caminho, headers = {}) {
+  const r = await carro._request(caminho, { method: 'GET', headers: { ...(await cabecalhos(carro)), ...headers } });
+  if (r.statusCode === 200 && r.body) { try { return JSON.parse(r.body); } catch {} }
+  console.error(`Bluelink recusou ${caminho} (${r.statusCode}):`, String(r.body || '(vazio)').slice(0, 300));
+  throw new CasaErro(`🚗 O Bluelink não mandou o status (${r.statusCode})${detalhe(r) ? `: ${detalhe(r)}` : ''}. Tenta *!carro atualizar* daqui a pouco.`);
+}
+
 /** Comando direto na API do Bluelink (o que a biblioteca não tem, como buzina e luzes).
  *  Tenta em JSON (como o app novo) e, se o Bluelink recusar, no formato de formulário (como o travar da biblioteca). */
 async function pedido(carro, caminho, { headers = {}, corpo }) {
   const tentativas = [
-    { 'Content-Type': 'application/json', body: JSON.stringify(corpo) },
-    { 'Content-Type': 'application/x-www-form-urlencoded', body: new URLSearchParams(corpo).toString() },
+    { tipo: 'application/json', body: JSON.stringify(corpo) },
+    { tipo: 'application/x-www-form-urlencoded', body: new URLSearchParams(corpo).toString() },
   ];
   let ultimo = null;
   for (const t of tentativas) {
-    const r = await carro._request(caminho, { method: 'POST', headers: { ...carro.getDefaultHeaders(), 'Content-Type': t['Content-Type'], ...headers }, body: t.body });
+    const r = await carro._request(caminho, { method: 'POST', headers: { ...(await cabecalhos(carro)), 'Content-Type': t.tipo, ...headers }, body: t.body });
     if (r.statusCode === 200) { try { return JSON.parse(r.body); } catch { return {}; } }
     ultimo = r;
-    console.error(`Bluelink recusou ${caminho} (${r.statusCode}, ${t['Content-Type']}):`, String(r.body).slice(0, 300));
+    console.error(`Bluelink recusou ${caminho} (${r.statusCode}, ${t.tipo}):`, String(r.body || '(vazio)').slice(0, 300));
   }
-  let j = {};
-  try { j = JSON.parse(ultimo.body); } catch {}
-  const motivo = j.errorMessage || j.errorSubMessage || j.message || '';
-  throw new CasaErro(`🚗 O Bluelink recusou (${ultimo.statusCode})${motivo ? `: ${motivo}` : ''}.`);
+  throw new CasaErro(`🚗 O Bluelink recusou (${ultimo.statusCode})${detalhe(ultimo) ? `: ${detalhe(ultimo)}` : ''}.`);
 }
 
 /** A biblioteca às vezes devolve um texto de erro em vez de dar erro: aqui vira erro de verdade. */
@@ -131,9 +147,8 @@ const NOMES = { frontLeft: 'motorista', frontRight: 'passageiro', backLeft: 'tra
 
 /** `fresco` = acorda o carro e pede o estado agora (gasta bateria; a Hyundai limita quantas vezes por dia). */
 async function status(fresco = false) {
-  // Mesmo pedido de antes (pela biblioteca), mas com os dados crus para mostrar tudo
-  const v = (await noCarro((carro) => carro.status({ refresh: fresco, parsed: false }))) || {};
-  const odometro = await noCarro((carro) => carro.odometer()).then((o) => o?.value).catch(() => null);
+  const v = await noCarro(async (carro) => (await ler(carro, '/ac/v2/rcs/rvs/vehicleStatus', { REFRESH: String(fresco) }))?.vehicleStatus || {});
+  const odometro = await obterCarro().then((carro) => carro.odometer()).then((o) => o?.value).catch(() => null); // opcional: se falhar, mostra o resto
   return formatarStatus(v, { odometro }) +
     (fresco ? '' : '\n\n_Para pedir o estado agora ao carro: *!carro atualizar*_') +
     '\n\nEx.: *!carro ligar*, *!carro desligar*, *!carro travar*, *!carro buzina*, *!carro piscar*, *!carro onde*';
@@ -168,11 +183,11 @@ async function mandar(arg, { pessoa = 'eu' } = {}) {
   if (/^(nao|n|cancela|cancelar)\b/.test(t)) { pendentes.delete(pessoa); return '🚗 Cancelado.'; }
 
   if (/\b(buzina|buzinar|buzine|horn|alarme)\b/.test(t)) {
-    await noCarro((c) => pedido(c, '/ac/v2/rcs/rhl/hnl', { headers: { 'APPCLOUD-VIN': c.vin() }, corpo: { userName: env().username, vin: c.vin() } }));
+    await noCarro((c) => pedido(c, '/ac/v2/rcs/rhl/hnl', { corpo: { userName: env().username, vin: c.vin() } }));
     return '🚗 📯 Buzina e pisca-alerta ligados por alguns segundos.';
   }
   if (/\b(pisca|piscar|farol|farois|luz|luzes|lights|alerta)\b/.test(t)) {
-    await noCarro((c) => pedido(c, '/ac/v2/rcs/rhl/light', { headers: { 'APPCLOUD-VIN': c.vin() }, corpo: { userName: env().username, vin: c.vin() } }));
+    await noCarro((c) => pedido(c, '/ac/v2/rcs/rhl/light', { corpo: { userName: env().username, vin: c.vin() } }));
     return '🚗 💡 Piscando o pisca-alerta por alguns segundos.';
   }
   if (/\b(desliga|desligar|desligue|para|parar|stop)\b/.test(t)) {

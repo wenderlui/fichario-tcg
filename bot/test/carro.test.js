@@ -9,6 +9,7 @@ const casa = require('../src/casa');
 
 const feitos = [];
 let recusarJson = false;
+let statusVazio = false;
 const falso = {
   vin: () => 'KM8TEST',
   start: async (o) => feitos.push(['start', o]),
@@ -19,9 +20,11 @@ const falso = {
   location: async () => ({ latitude: -20.8, longitude: -49.3 }),
   odometer: async () => ({ value: 10000 }),
   getDefaultHeaders: () => ({ vin: 'KM8TEST' }),
+  controller: { refreshAccessToken: async () => {}, session: { accessToken: 'tok' } },
   _request: async (caminho, opcoes) => {
     feitos.push(['request', caminho, opcoes]);
     if (recusarJson && opcoes.headers['Content-Type'] === 'application/json') return { statusCode: 400, body: '{"errorMessage":"bad"}' };
+    if (caminho.endsWith('vehicleStatus')) return statusVazio ? { statusCode: 400, body: '' } : { statusCode: 200, body: JSON.stringify({ vehicleStatus: STATUS }) };
     return { statusCode: 200, body: '{}' };
   },
 };
@@ -55,6 +58,7 @@ test('travar, desligar, buzina, piscar e onde vão direto', async () => {
   assert.match(await carro.mandar('buzina'), /Buzina/);
   assert.deepStrictEqual([feitos.at(-1)[1], JSON.parse(feitos.at(-1)[2].body)], ['/ac/v2/rcs/rhl/hnl', { userName: 'eu@exemplo.com', vin: 'KM8TEST' }]);
   assert.strictEqual(feitos.at(-1)[2].headers['APPCLOUD-VIN'], 'KM8TEST');
+  assert.strictEqual(feitos.at(-1)[2].headers.accessToken, 'tok');
   assert.match(await carro.mandar('piscar as luzes'), /Piscando/);
   assert.strictEqual(feitos.at(-1)[1], '/ac/v2/rcs/rhl/light');
   const onde = await carro.mandar('onde');
@@ -66,9 +70,15 @@ test('status completo e atualizar', async () => {
   const txt = await carro.mandar('');
   for (const r of [/Motor: 🟢 \*ligado\*/, /Destravado/, /Ar: 🟢 ligado em 22 °C/, /Porta aberta: motorista/, /Combustível: 40%/, /Autonomia: 402 km \(250 mi\)/,
     /Hodômetro: 16\.090 km/, /Bateria 12 V: 88%/, /Pneus \(psi\): 35 \/ 35 \/ 34 \/ 34/, /!carro atualizar/]) assert.match(txt, r);
-  assert.deepStrictEqual(feitos.filter((f) => f[0] === 'status').at(-1)[1], { refresh: false, parsed: false });
+  const ultimoStatus = () => feitos.filter((f) => f[1] === '/ac/v2/rcs/rvs/vehicleStatus').at(-1)[2].headers;
+  assert.strictEqual(ultimoStatus().REFRESH, 'false');
+  assert.strictEqual(ultimoStatus().accessToken, 'tok');
+  assert.strictEqual(ultimoStatus().blueLinkServicePin, '1234');
   await carro.mandar('atualizar');
-  assert.deepStrictEqual(feitos.filter((f) => f[0] === 'status').at(-1)[1], { refresh: true, parsed: false });
+  assert.strictEqual(ultimoStatus().REFRESH, 'true');
+  statusVazio = true;
+  await assert.rejects(carro.mandar(''), /não mandou o status \(400\)/);
+  statusVazio = false;
 });
 
 test('buzina: se o Bluelink recusar JSON, tenta como formulário', async () => {
