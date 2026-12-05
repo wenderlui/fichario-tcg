@@ -47,7 +47,7 @@ test('pergunta → ferramenta → resposta, com memória e limite por pessoa', a
   assert.strictEqual(p1.corpo.model, 'claude-opus-5-5');
   assert.strictEqual(p1.corpo.fallbacks, 'default');
   assert.match(p1.beta, /server-side-fallback-2026-07-01/);
-  assert.deepStrictEqual(p1.corpo.tools.map((t) => t.name), ['buscar_carta', 'quem_tem', 'cartas_de', 'galera']);
+  assert.deepStrictEqual(p1.corpo.tools.map((t) => t.name), ['buscar_carta', 'buscar_carta_lorcana', 'quem_tem', 'cartas_de', 'galera']);
   assert.match(p1.corpo.messages[0].content, /^Ana: quanto vale/);
   const resultado = p2.corpo.messages.at(-1).content[0];
   assert.strictEqual(resultado.type, 'tool_result');

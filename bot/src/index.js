@@ -13,11 +13,16 @@ const {
 
 const { handleCommand, handlePhoto } = require('./commands');
 const { conversar } = require('./conversa');
-const { calledBot, cleanQuestion } = require('./chamada');
+const { calledBot, cleanQuestion, respondeuOBot } = require('./chamada');
+const voz = require('./voz');
 const fs = require('fs');
 const seg = require('./seguranca');
 
 const TEMPO_LIMITE_MS = 60000; // nenhuma resposta passa de 1 minuto
+const TEMPO_LIMITE_AUDIO_MS = 100000; // áudio: ouvir + responder + falar
+// No grupo: "responder" = só ouve áudios que respondem uma mensagem do bot; "todos" = ouve todos e
+// responde quando o áudio começa com "bot" ou "fichário" (manda todos os áudios do grupo para a transcrição).
+const VOZ_GRUPO = (process.env.VOZ_GRUPO || 'responder').trim().toLowerCase();
 const porMinuto = seg.criarLimitador(Number(process.env.LIMITE_POR_MINUTO || 8), 60000); // anti-spam por pessoa
 const jaVi = seg.criarMemoriaDeIds();
 let reconexoes = 0;
@@ -112,7 +117,8 @@ async function start() {
     if (type !== 'notify') return;
     for (const msg of messages) {
       try {
-        await seg.comTempoLimite(onMessage(sock, msg), TEMPO_LIMITE_MS);
+        const ehAudio = Boolean(msg.message && unwrap(msg.message)?.audioMessage);
+        await seg.comTempoLimite(onMessage(sock, msg), ehAudio ? TEMPO_LIMITE_AUDIO_MS : TEMPO_LIMITE_MS);
       } catch (err) {
         console.error('Erro ao responder:', err?.message || err);
         // Só responde o erro para quem falou com o bot (o erro vem de dentro de um comando ou conversa).
@@ -132,6 +138,8 @@ async function onMessage(sock, msg) {
   const m = unwrap(msg.message);
   const text = seg.limitarTexto(textOf(m).trim());
   const isGroup = jid.endsWith('@g.us');
+
+  if (m.audioMessage) return onAudio(sock, msg, m, isGroup);
 
   // Comando é "!" seguido de letra; "!!!" ou "! " no meio da conversa não é comando.
   if (!/^!\s*[a-zà-ú]/i.test(text)) return onConversation(sock, msg, m, text, isGroup);
@@ -199,6 +207,59 @@ async function onConversation(sock, msg, m, text, isGroup) {
   const answer = await conversar({ chat: jid, pessoa, nome: msg.pushName || '', texto: question });
   if (answer.comando) return handleCommand(answer.comando, reply);
   return reply({ text: answer.texto });
+}
+
+/** Áudio: transcreve, responde como uma conversa normal (por escrito) e manda a resposta também em áudio. */
+async function onAudio(sock, msg, m, isGroup) {
+  const jid = msg.key.remoteJid;
+  const chamou = isGroup && respondeuOBot(sock, m);
+  if (isGroup) {
+    if (GROUP_IDS.length && !GROUP_IDS.includes(jid)) return;
+    if (!chamou && VOZ_GRUPO !== 'todos') return; // áudio da galera entre si: o bot não escuta
+  } else if (!CONVERSA_PRIVADO) {
+    return;
+  }
+  const reply = (content) => sock.sendMessage(jid, content, { quoted: msg });
+  if (!voz.podeOuvir) {
+    if (isGroup && !chamou) return;
+    return reply({ text: '🎤 Ainda não entendo áudio: falta ligar a voz no bot (GROQ_API_KEY no .env). Escreve a pergunta que eu respondo!' });
+  }
+  if (!(await liberado(sock, msg))) return;
+  const segundos = Number(m.audioMessage.seconds || 0);
+  if (segundos > voz.MAX_SEGUNDOS) {
+    if (isGroup && !chamou) return;
+    return reply({ text: `🎤 Áudio muito longo (${segundos} s). Manda um de até ${voz.MAX_SEGUNDOS} segundos, por favor.` });
+  }
+
+  await sock.sendPresenceUpdate('composing', jid);
+  const buffer = await downloadMediaMessage({ key: msg.key, message: m }, 'buffer', {}, { logger, reuploadRequest: sock.updateMediaMessage });
+  const ouvido = await voz.transcrever(buffer, m.audioMessage.mimetype);
+  if (isGroup && !chamou && !/^\s*(bot|fich[aá]rio)\b/i.test(ouvido)) return; // VOZ_GRUPO=todos: não chamaram o bot
+  const question = cleanQuestion(sock, seg.limitarTexto(ouvido));
+  if (!question) return reply({ text: '🎤 Não consegui entender o áudio 😕 Fala mais perto do celular ou escreve a pergunta.' });
+
+  // O que foi entendido vai no começo da primeira resposta; o texto de tudo vira a resposta em áudio.
+  const escrito = [];
+  let primeira = true;
+  const replyAudio = (content) => {
+    const cabecalho = primeira ? `🎤 _“${question}”_\n\n` : '';
+    primeira = false;
+    escrito.push(content.caption || content.text || '');
+    if (content.caption != null) return reply({ ...content, caption: cabecalho + content.caption });
+    if (content.text != null) return reply({ ...content, text: cabecalho + content.text });
+    return reply(content);
+  };
+
+  const pessoa = msg.key.participant || jid;
+  const answer = await conversar({ chat: jid, pessoa, nome: msg.pushName || '', texto: question });
+  if (answer.comando) await handleCommand(answer.comando, replyAudio);
+  else await replyAudio({ text: answer.texto });
+
+  const audio = await voz.respostaEmAudio(escrito.join('\n'));
+  if (audio) {
+    await sock.sendPresenceUpdate('recording', jid);
+    await sock.sendMessage(jid, audio, { quoted: msg });
+  }
 }
 
 /** A cada 30s, avisa no grupo os pedidos de troca novos e aceitos */

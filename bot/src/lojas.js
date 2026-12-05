@@ -4,6 +4,7 @@
 
 /** Links de lojas para a carta já no formato do bot (veja cards.js › getCard). */
 function storeLinks(c, { brasil = true } = {}) {
+  if (c.jogo === 'lorcana') return storeLinksLorcana(c, { brasil });
   // Como as lojas escrevem: "Charizard ex 199/165" + nome da coleção
   const numero = c.setTotal && /^\d+$/.test(c.number) ? `${c.number}/${c.setTotal}` : c.number;
   const curto = [c.name, numero].filter(Boolean).join(' ');
@@ -35,6 +36,36 @@ function storeLinks(c, { brasil = true } = {}) {
       detalhe: 'anúncios no Brasil',
       url: `https://lista.mercadolivre.com.br/${e(completo.replace(/\//g, ' ').replace(/\s+/g, '-'))}`,
     });
+  }
+  return out;
+}
+
+/**
+ * Lorcana (só no bot; o app é de Pokémon): TCGplayer é a fonte do preço da Lorcast.
+ * A Liga não tem Lorcana, então no Brasil fica só o Mercado Livre.
+ */
+function storeLinksLorcana(c, { brasil = true } = {}) {
+  const curto = [c.name, c.number].filter(Boolean).join(' ');
+  const e = encodeURIComponent;
+  const out = [
+    {
+      nome: 'TCGplayer',
+      fonte: true,
+      detalhe: 'preço em US$ (EUA)',
+      url: c.tcgplayerUrl || (c.tcgplayerId
+        ? `https://www.tcgplayer.com/product/${c.tcgplayerId}`
+        : `https://www.tcgplayer.com/search/lorcana-tcg/product?productLineName=lorcana-tcg&q=${e(curto)}`),
+    },
+    {
+      nome: 'Cardmarket',
+      fonte: false,
+      detalhe: 'preço em € (Europa)',
+      url: `https://www.cardmarket.com/en/Lorcana/Products/Search?searchString=${e(c.nomeBase || c.name)}`,
+    },
+  ];
+  if (brasil) {
+    const busca = ['lorcana', c.nomeBase || c.name, c.versao].filter(Boolean).join(' ');
+    out.push({ nome: 'Mercado Livre', fonte: false, detalhe: 'anúncios no Brasil', url: `https://lista.mercadolivre.com.br/${e(busca.replace(/\s+/g, '-'))}` });
   }
   return out;
 }

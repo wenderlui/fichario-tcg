@@ -22,3 +22,6 @@ npm-debug.log*
 xcuserdata/
 DerivedData/
 legado/ios-swiftui/App/GoogleService-Info.plist
+
+# áudio de teste do bot (npm run teste -- --voz)
+bot/teste-voz.*

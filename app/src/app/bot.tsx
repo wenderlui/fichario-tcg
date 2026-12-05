@@ -14,13 +14,15 @@ const GROUP_URL = process.env.EXPO_PUBLIC_WHATSAPP_GROUP_URL || '';
 
 const BOT_COMMANDS: { cmd: string; what: string }[] = [
   { cmd: '!carta charizard ex 199', what: 'Preço, raridade e links de compra (TCGplayer, Cardmarket, Liga Pokémon)' },
-  { cmd: '!carta (na legenda de uma foto)', what: 'Identifica a carta pela foto' },
+  { cmd: '!lorcana elsa 207', what: 'Carta de Disney Lorcana: preço, raridade, tinta e links (ou !lor 1-207)' },
+  { cmd: '!carta (na legenda de uma foto)', what: 'Identifica a carta pela foto (Pokémon ou Lorcana)' },
+  { cmd: '🎤 Mensagem de voz', what: 'Mande um áudio (no privado, ou respondendo o bot no grupo): ele entende e responde também por áudio' },
   { cmd: '!quemtem pikachu', what: 'Quem da galera tem para trocar' },
   { cmd: '!troca usuario', what: 'As cartas de troca de alguém' },
   { cmd: '!galera', what: 'Quem está cadastrado' },
   { cmd: '!app', what: 'Link do app, onde ficam as trocas' },
   { cmd: '!personalizar', what: 'Explica como personalizar o seu app (é no app, cada um no seu)' },
-  { cmd: '!status', what: 'Mostra se o bot, a base de cartas e o banco estão funcionando' },
+  { cmd: '!status', what: 'Mostra se o bot, as bases de cartas, o banco e a voz estão funcionando' },
   { cmd: '!ajuda', what: 'Lista de comandos' },
   { cmd: 'bot, alguém tem pikachu pra trocar?', what: 'Ou só converse: comece com "bot" ou marque o bot com @' },
 ];

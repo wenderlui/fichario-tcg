@@ -20,7 +20,20 @@ function limparNome(s) {
  * Ex.: "quanto vale um charizard ex 199?" → "!carta charizard ex 199"
  */
 function entender(texto) {
-  const t = semAcento(String(texto).toLowerCase()).replace(/\s+/g, ' ').trim();
+  const t0 = semAcento(String(texto).toLowerCase()).replace(/\s+/g, ' ').trim();
+  if (!t0) return null;
+  // "quanto vale a elsa do lorcana?" → busca de Lorcana
+  if (/\blorcana\b/.test(t0)) {
+    const sem = t0.replace(/\b(d[oae]s?|n[oa]s?|em|de)?\s*lorcana\b/g, ' ').replace(/\s+/g, ' ').trim();
+    const r = entenderTexto(sem);
+    if (r && r.startsWith('!carta ')) return '!lorcana ' + r.slice(7);
+    if (r) return r;
+    return null;
+  }
+  return entenderTexto(t0);
+}
+
+function entenderTexto(t) {
   if (!t) return null;
   let m;
 
@@ -55,6 +68,7 @@ function entender(texto) {
 const NAO_ENTENDI =
   'Não entendi 😅 Tente assim:\n' +
   '• _quanto vale um charizard ex 199?_\n' +
+  '• _quanto vale a elsa 207 do lorcana?_\n' +
   '• _alguém tem pikachu pra trocar?_\n' +
   '• _cartas da ana_\n' +
   '• _quem está cadastrado?_\n' +

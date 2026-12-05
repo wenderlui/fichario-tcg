@@ -1,6 +1,6 @@
 # Bot do WhatsApp
 
-O "plus" do Fichário: fica no grupo dos amigos, responde preço e "quem tem", e avisa quando chega ou é aceito um pedido de troca feito no app.
+O "plus" do Fichário: fica no grupo dos amigos, responde preço (Pokémon e Disney Lorcana) e "quem tem", entende áudio e responde por voz, e avisa quando chega ou é aceito um pedido de troca feito no app.
 Lê o mesmo banco (veja [`../supabase`](../supabase)) com a chave `service_role`, que fica **só** no `.env` deste bot.
 
 ## Comandos
@@ -8,7 +8,9 @@ Lê o mesmo banco (veja [`../supabase`](../supabase)) com a chave `service_role`
 | Comando | O que faz |
 |---|---|
 | `!carta charizard ex 199` | Preço (com a fonte e a data), raridade, foto e links de compra: TCGplayer, Cardmarket, Liga Pokémon e Mercado Livre |
-| Foto com legenda `!carta` | Identifica a carta pela foto (Claude) e mostra o preço |
+| `!lorcana elsa 207` (ou `!lor 1-207`) | Carta de Disney Lorcana (Lorcast): preço Normal e Foil no TCGplayer, raridade, tinta, foto e links (TCGplayer, Cardmarket, Mercado Livre) |
+| Foto com legenda `!carta` | Identifica a carta pela foto (Claude), Pokémon ou Lorcana, e mostra o preço |
+| 🎤 Mensagem de voz | No privado, ou respondendo uma mensagem do bot no grupo: o bot transcreve, responde por escrito e também em áudio |
 | Responder uma foto com `!carta` | Mesma coisa, para fotos já enviadas |
 | `!troca wender` | Lista as cartas de troca de alguém |
 | `!quemtem pikachu` | Quem tem essa carta para trocar |
@@ -35,6 +37,18 @@ Comando errado não fica sem resposta: o bot avisa e sugere o mais parecido (ex.
 
 Os comandos também aparecem no app, na tela "Bot do WhatsApp" (`app/src/app/bot.tsx`). Mudou um comando aqui? Mude lá também.
 
+## Voz (áudio do WhatsApp)
+
+- **Ouvir:** o áudio vai para o **Groq** (Whisper large v3 turbo), que tem plano **grátis** (cerca de 2 h de áudio por hora e 8 h por dia; o pago custa US$ 0,04 por hora de áudio). Crie a chave em https://console.groq.com (API Keys, começa com `gsk_`) e ponha em `GROQ_API_KEY`. Opcional: `OPENAI_API_KEY` (pago, ~US$ 0,003 por minuto) como reserva.
+- **Entender:** o texto do áudio segue o mesmo caminho da conversa: com a chave do Claude ele entende tudo; sem ela, o modo grátis por palavras-chave.
+- **Falar:** a resposta também vai como mensagem de voz, com a voz neural do Microsoft Edge (grátis, sem chave). O `ffmpeg-static`, instalado junto, converte para o formato de voz do WhatsApp; sem ele, vai um arquivo MP3. `VOZ_RESPONDER=0` desliga.
+- **No grupo** o bot só escuta áudio que **responde uma mensagem dele** (`VOZ_GRUPO=responder`), para não mandar os áudios da galera para fora. Com `VOZ_GRUPO=todos` ele ouve todos e responde quando o áudio começa com "bot" ou "fichário".
+- Testar: `npm run teste -- --voz "!lorcana elsa 207"` grava `teste-voz.ogg`. `npm run teste -- --ouvir audio.ogg` transcreve um áudio.
+
+## Lorcana
+
+`!lorcana` (ou `!lor`) busca na **Lorcast** (grátis, sem chave), a mesma fonte do app de Lorcana. Os nomes vão em inglês: `!lorcana elsa`, `!lorcana elsa spirit of winter`, `!lorcana elsa 207` ou pelo id `!lor 1-207` (coleção-número). Preço só em US$ (TCGplayer), atualizado uma vez por dia. A foto vem do TCGplayer, porque a da Lorcast é AVIF e o WhatsApp não mostra. As trocas e o `!quemtem` continuam sendo do app de Pokémon.
+
 ## Conversa normal (com o Claude)
 
 Além dos comandos com `!`, dá para conversar:
@@ -44,7 +58,7 @@ Além dos comandos com `!`, dá para conversar:
 **Modo grátis (sem chave do Claude):** o bot entende as perguntas mais comuns por palavras-chave e responde com os mesmos dados dos comandos: _quanto vale…_, _alguém tem…_, _cartas da ana_, _quem está cadastrado_, _link do app_. Pergunta fora disso recebe a lista de exemplos. Foto precisa do Claude.
 **Com a chave do Claude:** a conversa fica livre, ele entende qualquer jeito de perguntar e identifica a carta pela foto. Se o Claude falhar (sem crédito, fora do ar), o bot volta sozinho para o modo grátis.
 
-O Claude usa ferramentas que só **leem** dados: a busca de cartas na TCGdex e as consultas de troca (quem tem, cartas de alguém, galera). Pela conversa o bot não cadastra, não pede e não aceita trocas: isso é no app.
+O Claude usa ferramentas que só **leem** dados: a busca de cartas na TCGdex e na Lorcast (Lorcana) e as consultas de troca (quem tem, cartas de alguém, galera). Pela conversa o bot não cadastra, não pede e não aceita trocas: isso é no app.
 Para proteger o seu crédito, cada pessoa tem um limite por hora (`CONVERSA_LIMITE_HORA`) e o bot tem um limite por dia (`CONVERSA_LIMITE_DIA`). 
 
 ## Como configurar no Windows (no seu PC)
