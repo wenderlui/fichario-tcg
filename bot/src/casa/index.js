@@ -23,7 +23,7 @@ const AJUDA = `🏠 *Comandos da casa* (só para os donos)
 📺 *!tv liga* · *!tv desliga* · *!tv volume +5* · *!tv mudo* · *!tv canal 5* · *!tv netflix* · *!tv pausa*
 🖥️ *!pc* — status · *!pc travar* · *!pc desligar* · *!pc cancelar* · *!pc volume +10* · *!pc tela*
 📷 *!cam* — câmeras · *!cam foto sala* · *!cam armar* · *!cam desarmar*
-🚗 *!carro* — status · *!carro ligar 20 graus* · *!carro desligar* · *!carro travar* · *!carro destravar* · *!carro onde* (ligar e destravar pedem *!carro sim*)
+🚗 *!carro* — status completo · *!carro atualizar* · *!carro ligar 20 graus* · *!carro desligar* · *!carro travar* · *!carro destravar* · *!carro buzina* · *!carro piscar* · *!carro onde* (ligar e destravar pedem *!carro sim*)
 
 🎤 Também vale falar normal ou mandar áudio: _apaga a luz da sala_, _liga a tv_, _trava o pc_, _foto da câmera da garagem_, _liga o carro_.`;
 
@@ -39,7 +39,7 @@ function entenderCasa(texto, pessoa) {
   if (!t) return null;
   // "sim" / "não" logo depois de "!carro ligar" ou "!carro destravar"
   if (pessoa && carro.esperando(pessoa) && /^(sim|s|confirmo|confirma|pode|isso|nao|n|cancela)( pode)?$/.test(t)) return `!carro ${t}`;
-  const acao = /\b(liga|ligar|ligue|desliga|desligar|desligue|apaga|apagar|apague|acende|acender|acenda|trava|travar|bloqueia|reinicia|reiniciar|cancela|volume|som|mudo|abre|abrir|coloca|poe|bota|foto|mostra|ver|olha|arma|armar|desarma|desarmar|pausa|pausar|play|aumenta|abaixa|diminui|dormir|destrava|destravar|onde|cade|esquenta|esfria)\b|\d+%/;
+  const acao = /\b(liga|ligar|ligue|desliga|desligar|desligue|apaga|apagar|apague|acende|acender|acenda|trava|travar|bloqueia|reinicia|reiniciar|cancela|volume|som|mudo|abre|abrir|coloca|poe|bota|foto|mostra|ver|olha|arma|armar|desarma|desarmar|pausa|pausar|play|aumenta|abaixa|diminui|dormir|destrava|destravar|onde|cade|esquenta|esfria|buzina|buzinar|pisca|piscar|status|atualiza)\b|\d+%/;
   if (!acao.test(t)) return null;
   if (/\b(luz|luzes|lampada|lampadas|abajur|luminaria)\b/.test(t)) return `!luz ${t}`;
   if (/\b(tv|televisao|televisor|netflix|youtube)\b/.test(t)) return `!tv ${t.replace(/\b(a|o|na|no|da|do)?\s*(tv|televisao|televisor)\b/g, ' ').replace(/\s+/g, ' ').trim()}`;
@@ -74,9 +74,10 @@ async function rodar(texto, reply, { pessoa } = {}) {
     else if (qual === 'tv') r = await tv.mandar(arg);
     else if (qual === 'pc') r = await pc.mandar(arg);
     else if (qual === 'cam') r = await blink.mandar(arg);
-    else if (qual === 'carro') r = await carro.mandar(arg, { pessoa });
+    else if (qual === 'carro') r = await carro.mandar(arg, { pessoa, reply });
     else r = await estado();
-    return reply(typeof r === 'string' ? { text: r } : r);
+    for (const parte of Array.isArray(r) ? r : [r]) await reply(typeof parte === 'string' ? { text: parte } : parte);
+    return;
   } catch (err) {
     if (err instanceof CasaErro) return reply({ text: err.message });
     console.error(`Erro no comando de casa (${qual}):`, err?.message || err);
