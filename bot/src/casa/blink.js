@@ -170,10 +170,49 @@ function caminhoFoto(cam, contaId) {
   return t.endsWith('&ext=') ? t : `${t}.jpg`;
 }
 
+// Apelidos em português para os nomes (em inglês) das câmeras na Blink. Dá para pôr mais no .env:
+// CAMERA_APELIDOS=sala=Living Room; bebe=Nursery; portao=Front Gate
+const APELIDOS_PADRAO = {
+  sala: ['living room', 'living', 'family room', 'lounge'],
+  cozinha: ['kitchen'],
+  quarto: ['bedroom', 'master bedroom'],
+  garagem: ['garage'],
+  porta: ['front door', 'door', 'doorbell', 'entrance'],
+  entrada: ['front door', 'entrance', 'entry', 'doorbell'],
+  quintal: ['backyard', 'back yard', 'yard'],
+  varanda: ['porch', 'balcony', 'patio'],
+  escritorio: ['office'],
+  corredor: ['hallway', 'hall'],
+};
+function apelidos() {
+  const a = Object.fromEntries(Object.entries(APELIDOS_PADRAO).map(([k, v]) => [k, [...v]]));
+  for (const par of String(process.env.CAMERA_APELIDOS || '').split(/[;\n]+/)) {
+    const [k, v] = par.split('=').map((x) => semAcento(x || '').trim());
+    if (k && v) a[k] = [v, ...(a[k] || [])];
+  }
+  return a;
+}
+
+/** Acha a câmera pelo nome da Blink ou por um apelido ("sala" → "Living Room"). */
+function acharCamera(cams, nome) {
+  const n = semAcento(nome || '');
+  if (!n) return null;
+  const direto = cams.find((c) => semAcento(c.name) === n);
+  if (direto) return direto;
+  for (const [apelido, nomes] of Object.entries(apelidos())) {
+    if (!new RegExp(`\\b${apelido}\\b`).test(n)) continue;
+    for (const alvo of nomes) {
+      const cam = cams.find((c) => semAcento(c.name) === alvo) || cams.find((c) => semAcento(c.name).includes(alvo));
+      if (cam) return cam;
+    }
+  }
+  return acharPorNome(cams, n);
+}
+
 async function foto(nome) {
   const { cams } = await inicio();
   if (!cams.length) return '📷 Não achei câmeras nessa conta Blink.';
-  const cam = nome ? acharPorNome(cams, nome) : cams[0];
+  const cam = nome ? acharCamera(cams, nome) : cams[0];
   if (!cam) return `📷 Não achei a câmera "${nome}". Câmeras: ${cams.map((c) => c.name).join(', ')}`;
   const base = { mini: `/api/v1/accounts/{conta}/networks/${cam.network_id}/owls/${cam.id}`, doorbell: `/api/v1/accounts/{conta}/networks/${cam.network_id}/doorbells/${cam.id}` }[cam.tipo] || `/network/${cam.network_id}/camera/${cam.id}`;
   await esperar(await api(`${base}/thumbnail`, { method: 'POST' }));
@@ -200,13 +239,13 @@ async function listar() {
     '📷 *Câmeras Blink*',
     ...redes.map((r) => `• Sistema ${r.name}: ${r.armed ? '🔴 armado' : '⚪ desarmado'}`),
     ...cams.map((c) => `• ${c.name}${c.battery && c.battery !== 'ok' ? ' (🔋 bateria fraca)' : ''}`),
-    '\nEx.: *!cam foto sala*, *!cam armar*, *!cam desarmar*',
+    '\nEx.: *!cam foto sala*, *!cam armar*, *!cam desarmar*. Também dá para escrever "foto da sala".',
   ].join('\n');
 }
 
 async function mandar(arg) {
   const t = semAcento(arg);
-  const tirar = (re) => t.replace(re, ' ').replace(/\b(a|o|as|os|da|do|das|dos|na|no|de|camera|cameras|cam|blink|todas?|todos?)\b/g, ' ').replace(/\s+/g, ' ').trim();
+  const tirar = (re) => t.replace(re, ' ').replace(/\b(a|o|as|os|da|do|das|dos|na|no|de|uma|um|me|manda|mande|tira|tirar|tire|pra|para|por favor|camera|cameras|cam|blink|todas?|todos?)\b/g, ' ').replace(/\s+/g, ' ').trim();
   if (/\b(desarma|desarmar|desativa|desliga|desligar)\b/.test(t)) return armar(false, tirar(/\b(desarma|desarmar|desativa|desliga|desligar)\b/));
   if (/\b(arma|armar|ativa|liga|ligar)\b/.test(t)) return armar(true, tirar(/\b(arma|armar|ativa|liga|ligar)\b/));
   if (/\b(foto|ver|olha|mostra|print|imagem|agora)\b/.test(t)) return foto(tirar(/\b(foto|ver|olha|mostra|print|imagem|agora)\b/));
@@ -257,4 +296,4 @@ async function baixarVideo(v) {
 
 const configurado = () => Boolean(config.ler().blink?.refresh);
 
-module.exports = { entrar, mandar, configurado, caminhoFoto, videosDoPenDrive, baixarVideo };
+module.exports = { entrar, mandar, configurado, acharCamera, apelidos, caminhoFoto, videosDoPenDrive, baixarVideo };

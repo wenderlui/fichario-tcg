@@ -59,6 +59,11 @@ function entenderCasa(texto, pessoa) {
   if (/\b(tv|televisao|televisor|netflix|youtube)\b/.test(t)) return `!tv ${t.replace(/\b(a|o|na|no|da|do)?\s*(tv|televisao|televisor)\b/g, ' ').replace(/\s+/g, ' ').trim()}`;
   if (/\b(pc|computador|notebook)\b/.test(t)) return `!pc ${t.replace(/\b(o|no|do)?\s*(pc|computador|notebook)\b/g, ' ').replace(/\s+/g, ' ').trim()}`;
   if (/\b(camera|cameras|blink)\b/.test(t)) return `!cam ${t}`;
+  // "foto da sala", "mostra a garagem": foto + um apelido de câmera (sala, garagem, quintal…)
+  if (/\b(foto|imagem|mostra|ver|olha)\b/.test(t)) {
+    const lugares = Object.keys(blink.apelidos());
+    if (lugares.some((l) => new RegExp(`\\b${l}\\b`).test(t))) return `!cam ${t}`;
+  }
   return null;
 }
 

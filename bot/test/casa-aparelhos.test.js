@@ -50,3 +50,22 @@ test('Hue: liga o cômodo pelo nome e a Govee pela rede', async (t) => {
   assert.match(lista, /Sala de Estar/);
   assert.match(lista, /🌈 tv/);
 });
+
+test('câmeras: apelidos em português e frases normais', () => {
+  const blink = require('../src/casa/blink');
+  const casa = require('../src/casa');
+  const cams = [{ name: 'Living Room' }, { name: 'Garage' }, { name: 'Bebê' }];
+  assert.strictEqual(blink.acharCamera(cams, 'sala').name, 'Living Room');
+  assert.strictEqual(blink.acharCamera(cams, 'garagem').name, 'Garage');
+  assert.strictEqual(blink.acharCamera(cams, 'living').name, 'Living Room');
+  assert.strictEqual(blink.acharCamera(cams, 'bebe').name, 'Bebê');
+  process.env.CAMERA_APELIDOS = 'nenem=Bebê; sala=Garage';
+  assert.strictEqual(blink.acharCamera(cams, 'nenem').name, 'Bebê');
+  assert.strictEqual(blink.acharCamera(cams, 'sala').name, 'Garage', 'o .env vem antes do padrão');
+  delete process.env.CAMERA_APELIDOS;
+  assert.strictEqual(casa.entenderCasa('foto da camera da sala'), '!cam foto da camera da sala');
+  assert.strictEqual(casa.entenderCasa('Tira uma foto da sala'), '!cam tira uma foto da sala');
+  assert.strictEqual(casa.entenderCasa('mostra a garagem'), '!cam mostra a garagem');
+  assert.strictEqual(casa.entenderCasa('acende a luz da sala'), '!luz acende a luz da sala');
+  assert.strictEqual(casa.entenderCasa('foto do charizard'), null);
+});
