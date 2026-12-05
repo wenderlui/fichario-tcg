@@ -245,13 +245,14 @@ async function mandar(arg, { pessoa = 'eu', reply } = {}) {
     await noCarro((c) => pedido(c, '/ac/v2/rcs/rhl/light', { corpo: { userName: env().username, vin: c.vin() } }));
     return '🚗 💡 Piscando o pisca-alerta por alguns segundos.';
   }
-  if (/\b(desliga|desligar|desligue|para|parar|stop)\b/.test(t)) {
+  // "para" só no começo: "liga para esquentar" não pode virar desligar
+  if (/\b(desliga|desligar|desligue|stop)\b/.test(t) || /^(para|parar|pare)\b/.test(t)) {
     await noCarro((c) => c.stop());
     return '🚗 Desliguei o carro e o ar.';
   }
   if (/\b(destrava|destravar|abre|abrir|destranca)\b/.test(t)) {
     pendentes.set(pessoa, { acao: 'destravar', arg: t, ate: Date.now() + CONFIRMAR_MS });
-    return '🚗 ⚠️ Vou *destravar* o carro. Para confirmar, mande *!carro sim* em até 1 minuto.';
+    return '🚗 ⚠️ Vou *destravar* o carro. Para confirmar, responda *sim* em até 1 minuto.';
   }
   if (/\b(trava|travar|tranca|trancar|fecha|fechar)\b/.test(t)) {
     await noCarro((c) => pedido(c, '/ac/v2/rcs/rdo/off', { corpo: { userName: env().username, vin: c.vin() } }));
@@ -260,7 +261,7 @@ async function mandar(arg, { pessoa = 'eu', reply } = {}) {
   if (/\b(liga|ligar|ligue|esquenta|esfria|gela|climatiza|partida)\b/.test(t)) {
     const { c } = temperatura(t);
     pendentes.set(pessoa, { acao: 'ligar', arg: t, ate: Date.now() + CONFIRMAR_MS });
-    return `🚗 ⚠️ Vou *ligar o carro* com o ar em ${c} °C. Para confirmar, mande *!carro sim* em até 1 minuto.`;
+    return `🚗 ⚠️ Vou *ligar o carro* com o ar em ${c} °C. Para confirmar, responda *sim* em até 1 minuto.`;
   }
   if (/\b(onde|localiza|localizacao|cade|mapa)\b/.test(t)) {
     const l = await noCarro((carro) => carro.location());
