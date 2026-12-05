@@ -23,7 +23,7 @@ const AJUDA = `🏠 *Comandos da casa* (só para os donos)
 📺 *!tv liga* · *!tv desliga* · *!tv volume +5* · *!tv mudo* · *!tv canal 5* · *!tv netflix* · *!tv pausa*
 🖥️ *!pc* — status · *!pc travar* · *!pc desligar* · *!pc cancelar* · *!pc volume +10* · *!pc tela*
 📷 *!cam* — câmeras · *!cam foto sala* · *!cam armar* · *!cam desarmar*
-🚗 *!carro* — status completo · *!carro atualizar* · *!carro ligar 20 graus* · *!carro desligar* · *!carro travar* · *!carro destravar* · *!carro buzina* · *!carro piscar* · *!carro onde* (ligar e destravar pedem *!carro sim*)
+🚗 *!carro* — status completo · *!carro atualizar* · *!carro ligar 20 graus* · *!carro desligar* · *!carro travar* · *!carro destravar* · *!carro buzina* · *!carro piscar* · *!carro onde* (ligar e destravar pedem confirmação: responda *sim*). Os donos também podem escrever normal, sem "!": "ligar o carro", "status do carro", "apaga a luz da sala"
 
 🎤 Também vale falar normal ou mandar áudio: _apaga a luz da sala_, _liga a tv_, _trava o pc_, _foto da câmera da garagem_, _liga o carro_.`;
 
@@ -33,19 +33,37 @@ function qualComando(texto) {
   return m ? COMANDOS[semAcento(m[1])] || null : null;
 }
 
+const ACAO = /\b(liga|ligar|ligue|desliga|desligar|desligue|apaga|apagar|apague|acende|acender|acenda|trava|travar|bloqueia|reinicia|reiniciar|cancela|volume|som|mudo|abre|abrir|coloca|poe|bota|foto|mostra|ver|olha|arma|armar|desarma|desarmar|pausa|pausar|play|aumenta|abaixa|diminui|dormir|destrava|destravar|onde|cade|esquenta|esfria|buzina|buzinar|pisca|piscar|status|atualiza)\b|\d+%/;
+
+// Verbos que só fazem sentido com o carro ("fecha o carro", "tranca o carro", "localiza o carro").
+const ACAO_CARRO = /\b(tranca|trancar|tranque|destranca|destrancar|fecha|fechar|feche|localiza|localizar|localizacao|para|parar|desligue|ligue)\b/;
+
 /** Frase normal → comando de casa, sem gastar o Claude. Ex.: "apaga a luz da sala" → "!luz apaga a luz da sala". */
 function entenderCasa(texto, pessoa) {
   const t = semAcento(texto).replace(/[?!.,;:]+/g, ' ').replace(/\s+/g, ' ').trim();
   if (!t) return null;
   // "sim" / "não" logo depois de "!carro ligar" ou "!carro destravar"
   if (pessoa && carro.esperando(pessoa) && /^(sim|s|confirmo|confirma|pode|isso|nao|n|cancela)( pode)?$/.test(t)) return `!carro ${t}`;
-  const acao = /\b(liga|ligar|ligue|desliga|desligar|desligue|apaga|apagar|apague|acende|acender|acenda|trava|travar|bloqueia|reinicia|reiniciar|cancela|volume|som|mudo|abre|abrir|coloca|poe|bota|foto|mostra|ver|olha|arma|armar|desarma|desarmar|pausa|pausar|play|aumenta|abaixa|diminui|dormir|destrava|destravar|onde|cade|esquenta|esfria|buzina|buzinar|pisca|piscar|status|atualiza)\b|\d+%/;
-  if (!acao.test(t)) return null;
+  // Carro primeiro (para "pisca a luz do carro" não ir para as luzes da casa). Sem verbo de ação,
+  // perguntas sobre o carro viram status: "status carro", "o carro tá ligado?", "gasolina do carro".
+  const CARRO = /\b(carro|santa fe|hyundai)\b/;
+  const INFO_CARRO = /\b(status|estado|como|esta|ta|ligado|desligado|trancado|travado|aberto|fechado|temperatura|gasolina|combustivel|tanque|bateria|porta|portas|autonomia|km|quilometragem|info|situacao)\b/;
+  if (CARRO.test(t)) {
+    const resto = t.replace(/\b(o|no|do|meu|nosso)?\s*(carro|santa fe|hyundai)\b/g, ' ').replace(/\b(por favor|pfv|pf)\b/g, ' ').replace(/\s+/g, ' ').trim();
+    if (ACAO.test(t) || ACAO_CARRO.test(t)) return `!carro ${resto}`;
+    if (!resto || INFO_CARRO.test(resto)) return '!carro status';
+    return null;
+  }
+  if (!ACAO.test(t)) return null;
   if (/\b(luz|luzes|lampada|lampadas|abajur|luminaria)\b/.test(t)) return `!luz ${t}`;
   if (/\b(tv|televisao|televisor|netflix|youtube)\b/.test(t)) return `!tv ${t.replace(/\b(a|o|na|no|da|do)?\s*(tv|televisao|televisor)\b/g, ' ').replace(/\s+/g, ' ').trim()}`;
   if (/\b(pc|computador|notebook)\b/.test(t)) return `!pc ${t.replace(/\b(o|no|do)?\s*(pc|computador|notebook)\b/g, ' ').replace(/\s+/g, ' ').trim()}`;
   if (/\b(camera|cameras|blink)\b/.test(t)) return `!cam ${t}`;
-  if (/\b(carro|santa fe|hyundai)\b/.test(t)) return `!carro ${t.replace(/\b(o|no|do)?\s*(carro|santa fe|hyundai)\b/g, ' ').replace(/\s+/g, ' ').trim()}`;
+  // "foto da sala", "mostra a garagem": foto + um apelido de câmera (sala, garagem, quintal…)
+  if (/\b(foto|imagem|mostra|ver|olha)\b/.test(t)) {
+    const lugares = Object.keys(blink.apelidos());
+    if (lugares.some((l) => new RegExp(`\\b${l}\\b`).test(t))) return `!cam ${t}`;
+  }
   return null;
 }
 

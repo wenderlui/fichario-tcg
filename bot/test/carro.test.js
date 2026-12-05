@@ -43,7 +43,7 @@ carro._trocarEnvio((caminho, opcoes) => falso._request(caminho, opcoes));
 carro._trocarBiblioteca(() => { const e = new EventEmitter(); setImmediate(() => e.emit('ready', [falso])); return e; });
 
 test('ligar e destravar só com confirmação da mesma pessoa', async () => {
-  assert.match(await carro.mandar('ligar 20 graus', { pessoa: 'a' }), /confirmar.*!carro sim/);
+  assert.match(await carro.mandar('ligar 20 graus', { pessoa: 'a' }), /confirmar.*responda \*sim\*/);
   assert.strictEqual(feitos.length, 0, 'não liga antes do sim');
   assert.match(await carro.mandar('sim', { pessoa: 'b' }), /Não tem nada esperando/, 'outra pessoa não confirma');
   assert.match(await carro.mandar('sim', { pessoa: 'a' }), /Liguei o carro com o ar em 20 °C/);
@@ -134,11 +134,37 @@ test('temperatura: °C, °F e padrão', () => {
 
 test('frase e "sim" falado viram comando do carro', async () => {
   assert.strictEqual(casa.entenderCasa('liga o carro'), '!carro liga');
-  assert.strictEqual(casa.entenderCasa('trava o carro por favor'), '!carro trava por favor');
+  assert.strictEqual(casa.entenderCasa('trava o carro por favor'), '!carro trava');
   assert.strictEqual(casa.entenderCasa('cadê o carro?'), '!carro cade');
   assert.strictEqual(casa.entenderCasa('buzina o carro'), '!carro buzina');
   assert.strictEqual(casa.entenderCasa('status do carro'), '!carro status');
   assert.strictEqual(casa.entenderCasa('sim', 'p1'), null, 'sem nada esperando, "sim" não é do carro');
   await carro.mandar('ligar', { pessoa: 'p1' });
   assert.strictEqual(casa.entenderCasa('Sim.', 'p1'), '!carro sim');
+});
+
+test('frases normais do carro, sem "!"', () => {
+  const casos = {
+    'ligar carro': '!carro ligar',
+    'desligar o carro': '!carro desligar',
+    'status carro': '!carro status',
+    'Como está o carro?': '!carro status',
+    'o carro tá ligado?': '!carro status',
+    'carro': '!carro status',
+    'gasolina do carro': '!carro status',
+    'tranca o carro': '!carro tranca',
+    'fecha o carro pfv': '!carro fecha',
+    'abre o carro': '!carro abre',
+    'pisca a luz do carro': '!carro pisca a luz',
+    'onde está o carro': '!carro onde esta',
+    'liga o carro para esquentar': '!carro liga para esquentar',
+    'liga o carro 22 graus': '!carro liga 22 graus',
+  };
+  for (const [frase, cmd] of Object.entries(casos)) assert.strictEqual(casa.entenderCasa(frase), cmd, frase);
+  assert.strictEqual(casa.entenderCasa('comprei um carrinho de pikachu'), null);
+  assert.strictEqual(casa.entenderCasa('quero trocar de carro ano que vem'), null);
+});
+
+test('"liga ... para esquentar" liga, não desliga', async () => {
+  assert.match(await carro.mandar('liga para esquentar', { pessoa: 'z' }), /ligar o carro/);
 });
