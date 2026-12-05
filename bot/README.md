@@ -61,6 +61,42 @@ Além dos comandos com `!`, dá para conversar:
 O Claude usa ferramentas que só **leem** dados: a busca de cartas na TCGdex e na Lorcast (Lorcana) e as consultas de troca (quem tem, cartas de alguém, galera). Pela conversa o bot não cadastra, não pede e não aceita trocas: isso é no app.
 Para proteger o seu crédito, cada pessoa tem um limite por hora (`CONVERSA_LIMITE_HORA`) e o bot tem um limite por dia (`CONVERSA_LIMITE_DIA`). 
 
+## Casa: luzes, TV, PC e câmeras (só para os donos)
+
+Comandos que mexem na casa. **Só os números de `CASA_NUMEROS`** (no `.env`) conseguem usar, e por padrão **só no privado** com o bot (`CASA_NO_GRUPO=0`), para as fotos das câmeras não irem para o grupo. Cartas e trocas continuam para todo mundo. (Quer o bot inteiro só para esses números? `BOT_SO_NUMEROS=1`.) Esses comandos não aparecem no `!ajuda` nem no app: mande `!casa` para ver.
+
+| Comando | O que faz |
+|---|---|
+| `!casa` | O que está configurado e a lista de comandos |
+| `!luz` · `!luz sala liga` · `!luz quarto 30%` · `!luz tv azul` · `!luz desliga tudo` | Philips Hue (cômodos e lâmpadas com os nomes do app Hue) e Govee |
+| `!tv liga` · `!tv desliga` · `!tv volume +5` · `!tv mudo` · `!tv canal 5` · `!tv netflix` · `!tv pausa` | TV Samsung |
+| `!pc` · `!pc travar` · `!pc desligar` · `!pc reiniciar` · `!pc cancelar` · `!pc volume +10` · `!pc tela` | O PC onde o bot roda (Windows). Desligar e reiniciar esperam 1 minuto: dá para cancelar |
+| `!cam` · `!cam foto garagem` · `!cam armar` · `!cam desarmar` | Câmeras Blink |
+| `!meuid` | Mostra o seu id no WhatsApp (se o número não for reconhecido, ponha esse id em `CASA_NUMEROS`) |
+
+Também dá para **falar normal ou mandar áudio**: _apaga a luz da sala_, _liga a tv_, _coloca netflix na tv_, _trava o pc_, _foto da câmera da garagem_. Isso é entendido por palavras-chave, **sem gastar o Claude**.
+
+### Configurar (uma vez, no PC do bot)
+
+Abra a pasta `bot`, clique na barra de endereço, digite `cmd` e Enter. Na janela preta:
+
+- **Philips Hue:** `npm run casa -- hue`. Ele acha a ponte e pede para **apertar o botão redondo da ponte**. Grátis e pela rede de casa.
+- **Govee:** no app Govee, em cada luz: ⚙️ › **LAN Control** ligado. Depois `npm run casa -- govee` e dê um nome para cada luz (ex.: `tv`). Se o modelo não tiver LAN Control, o configurador pede a **chave grátis da Govee** (app Govee › Perfil › ⚙️ › Apply for API Key).
+- **TV Samsung** (Smart TV 2016 ou mais nova): com a TV ligada, `npm run casa -- tv`, digite o IP da TV e escolha **Permitir** no aviso que aparece na TV. Para **ligar** a TV pelo bot, ative na TV: Configurações › Geral › Rede › Configurações avançadas › **Ligar com dispositivo móvel**. Não usa a nuvem do SmartThings, porque a chave pessoal dele agora vence em 24 horas.
+- **PC:** nada a configurar.
+- **Blink:** `npm run casa -- blink`, com e-mail e senha da Blink e o **código** que ela manda por SMS ou e-mail. A senha não é salva; o bot guarda só o acesso e renova sozinho. A Blink não tem API oficial: o bot usa o mesmo caminho do app (como o blinkpy do Home Assistant). Se a Blink mudar o login, pode parar até atualizarmos.
+- `npm run casa` mostra o que já está configurado. As chaves ficam em `bot/casa.json` (fora do GitHub; não mande para ninguém).
+
+### Câmeras Blink sem plano ("vigia")
+
+Sem o plano pago, a Blink não guarda os vídeos na nuvem. Com um **Sync Module 2 com pen drive**, ela grava os vídeos de movimento no pen drive, e o bot:
+1. a cada `CAMERA_VIGIA_MIN` minutos (padrão 5) vê se tem vídeo novo;
+2. copia para o PC (`CAMERA_PASTA`, padrão `bot/cameras/AAAA-MM-DD/`);
+3. manda no privado dos donos uma foto do vídeo: "Movimento: Garagem · 14:32";
+4. opcional, `CAMERA_IA=1`: o Claude Haiku olha a foto e diz se tem pessoa (~US$ 0,0006 por vídeo, menos de R$ 1 por mês com 50 vídeos por dia). Com `CAMERA_SO_PESSOAS=1` ele só avisa quando tem gente.
+
+As câmeras só gravam quando o sistema está **armado** (`!cam armar`). Sem o Sync Module 2 com pen drive, a vigia não tem de onde tirar os vídeos (o bot avisa isso uma vez no console); `!cam foto` continua funcionando.
+
 ## Como configurar no Windows (no seu PC)
 
 > ⚠️ Use um **número separado** só para o bot (por exemplo, um chip no WhatsApp Business). Ele usa uma biblioteca não oficial (Baileys), porque a API oficial do WhatsApp não funciona em grupos de amigos. Existe risco de o número ser banido — nunca use o seu número pessoal.

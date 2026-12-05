@@ -25,3 +25,7 @@ legado/ios-swiftui/App/GoogleService-Info.plist
 
 # áudio de teste do bot (npm run teste -- --voz)
 bot/teste-voz.*
+
+# chaves da casa do bot (ponte Hue, TV, Blink)
+bot/casa.json
+bot/cameras/
