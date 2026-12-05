@@ -9,6 +9,7 @@ const {
   DisconnectReason,
   downloadMediaMessage,
   fetchLatestBaileysVersion,
+  fetchLatestWaWebVersion,
 } = require('@whiskeysockets/baileys');
 
 const { handleCommand, handlePhoto } = require('./commands');
@@ -60,9 +61,25 @@ function textOf(m) {
   return m.conversation || m.extendedTextMessage?.text || m.imageMessage?.caption || '';
 }
 
+// Versão do WhatsApp Web que o bot diz usar. A versão que vem com o Baileys fica velha de vez em quando
+// e o WhatsApp recusa com "405 Connection Failure" (aconteceu em 12/2026). Por isso perguntamos a
+// versão atual direto ao web.whatsapp.com e só usamos a do Baileys se isso falhar.
+// WA_VERSAO=2.3000.123456 no .env força uma versão.
+const VERSAO_RESERVA = [2, 3000, 1056665813];
+async function versaoDoWhatsApp() {
+  if (process.env.WA_VERSAO) return process.env.WA_VERSAO.split('.').map(Number);
+  const aoVivo = await fetchLatestWaWebVersion({ timeout: 10000 }).catch(() => null);
+  if (aoVivo?.isLatest) return aoVivo.version;
+  // Reserva: a maior entre a do Baileys e uma que funcionava em 01/12/2026.
+  const { version: doBaileys } = await fetchLatestBaileysVersion().catch(() => ({ version: null }));
+  const version = doBaileys && doBaileys[2] > VERSAO_RESERVA[2] ? doBaileys : VERSAO_RESERVA;
+  console.log(`Não consegui ver a versão atual do WhatsApp Web; usando ${version.join('.')}.`);
+  return version;
+}
+
 async function start() {
   const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
-  const { version } = await fetchLatestBaileysVersion().catch(() => ({ version: undefined }));
+  const version = await versaoDoWhatsApp();
 
   const sock = makeWASocket({
     auth: state,
