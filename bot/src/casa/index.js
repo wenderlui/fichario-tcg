@@ -16,6 +16,7 @@ const COMANDOS = {
   carro: 'carro', car: 'carro', hyundai: 'carro', bluelink: 'carro',
   casa: 'casa',
   bomdia: 'bomdia', alertas: 'bomdia', tempo: 'bomdia', dolar: 'bomdia',
+  noite: 'noite', resumo: 'noite', noticias: 'noite',
 };
 
 const AJUDA = `🏠 *Comandos da casa* (só para os donos)
@@ -25,7 +26,8 @@ const AJUDA = `🏠 *Comandos da casa* (só para os donos)
 🖥️ *!pc* — status · *!pc travar* · *!pc desligar* · *!pc cancelar* · *!pc volume +10* · *!pc tela*
 📷 *!cam* — câmeras · *!cam foto sala* · *!cam armar* · *!cam desarmar*
 🚗 *!carro* — status completo · *!carro atualizar* · *!carro ligar 20 graus* · *!carro desligar* · *!carro travar* · *!carro destravar* · *!carro buzina* · *!carro piscar* · *!carro onde* (ligar e destravar pedem confirmação: responda *sim*). Os donos também podem escrever normal, sem "!": "ligar o carro", "status do carro", "apaga a luz da sala"
-⏰ *!bomdia* — tempo e dólar agora. Sozinho, o bot manda: bom dia às 6h, fotos das câmeras às 8h, 11h, 14h, 17h e 20h, e aviso se o carro ficar aberto ou com pouco combustível
+⏰ *!bomdia* — tempo e dólar agora. Sozinho, o bot manda: bom dia às 6h, fotos das câmeras às 8h, 11h, 14h, 17h e 20h, aviso se o carro ficar aberto, com pouco combustível ou pneu baixo, lembrete de revisão e resumo da noite às 22h com notícias
+🌙 *!noite* — resumo da noite agora · *!carro revisão* · *revisão feita*
 
 🎤 Também vale falar normal ou mandar áudio: _apaga a luz da sala_, _liga a tv_, _trava o pc_, _foto da câmera da garagem_, _liga o carro_.`;
 
@@ -48,6 +50,8 @@ function entenderCasa(texto, pessoa) {
   if (pessoa && carro.esperando(pessoa) && /^(sim|s|confirmo|confirma|pode|isso|nao|n|cancela)( pode)?$/.test(t)) return `!carro ${t}`;
   // Carro primeiro (para "pisca a luz do carro" não ir para as luzes da casa). Sem verbo de ação,
   // perguntas sobre o carro viram status: "status carro", "o carro tá ligado?", "gasolina do carro".
+  // "revisão feita", "quando é a revisão?"
+  if (/\brevisao\b/.test(t)) return `!carro ${t}`;
   const CARRO = /\b(carro|santa fe|hyundai)\b/;
   const INFO_CARRO = /\b(status|estado|como|esta|ta|ligado|desligado|trancado|travado|aberto|fechado|temperatura|gasolina|combustivel|tanque|bateria|porta|portas|autonomia|km|quilometragem|info|situacao)\b/;
   if (CARRO.test(t)) {
@@ -133,6 +137,7 @@ async function rodar(texto, reply, { pessoa } = {}) {
     else if (qual === 'cam') r = await blink.mandar(arg);
     else if (qual === 'carro') r = await carro.mandar(arg, { pessoa, reply });
     else if (qual === 'bomdia') r = await require('../alertas').bomDia();
+    else if (qual === 'noite') r = await require('../alertas').resumoNoite();
     else r = await estado();
     for (const parte of Array.isArray(r) ? r : [r]) await reply(typeof parte === 'string' ? { text: parte } : parte);
     return;

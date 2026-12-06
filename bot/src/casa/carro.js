@@ -249,6 +249,7 @@ let atualizando = false;
 
 async function mandar(arg, { pessoa = 'eu', reply } = {}) {
   const t = semAcento(arg);
+  if (/\brevis/.test(t)) return require('../alertas').revisao(t);
   const ACAO = /\b(liga|ligar|ligue|desliga|desligar|desligue|trava|travar|tranca|trancar|destrava|destravar|abre|abrir|fecha|fechar|buzina|buzinar|pisca|piscar|onde|cade|localiza|localizacao|atualiza|atualizar|esquenta|esfria)\b/;
   if (!t || (/\b(status|estatus|estado|como esta|como ta|info|informacoes|situacao|tudo)\b/.test(t) && !ACAO.test(t))) return status(false);
   if (/\b(atualiza|atualizar|ao vivo)\b/.test(t) && !/\b(liga|ligar|destrava|onde)/.test(t)) {
@@ -313,6 +314,8 @@ async function mandar(arg, { pessoa = 'eu', reply } = {}) {
 const esperando = (pessoa) => { const p = pendentes.get(pessoa); return Boolean(p && Date.now() <= p.ate); };
 
 /** Último estado que o carro mandou (sem acordar o carro). Para os alertas. */
+/** Hodômetro em milhas (o Bluelink dos EUA conta em milhas). */
+const odometroMilhas = () => obterCarro().then((c) => c.odometer()).then((o) => (o?.value != null ? Number(o.value) : null));
 const estadoGuardado = () => noCarro(async (carro) => (await ler(carro, '/ac/v2/rcs/rvs/vehicleStatus', { refresh: 'false' }, 25000))?.vehicleStatus || {});
 
-module.exports = { mandar, configurado, esperando, temperatura, formatarStatus, estadoGuardado, sim, NOMES, _trocarBiblioteca: (fn) => { criar = fn; carroCache = null; }, _trocarEnvio: (fn) => { enviar = fn; } };
+module.exports = { mandar, configurado, esperando, temperatura, formatarStatus, estadoGuardado, odometroMilhas, sim, NOMES, _trocarBiblioteca: (fn) => { criar = fn; carroCache = null; }, _trocarEnvio: (fn) => { enviar = fn; } };

@@ -3,6 +3,11 @@
 //  • Fotos das câmeras nas horas de ALERTA_FOTOS_HORAS (padrão 8,11,14,17,20).
 //  • Carro: aviso quando ficar destravado/aberto ou o combustível cair abaixo de ALERTA_COMBUSTIVEL (padrão 33%).
 //    Usa o último estado que o carro mandou (não acorda o carro). Confere a cada ALERTA_CARRO_MIN minutos (padrão 15).
+//  • Pneu com pressão baixa (luz de aviso do carro).
+//  • Revisão: lembra quando faltar pouco para ALERTA_REVISAO_MILHAS (padrão 7500 mi) desde a última (!carro revisão feita).
+//  • Resumo da noite (ALERTA_NOITE, padrão 22:00): carro, luzes, TV e notícias (RSS grátis: Boston, comunidade brasileira e Brasil).
+//  • Bot fora do ar: quando volta, avisa de quando até quando ficou fora. Com ALERTA_PING_URL (ex.: healthchecks.io, grátis),
+//    esse site avisa por e-mail se o bot parar de dar sinal.
 // ALERTAS=0 desliga tudo. Cada parte desliga sozinha com o valor vazio ou 0.
 
 const env = (k, padrao) => (process.env[k] === undefined ? padrao : process.env[k]);
@@ -94,13 +99,128 @@ function carroAberto(v, { sim, NOMES }) {
 
 /** Compara com o que já avisou: só avisa quando muda (não repete a cada 15 min). */
 function avisosDoCarro(v, antes, { limite, sim, NOMES }) {
-  const agora = { aberto: carroAberto(v, { sim, NOMES }).join(', '), fuel: v.fuelLevel != null ? Number(v.fuelLevel) : null };
+  const lampada = v.tirePressureLamp || {};
+  const pneu = Object.values(lampada).some((x) => sim(x));
+  const agora = { aberto: carroAberto(v, { sim, NOMES }).join(', '), fuel: v.fuelLevel != null ? Number(v.fuelLevel) : null, pneu };
   const avisos = [];
   if (agora.aberto && agora.aberto !== antes.aberto) avisos.push(`🚗 ⚠️ *Carro aberto:* ${agora.aberto}.\nPara travar, responda *trava o carro*.`);
   const baixo = agora.fuel != null && agora.fuel < limite;
   const antesBaixo = antes.fuel != null && antes.fuel < limite;
   if (baixo && !antesBaixo) avisos.push(`🚗 ⛽ *Combustível baixo:* ${agora.fuel}%. Hora de abastecer.`);
+  if (pneu && !antes.pneu) {
+    const quais = { tirePressureWarningLampFrontLeft: 'dianteiro esquerdo', tirePressureWarningLampFrontRight: 'dianteiro direito', tirePressureWarningLampRearLeft: 'traseiro esquerdo', tirePressureWarningLampRearRight: 'traseiro direito' };
+    const lista = Object.entries(quais).filter(([k]) => sim(lampada[k])).map(([, n]) => n);
+    avisos.push(`🚗 🛞 *Pneu com pressão baixa*${lista.length ? `: ${lista.join(', ')}` : ''}. Calibre assim que puder.`);
+  }
   return { avisos, agora };
+}
+
+// ---------- Notícias (RSS, grátis) ----------
+const FEEDS_PADRAO = [
+  ['🇧🇷🇺🇸 Comunidade brasileira', 'https://news.google.com/rss/search?q=(brasileiros+OR+brasileira)+(Boston+OR+Massachusetts)+when:2d&hl=pt-BR&gl=BR&ceid=BR:pt-419'],
+  ['🏙️ Boston e região', 'https://news.google.com/rss/search?q=Boston+Massachusetts+when:1d&hl=en-US&gl=US&ceid=US:en'],
+  ['🇧🇷 Brasil', 'https://g1.globo.com/rss/g1/'],
+];
+const desfazer = (t) => String(t || '').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/<[^>]+>/g, '')
+  .replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim();
+/** Títulos de um RSS (sem biblioteca). */
+function titulosRss(xml, max = 3) {
+  const itens = String(xml).match(/<item[\s>][\s\S]*?<\/item>/g) || [];
+  return itens.map((i) => desfazer((i.match(/<title[^>]*>([\s\S]*?)<\/title>/) || [])[1])).filter(Boolean).slice(0, max);
+}
+function feeds() {
+  const s = env('ALERTA_NOTICIAS', '');
+  if (!s) return FEEDS_PADRAO;
+  return s.split(';').map((x) => x.split('|').map((y) => y.trim())).filter(([n, u]) => n && u);
+}
+async function noticias() {
+  const partes = await Promise.all(feeds().map(async ([nome, url]) => {
+    try {
+      const r = await fetch(url, { signal: AbortSignal.timeout(10000), headers: { 'user-agent': 'Mozilla/5.0' } });
+      const t = titulosRss(await r.text());
+      return t.length ? `*${nome}*\n${t.map((x) => `• ${x}`).join('\n')}` : null;
+    } catch { return null; }
+  }));
+  const ok = partes.filter(Boolean);
+  return ok.length ? `📰 *Notícias*\n\n${ok.join('\n\n')}` : '📰 As notícias não vieram agora.';
+}
+
+// ---------- Resumo da noite ----------
+async function resumoNoite() {
+  const linhas = ['🌙 *Resumo da noite*'];
+  try {
+    const carro = require('./casa/carro');
+    if (carro.configurado()) {
+      const v = await carro.estadoGuardado();
+      const aberto = carroAberto(v, carro);
+      linhas.push(aberto.length ? `🚗 ⚠️ Carro: ${aberto.join(', ')}. Responda *trava o carro*.` : '🚗 Carro travado e fechado ✅');
+      if (v.fuelLevel != null) linhas.push(`⛽ Combustível: ${v.fuelLevel}%`);
+    }
+  } catch { linhas.push('🚗 Não consegui ver o carro agora.'); }
+  try {
+    const hue = require('./casa/hue');
+    if (hue.configurado()) {
+      const { grupos } = await hue.lugares();
+      const acesas = grupos.filter((g) => g.ligada).map((g) => g.name);
+      linhas.push(acesas.length ? `💡 Luzes acesas: ${acesas.join(', ')}. Para apagar: *apaga tudo*` : '💡 Luzes apagadas ✅');
+    }
+  } catch { linhas.push('💡 Não consegui ver as luzes agora.'); }
+  try {
+    const tv = require('./casa/tv');
+    const ip = require('./casa/config').ler().tv?.ip;
+    if (tv.configurado() && ip) linhas.push((await tv.ligada(ip)) ? '📺 TV ligada. Para desligar: *desliga a tv*' : '📺 TV desligada ✅');
+  } catch {}
+  return `${linhas.join('\n')}\n\n${await noticias()}`;
+}
+
+// ---------- Revisão do carro ----------
+const config = () => require('./casa/config');
+const INTERVALO_REVISAO = () => Number(env('ALERTA_REVISAO_MILHAS', '7500'));
+const mi = (x) => `${Math.round(x).toLocaleString('pt-BR')} mi (${Math.round(x * 1.609).toLocaleString('pt-BR')} km)`;
+/** "!carro revisão", "!carro revisão feita", "!carro revisão 45000". */
+async function revisao(arg) {
+  const carro = require('./casa/carro');
+  const atual = await carro.odometroMilhas().catch(() => null);
+  const c = config().ler().carro || {};
+  const t = String(arg || '');
+  const numero = Number((t.match(/\d[\d.,]*/) || [''])[0].replace(/[.,]/g, ''));
+  if (/feita|fiz|pronta|ok/.test(t) || numero) {
+    const proxima = numero || (atual != null ? atual + INTERVALO_REVISAO() : null);
+    if (!proxima) return '🔧 Não consegui ler o hodômetro agora. Mande *!carro revisão 45000* com a quilometragem (em milhas) da próxima.';
+    config().salvar({ carro: { ...c, proximaRevisao: proxima, avisouRevisao: null } });
+    return `🔧 Anotado! Próxima revisão em ${mi(proxima)}.`;
+  }
+  if (!c.proximaRevisao) return `🔧 Ainda não sei quando foi a última revisão. Quando fizer, mande *revisão feita* (a próxima fica ${mi(INTERVALO_REVISAO())} depois) ou *!carro revisão 45000*.`;
+  const falta = atual != null ? c.proximaRevisao - atual : null;
+  return `🔧 Próxima revisão em ${mi(c.proximaRevisao)}${falta != null ? (falta > 0 ? ` (faltam ${mi(falta)})` : ' (*já passou!*)') : ''}.`;
+}
+async function avisoRevisao() {
+  const c = config().ler().carro || {};
+  if (!c.proximaRevisao) return null;
+  const atual = await require('./casa/carro').odometroMilhas().catch(() => null);
+  if (atual == null || c.proximaRevisao - atual > 300) return null;
+  const semana = 7 * 864e5;
+  if (c.avisouRevisao && Date.now() - c.avisouRevisao < semana) return null; // no máximo 1 vez por semana
+  config().salvar({ carro: { ...c, avisouRevisao: Date.now() } });
+  const falta = c.proximaRevisao - atual;
+  return `🔧 *Revisão do carro* ${falta > 0 ? `daqui a ${mi(falta)}` : 'já passou'}. Depois de fazer, mande *revisão feita*.`;
+}
+
+// ---------- Bot fora do ar ----------
+const path = require('path');
+const fs = require('fs');
+const ARQ_SINAL = path.join(__dirname, '..', 'sinal-do-bot.json');
+const quando = (ms) => new Date(ms).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+/** Lê o último sinal de vida e diz se o bot ficou fora mais de 5 minutos. */
+function voltouDepoisDe(agora = Date.now(), arquivo = ARQ_SINAL) {
+  let ultimo = null;
+  try { ultimo = JSON.parse(fs.readFileSync(arquivo, 'utf8')).ultimo; } catch {}
+  return ultimo && agora - ultimo > 5 * 60000 ? `🤖 Voltei! Fiquei fora do ar de ${quando(ultimo)} até ${quando(agora)}.` : null;
+}
+function darSinal(arquivo = ARQ_SINAL) {
+  try { fs.writeFileSync(arquivo, JSON.stringify({ ultimo: Date.now() })); } catch {}
+  const url = env('ALERTA_PING_URL', '');
+  if (url) fetch(url, { signal: AbortSignal.timeout(10000) }).catch(() => {});
 }
 
 // ---------- Agenda ----------
@@ -115,6 +235,10 @@ function iniciar(avisar) {
   const BOM_DIA = lerHoras(env('ALERTA_BOM_DIA', '06:00'));
   const FOTOS = lerHoras(env('ALERTA_FOTOS_HORAS', '8,11,14,17,20'));
   const CARRO_MIN = Number(env('ALERTA_CARRO_MIN', '15'));
+  const NOITE = lerHoras(env('ALERTA_NOITE', '22:00'));
+  let ultimoSinal = 0;
+  const voltou = voltouDepoisDe();
+  if (voltou) setTimeout(() => avisar(voltou).catch(() => {}), 15000);
   const LIMITE = Number(env('ALERTA_COMBUSTIVEL', '33'));
   const feitos = new Set(); // "06:00b Sat Dec 06 2026": cada alerta uma vez por dia
   let carroAntes = null;
@@ -139,6 +263,12 @@ function iniciar(avisar) {
           for (const p of Array.isArray(r) ? r : [r]) await avisar(typeof p === 'string' ? p : { ...p, caption: `🕒 ${h} · ${p.caption || ''}` });
         }
       }
+      const nt = naHora(NOITE, d);
+      if (nt && !feitos.has(chave(nt + 'n'))) {
+        feitos.add(chave(nt + 'n'));
+        await avisar(await resumoNoite());
+      }
+      if (Date.now() - ultimoSinal >= 5 * 60000) { ultimoSinal = Date.now(); darSinal(); }
       if (CARRO_MIN > 0 && Date.now() - ultimoCarro >= CARRO_MIN * 60000) {
         ultimoCarro = Date.now();
         const carro = require('./casa/carro');
@@ -147,9 +277,11 @@ function iniciar(avisar) {
           if (v && Object.keys(v).length) {
             // Na primeira vez só guarda o estado (não avisa o que já estava assim quando o bot ligou)…
             // …a não ser que já esteja aberto ou com pouco combustível: aí avisa uma vez.
-            const r = avisosDoCarro(v, carroAntes || { aberto: '', fuel: null }, { limite: LIMITE, sim: carro.sim, NOMES: carro.NOMES });
+            const r = avisosDoCarro(v, carroAntes || { aberto: '', fuel: null, pneu: false }, { limite: LIMITE, sim: carro.sim, NOMES: carro.NOMES });
             carroAntes = r.agora;
             for (const a of r.avisos) await avisar(a);
+            const rev = await avisoRevisao().catch(() => null);
+            if (rev) await avisar(rev);
           }
         }
       }
@@ -162,4 +294,4 @@ function iniciar(avisar) {
   return setInterval(vez, 60000);
 }
 
-module.exports = { iniciar, bomDia, tempo, dolar, textoTempo, textoDolar, carroAberto, avisosDoCarro, lerHoras, naHora };
+module.exports = { iniciar, bomDia, resumoNoite, noticias, titulosRss, revisao, voltouDepoisDe, darSinal, tempo, dolar, textoTempo, textoDolar, carroAberto, avisosDoCarro, lerHoras, naHora };

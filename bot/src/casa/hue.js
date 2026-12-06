@@ -122,4 +122,4 @@ async function parear(ip) {
 
 const configurado = () => Boolean(config.ler().hue?.usuario);
 
-module.exports = { entenderPedido, listar, mandar, descobrir, parear, configurado, CORES };
+module.exports = { entenderPedido, lugares, listar, mandar, descobrir, parear, configurado, CORES };

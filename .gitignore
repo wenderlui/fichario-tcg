@@ -29,3 +29,4 @@ bot/teste-voz.*
 # chaves da casa do bot (ponte Hue, TV, Blink)
 bot/casa.json
 bot/cameras/
+bot/sinal-do-bot.json

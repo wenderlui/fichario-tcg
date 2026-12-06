@@ -35,3 +35,31 @@ test('carro: avisa quando fica aberto ou o combustível cai, sem repetir', () =>
   r = a.avisosDoCarro({ doorLock: false, trunkOpen: true, fuelLevel: 28 }, r.agora, o);
   assert.deepStrictEqual(r.avisos, [], 'nada mudou');
 });
+
+test('pneu baixo avisa uma vez', () => {
+  const o = { limite: 33, sim, NOMES };
+  let r = a.avisosDoCarro({ doorLock: true, fuelLevel: 50, tirePressureLamp: { tirePressureWarningLampAll: 1, tirePressureWarningLampRearLeft: 1 } }, { aberto: '', fuel: null, pneu: false }, o);
+  assert.deepStrictEqual(r.avisos, ['🚗 🛞 *Pneu com pressão baixa*: traseiro esquerdo. Calibre assim que puder.']);
+  r = a.avisosDoCarro({ doorLock: true, fuelLevel: 50, tirePressureLamp: { tirePressureWarningLampAll: 1 } }, r.agora, o);
+  assert.deepStrictEqual(r.avisos, []);
+});
+
+test('notícias: títulos do RSS', () => {
+  const xml = '<rss><channel><title>Feed</title><item><title><![CDATA[Brasileiros fazem festa em Framingham]]></title></item><item><title>Neve em Boston &amp; região</title></item></channel></rss>';
+  assert.deepStrictEqual(a.titulosRss(xml), ['Brasileiros fazem festa em Framingham', 'Neve em Boston & região']);
+});
+
+test('bot fora do ar: avisa ao voltar depois de 5 min', () => {
+  const fs = require('fs');
+  const arq = require('path').join(require('os').tmpdir(), `sinal-${process.pid}.json`);
+  fs.writeFileSync(arq, JSON.stringify({ ultimo: Date.now() - 2 * 60000 }));
+  assert.strictEqual(a.voltouDepoisDe(Date.now(), arq), null);
+  fs.writeFileSync(arq, JSON.stringify({ ultimo: Date.now() - 40 * 60000 }));
+  assert.match(a.voltouDepoisDe(Date.now(), arq), /Voltei! Fiquei fora do ar de/);
+  fs.unlinkSync(arq);
+});
+
+test('revisão: "revisão feita" vira comando do carro', () => {
+  const casa = require('../src/casa');
+  assert.strictEqual(casa.entenderCasa('revisão feita'), '!carro revisao feita');
+});
