@@ -116,6 +116,7 @@ async function start() {
       console.log('✅ Bot conectado ao WhatsApp');
       startNotifier(sock);
       iniciarVigia(sock);
+      iniciarAlertas(sock);
     }
     if (connection === 'close') {
       clearInterval(notifyTimer);
@@ -318,6 +319,25 @@ async function onAudio(sock, msg, m, isGroup) {
 
 /** Vigia das câmeras Blink: vídeo novo no pen drive vai para o PC e o aviso vai no privado dos donos. */
 let vigiaTimer = null;
+let alertasTimer = null;
+/** Alertas automáticos (bom dia, fotos, carro): só no privado dos donos, sem Claude. */
+function iniciarAlertas(sock) {
+  clearInterval(alertasTimer);
+  if (!acesso.numeros.length) return;
+  alertasTimer = require('./alertas').iniciar(async (conteudo) => {
+    const msg = typeof conteudo === 'string' ? { text: conteudo } : conteudo;
+    for (const n of acesso.numeros) await sock.sendMessage(await jidDe(sock, n), msg).catch((e) => console.error('Alerta falhou:', e.message));
+  });
+}
+// O WhatsApp diz o id certo do número (no Brasil, às vezes com ou sem o 9 da frente)
+const jids = new Map();
+async function jidDe(sock, n) {
+  if (!jids.has(n)) {
+    const [r] = await sock.onWhatsApp(n).catch(() => []);
+    jids.set(n, r?.exists && r.jid ? r.jid : `${n}@s.whatsapp.net`);
+  }
+  return jids.get(n);
+}
 function iniciarVigia(sock) {
   clearInterval(vigiaTimer);
   vigiaTimer = require('./casa/vigia').iniciar(async (conteudo) => {

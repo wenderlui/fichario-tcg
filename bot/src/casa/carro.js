@@ -312,4 +312,7 @@ async function mandar(arg, { pessoa = 'eu', reply } = {}) {
 /** Tem confirmação esperando dessa pessoa? (para um "sim" falado ou escrito virar "!carro sim") */
 const esperando = (pessoa) => { const p = pendentes.get(pessoa); return Boolean(p && Date.now() <= p.ate); };
 
-module.exports = { mandar, configurado, esperando, temperatura, formatarStatus, _trocarBiblioteca: (fn) => { criar = fn; carroCache = null; }, _trocarEnvio: (fn) => { enviar = fn; } };
+/** Último estado que o carro mandou (sem acordar o carro). Para os alertas. */
+const estadoGuardado = () => noCarro(async (carro) => (await ler(carro, '/ac/v2/rcs/rvs/vehicleStatus', { refresh: 'false' }, 25000))?.vehicleStatus || {});
+
+module.exports = { mandar, configurado, esperando, temperatura, formatarStatus, estadoGuardado, sim, NOMES, _trocarBiblioteca: (fn) => { criar = fn; carroCache = null; }, _trocarEnvio: (fn) => { enviar = fn; } };

@@ -15,6 +15,7 @@ const COMANDOS = {
   cam: 'cam', camera: 'cam', cameras: 'cam', blink: 'cam',
   carro: 'carro', car: 'carro', hyundai: 'carro', bluelink: 'carro',
   casa: 'casa',
+  bomdia: 'bomdia', alertas: 'bomdia', tempo: 'bomdia', dolar: 'bomdia',
 };
 
 const AJUDA = `🏠 *Comandos da casa* (só para os donos)
@@ -24,6 +25,7 @@ const AJUDA = `🏠 *Comandos da casa* (só para os donos)
 🖥️ *!pc* — status · *!pc travar* · *!pc desligar* · *!pc cancelar* · *!pc volume +10* · *!pc tela*
 📷 *!cam* — câmeras · *!cam foto sala* · *!cam armar* · *!cam desarmar*
 🚗 *!carro* — status completo · *!carro atualizar* · *!carro ligar 20 graus* · *!carro desligar* · *!carro travar* · *!carro destravar* · *!carro buzina* · *!carro piscar* · *!carro onde* (ligar e destravar pedem confirmação: responda *sim*). Os donos também podem escrever normal, sem "!": "ligar o carro", "status do carro", "apaga a luz da sala"
+⏰ *!bomdia* — tempo e dólar agora. Sozinho, o bot manda: bom dia às 6h, fotos das câmeras às 8h, 11h, 14h, 17h e 20h, e aviso se o carro ficar aberto ou com pouco combustível
 
 🎤 Também vale falar normal ou mandar áudio: _apaga a luz da sala_, _liga a tv_, _trava o pc_, _foto da câmera da garagem_, _liga o carro_.`;
 
@@ -130,6 +132,7 @@ async function rodar(texto, reply, { pessoa } = {}) {
     else if (qual === 'pc') r = await pc.mandar(arg);
     else if (qual === 'cam') r = await blink.mandar(arg);
     else if (qual === 'carro') r = await carro.mandar(arg, { pessoa, reply });
+    else if (qual === 'bomdia') r = await require('../alertas').bomDia();
     else r = await estado();
     for (const parte of Array.isArray(r) ? r : [r]) await reply(typeof parte === 'string' ? { text: parte } : parte);
     return;
