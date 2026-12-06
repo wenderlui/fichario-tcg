@@ -43,6 +43,26 @@ const { APP_URL } = require('./commands');
 const AUTH_DIR = process.env.AUTH_DIR || path.join(__dirname, '..', 'auth');
 const CONVERSA_PRIVADO = process.env.CONVERSA_PRIVADO !== '0'; // conversa no privado com o bot
 
+// Mensagens que o bot mandou (as últimas 500). Quando o celular de alguém não consegue abrir uma mensagem
+// ("Aguardando mensagem…"), ele pede de novo; sem isto o bot não tinha o que reenviar e a mensagem ficava presa.
+const enviadas = new Map();
+function guardarEnviada(msg) {
+  if (!msg?.key?.id || !msg.message) return;
+  enviadas.set(msg.key.id, msg.message);
+  if (enviadas.size > 500) enviadas.delete(enviadas.keys().next().value);
+}
+/** Cache simples no formato que o Baileys pede (contador de tentativas de reenvio). */
+function cacheSimples(max = 1000) {
+  const m = new Map();
+  return {
+    get: (k) => m.get(k),
+    set: (k, v) => { m.set(k, v); if (m.size > max) m.delete(m.keys().next().value); },
+    del: (k) => { m.delete(k); },
+    flushAll: () => m.clear(),
+  };
+}
+const tentativas = cacheSimples();
+
 let notifyTimer = null;
 const avisados = new Set(); // avisos já mandados nesta execução (evita aviso repetido)
 
@@ -99,7 +119,17 @@ async function start() {
     defaultQueryTimeoutMs: undefined,
     // Não aparece "online" o tempo todo, para o celular do bot continuar recebendo notificações.
     markOnlineOnConnect: false,
+    // Reenvio quando o celular não conseguiu abrir a mensagem do bot ("Aguardando mensagem")
+    getMessage: async (key) => enviadas.get(key.id),
+    msgRetryCounterCache: tentativas,
   });
+  // Guarda tudo o que o bot manda, para poder reenviar se pedirem
+  const enviar = sock.sendMessage.bind(sock);
+  sock.sendMessage = async (...args) => {
+    const r = await enviar(...args);
+    guardarEnviada(r);
+    return r;
+  };
   sock.ev.on('creds.update', saveCreds);
 
   // Conectar por código (útil em servidor, sem tela para o QR)
@@ -147,6 +177,7 @@ async function start() {
   });
 
   sock.ev.on('messages.upsert', async ({ messages, type }) => {
+    for (const m of messages) if (m.key?.fromMe) guardarEnviada(m);
     if (type !== 'notify') return;
     for (const msg of messages) {
       try {
