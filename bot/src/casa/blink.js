@@ -322,4 +322,7 @@ async function baixarVideo(v) {
 
 const configurado = () => Boolean(config.ler().blink?.refresh);
 
-module.exports = { entrar, mandar, configurado, acharCamera, acharCameras, apelidos, caminhoFoto, videosDoPenDrive, baixarVideo };
+/** Nomes das câmeras (para o menu). */
+const nomesCameras = async () => (await inicio()).cams.map((c) => c.name);
+
+module.exports = { entrar, mandar, configurado, nomesCameras, acharCamera, acharCameras, apelidos, caminhoFoto, videosDoPenDrive, baixarVideo };

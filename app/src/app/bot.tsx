@@ -23,6 +23,7 @@ const BOT_COMMANDS: { cmd: string; what: string }[] = [
   { cmd: '!app', what: 'Link do app, onde ficam as trocas' },
   { cmd: '!personalizar', what: 'Explica como personalizar o seu app (é no app, cada um no seu)' },
   { cmd: '!status', what: 'Mostra se o bot, as bases de cartas, o banco e a voz estão funcionando' },
+  { cmd: '!menu', what: 'Menu em enquete: toque na opção em vez de digitar' },
   { cmd: '!ajuda', what: 'Lista de comandos' },
   { cmd: 'bot, alguém tem pikachu pra trocar?', what: 'Ou só converse: comece com "bot" ou marque o bot com @' },
 ];
