@@ -122,6 +122,7 @@ async function start() {
       startNotifier(sock);
       iniciarVigia(sock);
       iniciarAlertas(sock);
+      iniciarDiagnostico(sock);
     }
     if (connection === 'close') {
       clearInterval(notifyTimer);
@@ -370,6 +371,16 @@ function iniciarAlertas(sock) {
     const msg = typeof conteudo === 'string' ? { text: conteudo } : conteudo;
     for (const n of acesso.numeros) await sock.sendMessage(await jidDe(sock, n), msg).catch((e) => console.error('Alerta falhou:', e.message));
   });
+}
+// Diagnóstico da manhã e aviso de login (Blink/Bluelink): só para DIAGNOSTICO_NUMEROS
+let diagTimer = null;
+function iniciarDiagnostico(sock) {
+  clearInterval(diagTimer);
+  const numeros = String(process.env.DIAGNOSTICO_NUMEROS || '').split(/[,;\s]+/).map((n) => n.replace(/\D/g, '')).filter((n) => n.length >= 10);
+  if (!numeros.length) return;
+  diagTimer = diagnostico.iniciar(async (texto) => {
+    for (const n of numeros) await sock.sendMessage(await jidDe(sock, n), { text: texto }).catch((e) => console.error('Aviso do diagnóstico falhou:', e.message));
+  }, () => ({ sock, ...estado, numerosAlerta: acesso.numeros.length }));
 }
 // O WhatsApp diz o id certo do número (no Brasil, às vezes com ou sem o 9 da frente)
 const jids = new Map();

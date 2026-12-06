@@ -287,6 +287,39 @@ const naHora = (lista, d) => lista.find((hm) => { const x = d.getHours() * 60 + 
 const hhmm = (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 const lerHoras = (s) => String(s || '').split(/[,;\s]+/).filter(Boolean).map((h) => (h.includes(':') ? h.padStart(5, '0') : `${String(Number(h)).padStart(2, '0')}:00`));
 
+// ---------- Fotos guardadas no PC ----------
+// As fotos automáticas das câmeras ficam também no PC: cameras/fotos/AAAA-MM-DD/14h00-Living Room.jpg.
+// CAMERA_FOTOS_DIAS (padrão 30) apaga as mais velhas; 0 = não guarda.
+const pastaCameras = () => process.env.CAMERA_PASTA || path.join(__dirname, '..', 'cameras');
+function guardarFoto(p, d = new Date(), base = pastaCameras()) {
+  if (Number(env('CAMERA_FOTOS_DIAS', '30')) <= 0 || !p?.image) return null;
+  const dia = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const nome = String(p.caption || 'camera').replace(/^📷\s*/, '').replace(/\s*agora$/, '').replace(/[^\w\- ]+/g, '').trim() || 'camera';
+  const pasta = path.join(base, 'fotos', dia);
+  try {
+    fs.mkdirSync(pasta, { recursive: true });
+    const arq = path.join(pasta, `${String(d.getHours()).padStart(2, '0')}h${String(d.getMinutes()).padStart(2, '0')}-${nome}.jpg`);
+    fs.writeFileSync(arq, p.image);
+    return arq;
+  } catch { return null; }
+}
+/** Apaga as pastas de dias mais velhas que CAMERA_FOTOS_DIAS. */
+function limparFotos(agora = Date.now(), base = pastaCameras()) {
+  const dias = Number(env('CAMERA_FOTOS_DIAS', '30'));
+  if (dias <= 0) return 0;
+  let n = 0;
+  try {
+    for (const d of fs.readdirSync(path.join(base, 'fotos'))) {
+      const t = Date.parse(`${d}T00:00:00`);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(d) && agora - t > (dias + 1) * 86400000) {
+        fs.rmSync(path.join(base, 'fotos', d), { recursive: true, force: true });
+        n++;
+      }
+    }
+  } catch {}
+  return n;
+}
+
 /** Quando cada alerta rodou pela última vez (para o !diagnostico). */
 const historico = {};
 const marcar = (k, ok = true) => { historico[k] = { quando: Date.now(), ok }; };
@@ -323,7 +356,11 @@ function iniciar(avisar) {
         const blink = require('./casa/blink');
         if (blink.configurado()) {
           const r = await blink.mandar('foto todas').catch((e) => `📷 As câmeras não mandaram foto agora (${e.message}).`);
-          for (const p of Array.isArray(r) ? r : [r]) await avisar(typeof p === 'string' ? p : { ...p, caption: `🕒 ${h} · ${p.caption || ''}` });
+          for (const p of Array.isArray(r) ? r : [r]) {
+            if (typeof p !== 'string') guardarFoto(p, d);
+            await avisar(typeof p === 'string' ? p : { ...p, caption: `🕒 ${h} · ${p.caption || ''}` });
+          }
+          limparFotos();
           marcar('fotos', Array.isArray(r) || typeof r !== 'string');
         }
       }
@@ -360,4 +397,4 @@ function iniciar(avisar) {
   return setInterval(vez, 60000);
 }
 
-module.exports = { historico, FONTES_DOLAR, cotacaoDe, motivo, feeds, lugar, iniciar, bomDia, resumoNoite, noticias, titulosRss, revisao, voltouDepoisDe, darSinal, tempo, dolar, textoTempo, textoDolar, carroAberto, avisosDoCarro, lerHoras, naHora };
+module.exports = { pastaCameras, guardarFoto, limparFotos, historico, FONTES_DOLAR, cotacaoDe, motivo, feeds, lugar, iniciar, bomDia, resumoNoite, noticias, titulosRss, revisao, voltouDepoisDe, darSinal, tempo, dolar, textoTempo, textoDolar, carroAberto, avisosDoCarro, lerHoras, naHora };

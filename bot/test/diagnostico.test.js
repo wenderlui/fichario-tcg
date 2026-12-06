@@ -57,3 +57,74 @@ test('dólar: se a AwesomeAPI falhar, usa a reserva', async () => {
     global.fetch = fetchOriginal;
   }
 });
+
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const uso = require('../src/uso');
+
+test('gastos do Claude: preço por modelo, JSON e streaming, total do dia e do mês', () => {
+  // Haiku 5.5: US$ 0,10 entrada e 0,50 saída por milhão
+  assert.ok(Math.abs(uso.custo('claude-haiku-5-5', { input_tokens: 1e6, output_tokens: 1e6 }) - 0.6) < 1e-9);
+  assert.ok(Math.abs(uso.custo('claude-opus-5-5', { input_tokens: 1000, cache_read_input_tokens: 10000, output_tokens: 100 }) - (1000 * 4 + 10000 * 0.4 + 100 * 20) / 1e6) < 1e-12);
+  assert.deepStrictEqual(uso.usoDaResposta('{"model":"claude-haiku-5-5","usage":{"input_tokens":5,"output_tokens":2}}', 'application/json'), { modelo: 'claude-haiku-5-5', usage: { input_tokens: 5, output_tokens: 2 } });
+  const sse = 'event: message_start\ndata: {"type":"message_start","message":{"model":"claude-opus-5-5","usage":{"input_tokens":10,"output_tokens":1}}}\n\nevent: message_delta\ndata: {"type":"message_delta","usage":{"output_tokens":42}}\n';
+  assert.deepStrictEqual(uso.usoDaResposta(sse, 'text/event-stream'), { modelo: 'claude-opus-5-5', usage: { input_tokens: 10, output_tokens: 42 } });
+  const arq = path.join(os.tmpdir(), `uso-${Date.now()}.json`);
+  const hoje = new Date(2026, 11, 6), ontem = new Date(2026, 11, 5);
+  uso.registrar('claude-haiku-5-5', { input_tokens: 1e6, output_tokens: 0 }, { agora: ontem, arquivo: arq, salvarJa: true });
+  uso.registrar('claude-haiku-5-5', { input_tokens: 1e6, output_tokens: 0 }, { agora: hoje, arquivo: arq, salvarJa: true });
+  const r = uso.resumo({ agora: hoje, arquivo: arq });
+  assert.strictEqual(r.hoje.pedidos, 1);
+  assert.strictEqual(r.mes.pedidos, 2);
+  assert.ok(Math.abs(r.mes.custo - 0.2) < 1e-9);
+  fs.rmSync(arq, { force: true });
+});
+
+test('validade de chave (JWT) e contagem de fotos', () => {
+  const jwt = (corpo) => `x.${Buffer.from(JSON.stringify(corpo)).toString('base64url')}.y`;
+  assert.strictEqual(d.venceJwt(jwt({ exp: 2000000000 })), 2000000000000);
+  assert.strictEqual(d.venceJwt(jwt({ role: 'service_role' })), 0);
+  assert.strictEqual(d.venceJwt('sem-jwt'), null);
+  const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'cams-'));
+  fs.mkdirSync(path.join(pasta, 'fotos', '2026-12-06'), { recursive: true });
+  fs.writeFileSync(path.join(pasta, 'fotos', '2026-12-06', 'a.jpg'), 'abc');
+  fs.writeFileSync(path.join(pasta, 'v.mp4'), 'abcdef');
+  fs.writeFileSync(path.join(pasta, 'nota.txt'), 'x');
+  assert.deepStrictEqual(d.contarArquivos(pasta), { fotos: 1, videos: 1, bytes: 9 });
+  fs.rmSync(pasta, { recursive: true, force: true });
+});
+
+test('fotos automáticas ficam no PC e as velhas são apagadas', () => {
+  const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'cams-'));
+  const arq = a.guardarFoto({ image: Buffer.from('jpg'), caption: '📷 Living Room agora' }, new Date(2026, 11, 6, 14, 0), pasta);
+  assert.strictEqual(path.basename(arq), '14h00-Living Room.jpg');
+  fs.mkdirSync(path.join(pasta, 'fotos', '2026-10-01'), { recursive: true });
+  assert.strictEqual(a.limparFotos(new Date(2026, 11, 6).getTime(), pasta), 1);
+  assert.deepStrictEqual(fs.readdirSync(path.join(pasta, 'fotos')), ['2026-12-06']);
+  fs.rmSync(pasta, { recursive: true, force: true });
+});
+
+test('diagnóstico da manhã só fala quando algo falhou', async () => {
+  const ok = [{ grupo: 'G', nome: 'A', fn: async () => 'ok' }, { grupo: 'G', nome: 'B', fn: async () => d.off('x') }];
+  assert.strictEqual(await d.diagnosticar({}, '', ok, { soFalhas: true }), null);
+  const ruim = [...ok, { grupo: 'G', nome: 'C', fn: async () => { throw new Error('caiu'); } }];
+  const t = await d.diagnosticar({}, '', ruim, { soFalhas: true });
+  assert.match(t, /1 serviço\(s\) com problema/);
+  assert.match(t, /❌ \*C:\* caiu/);
+  assert.doesNotMatch(t, /\*A:\*/);
+});
+
+test('aviso de login da Blink/Bluelink: uma vez quando pede, outra quando volta', async () => {
+  let pedindo = true;
+  const lista = [{ grupo: 'G', nome: 'Câmeras Blink', fn: async () => { if (pedindo) throw new Error('📷 A Blink pediu login de novo. No PC, rode npm run casa -- blink.'); return 'ok'; } }];
+  const avisos = [];
+  const estado = {};
+  await d.conferirLogins(async (t) => avisos.push(t), estado, lista);
+  await d.conferirLogins(async (t) => avisos.push(t), estado, lista);
+  assert.strictEqual(avisos.length, 1);
+  assert.match(avisos[0], /pediu login de novo/);
+  pedindo = false;
+  await d.conferirLogins(async (t) => avisos.push(t), estado, lista);
+  assert.match(avisos[1], /voltou a funcionar/);
+});

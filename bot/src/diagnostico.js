@@ -6,6 +6,8 @@
 // `!diagnostico` testa tudo; `!diagnostico dolar` (ou carro, casa, cartas, voz…) testa só o que tiver essa palavra.
 
 const os = require('os');
+const fs = require('fs');
+const path = require('path');
 const { lerLista, idsDe } = require('./casa/acesso');
 const { semAcento } = require('./casa/util');
 
@@ -67,7 +69,22 @@ const VERIFICACOES = [
       const livre = Math.round(os.freemem() / 1073741824 * 10) / 10;
       const fuso = Intl.DateTimeFormat().resolvedOptions().timeZone;
       const pac = (() => { try { return require('../package.json').version; } catch { return '?'; } })();
-      return `bot ${pac} ligado há ${duracao(process.uptime() * 1000)} · usa ${mem} MB · PC com ${livre} GB livres · Node ${process.versions.node} · relógio ${hora(Date.now())} (${fuso})`;
+      return `bot ${pac} ligado há ${duracao(process.uptime() * 1000)} · usa ${mem} MB · PC com ${livre} GB de memória livre · Node ${process.versions.node} · relógio ${hora(Date.now())} (${fuso})`;
+    },
+  },
+  {
+    grupo: '🤖 Bot', nome: 'Disco e fotos',
+    fn: async () => {
+      const pasta = require('./alertas').pastaCameras();
+      const f = contarArquivos(pasta);
+      const fotos = `pasta das câmeras: ${f.fotos} fotos e ${f.videos} vídeos (${(f.bytes / 1048576).toFixed(1).replace('.', ',')} MB)`;
+      if (typeof fs.promises.statfs !== 'function') return `${fotos} · espaço do disco: atualize o Node para ver`;
+      const st = await fs.promises.statfs(fs.existsSync(pasta) ? pasta : path.join(__dirname, '..'));
+      const livre = (st.bavail * st.bsize) / 1073741824;
+      const total = (st.blocks * st.bsize) / 1073741824;
+      const t = `disco com ${livre.toFixed(1).replace('.', ',')} GB livres de ${Math.round(total)} GB · ${fotos}`;
+      if (livre < Number(env('DISCO_MINIMO_GB', '5'))) throw new Falha(`${t} · ⚠️ pouco espaço`);
+      return t;
     },
   },
 
@@ -98,17 +115,40 @@ const VERIFICACOES = [
     },
   },
   {
-    grupo: '🧠 IA e voz', nome: 'Falar (voz do Edge + ffmpeg)', ms: 25000,
+    grupo: '🧠 IA e voz', nome: 'Voz completa (falar e ouvir)', ms: 45000,
     fn: async () => {
       const voz = require('./voz');
       if (!voz.podeFalar) off('desligado (VOZ_RESPONDER=0)');
-      const mp3 = await voz.sintetizarMp3('Teste.');
+      // 1. o bot fala uma frase (voz do Edge), 2. o ffmpeg vira mensagem de voz, 3. a Groq ouve e escreve
+      const FRASE = 'Teste de voz do bot, um dois três.';
+      const mp3 = await voz.sintetizarMp3(FRASE);
+      let audio = mp3, tipo = 'audio/mpeg', passos = [`falou (${env('VOZ_NOME', 'pt-BR-AntonioNeural')})`];
       try {
-        const ogg = await voz.mp3ParaOgg(mp3);
-        return `ok · ${env('VOZ_NOME', 'pt-BR-AntonioNeural')} · áudio de ${Math.round(ogg.length / 1024)} KB`;
+        audio = await voz.mp3ParaOgg(mp3);
+        tipo = 'audio/ogg';
+        passos.push('ffmpeg ok');
       } catch (e) {
-        throw new Error(`a voz veio, mas o ffmpeg falhou (${motivo(e)}): vai como MP3`);
+        throw new Falha(`a voz saiu, mas o ffmpeg falhou (${motivo(e)}): as respostas vão como MP3`);
       }
+      if (!voz.podeOuvir) return `${passos.join(' · ')} · ⚪ ouvir sem GROQ_API_KEY`;
+      const ouviu = await voz.transcrever(audio, tipo);
+      const ok = /teste/.test(semAcento(ouviu)) && /voz/.test(semAcento(ouviu));
+      if (!ok) throw new Falha(`${passos.join(' · ')} · ouviu errado: "${ouviu.slice(0, 60)}"`);
+      return `${passos.join(' · ')} · ouviu "${ouviu.slice(0, 60)}"`;
+    },
+  },
+  {
+    grupo: '🧠 IA e voz', nome: 'Gastos do Claude',
+    fn: async () => {
+      const { hasClaude } = require('./claude');
+      if (!hasClaude) off('sem Claude, nada gasto');
+      const { hoje, mes } = require('./uso').resumo();
+      const usd = (v) => `US$ ${v.toFixed(v < 1 ? 4 : 2).replace('.', ',')}`;
+      const aviso = Number(env('CLAUDE_AVISO_MES', '0'));
+      const passou = aviso > 0 && mes.custo >= aviso;
+      const t = `hoje ${usd(hoje.custo)} (${hoje.pedidos} pedidos) · mês ${usd(mes.custo)} (${mes.pedidos} pedidos) · estimativa do bot`;
+      if (passou) throw new Falha(`${t} · passou do limite de ${usd(aviso)} (CLAUDE_AVISO_MES)`);
+      return t;
     },
   },
 
@@ -285,7 +325,66 @@ const VERIFICACOES = [
       ].join(' · ');
     },
   },
+
+  // ----- Chaves -----
+  {
+    grupo: '🔑 Chaves e logins', nome: 'Validade',
+    fn: async () => {
+      const linhas = [];
+      let problema = false;
+      const quando = (ms) => new Date(ms).toLocaleDateString('pt-BR');
+      // Supabase: a chave é um JWT com data de validade dentro
+      const jwt = venceJwt(env('SUPABASE_SERVICE_ROLE_KEY'));
+      if (jwt === null) linhas.push('banco: sem chave');
+      else if (jwt === 0) linhas.push('banco: não vence');
+      else {
+        const dias = Math.floor((jwt - Date.now()) / 86400000);
+        if (dias < 30) problema = true;
+        linhas.push(`banco: vence ${quando(jwt)}${dias < 30 ? ` ⚠️ (${dias} dias)` : ''}`);
+      }
+      // Blink: o acesso dura poucas horas e renova sozinho; o problema é se a Blink pedir login de novo
+      const b = require('./casa/config').ler().blink;
+      if (b?.refresh) linhas.push(`Blink: renova sozinha${b.vence ? ` (acesso atual até ${hora(b.vence)})` : ''}`);
+      // Bluelink: renova sozinho com usuário e senha
+      const s = await require('./casa/carro').sessao();
+      if (s?.tokenExpiresAt) linhas.push(`Bluelink: renova sozinho (acesso atual até ${hora(s.tokenExpiresAt * 1000)})`);
+      else if (require('./casa/carro').configurado()) linhas.push('Bluelink: renova sozinho com usuário e senha');
+      linhas.push('Claude, Groq, Govee, Hue e TV: não vencem (só se você apagar a chave)');
+      linhas.push('WhatsApp: desconecta se o celular ficar 14 dias sem internet');
+      if (problema) throw new Falha(linhas.join(' · '));
+      return linhas.join(' · ');
+    },
+  },
 ];
+
+/** Data (ms) em que um JWT vence; 0 = não vence; null = não é JWT. */
+function venceJwt(token) {
+  const partes = String(token || '').split('.');
+  if (partes.length !== 3) return null;
+  try {
+    const j = JSON.parse(Buffer.from(partes[1].replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8'));
+    return j.exp ? j.exp * 1000 : 0;
+  } catch { return null; }
+}
+
+/** Conta fotos e vídeos numa pasta (com subpastas). */
+function contarArquivos(pasta) {
+  const r = { fotos: 0, videos: 0, bytes: 0 };
+  const andar = (p, nivel) => {
+    let itens = [];
+    try { itens = fs.readdirSync(p, { withFileTypes: true }); } catch { return; }
+    for (const i of itens) {
+      const c = path.join(p, i.name);
+      if (i.isDirectory()) { if (nivel < 4) andar(c, nivel + 1); continue; }
+      if (/\.(jpe?g|png)$/i.test(i.name)) r.fotos++;
+      else if (/\.(mp4|mov)$/i.test(i.name)) r.videos++;
+      else continue;
+      try { r.bytes += fs.statSync(c).size; } catch {}
+    }
+  };
+  andar(pasta, 0);
+  return r;
+}
 
 const ICONE = { ok: '✅', falha: '❌', off: '⚪' };
 
@@ -317,12 +416,17 @@ function escolher(filtro, lista = VERIFICACOES) {
   return lista.filter((v) => semAcento(`${v.grupo} ${v.nome}`).includes(p));
 }
 
-/** Roda tudo em paralelo e monta a mensagem. */
-async function diagnosticar(ctx = {}, filtro = '', lista = VERIFICACOES) {
+/** Roda tudo em paralelo e monta a mensagem. `soFalhas`: devolve só os ❌ (ou null se tudo certo). */
+async function diagnosticar(ctx = {}, filtro = '', lista = VERIFICACOES, { soFalhas = false } = {}) {
   const escolhidas = escolher(filtro, lista);
   if (!escolhidas.length) return `Não achei nada com "${filtro}". Use *!diagnostico* sozinho, ou com: bot, ia, voz, cartas, casa, luzes, tv, cameras, carro, alertas, dolar, tempo, noticias.`;
   const inicio = Date.now();
   const res = await Promise.all(escolhidas.map((v) => rodarUma(v, ctx)));
+  if (soFalhas) {
+    const ruins = res.filter((r) => r.estado === 'falha');
+    if (!ruins.length) return null;
+    return [`🩺 *Diagnóstico da manhã:* ${ruins.length} serviço(s) com problema`, '', ...ruins.map((r) => `❌ *${r.nome}:* ${r.texto}`), '', '_O resto está funcionando. Mande *!diagnostico* para ver tudo._'].join('\n');
+  }
   const partes = [`🩺 *Diagnóstico do ${env('BOT_NOME', 'Visão')}* · ${hora(Date.now())} · levou ${Math.round((Date.now() - inicio) / 1000)} s`];
   let grupo = null;
   for (const r of res) {
@@ -343,4 +447,66 @@ function podeDiagnostico(msg, e = process.env) {
   return idsDe(msg).some((id) => lista.has(id));
 }
 
-module.exports = { diagnosticar, podeDiagnostico, escolher, rodarUma, motivo, VERIFICACOES, NaoConfigurado, off };
+// ---------- Rotinas automáticas (só para DIAGNOSTICO_NUMEROS) ----------
+const LOGIN = /login|entrar no bluelink|usuario, senha|usuário, senha|recusou a chave|\b401\b|unauthori/i;
+
+/**
+ * Confere se a Blink ou o Bluelink pediram login de novo. Avisa só quando muda
+ * (pediu login → avisa uma vez; voltou → avisa que voltou). `estado` guarda o último resultado.
+ */
+async function conferirLogins(avisar, estado = {}, lista = VERIFICACOES, ctx = {}) {
+  const alvos = lista.filter((v) => /Blink|Bluelink/.test(v.nome));
+  for (const v of alvos) {
+    const r = await rodarUma(v, ctx);
+    if (r.estado === 'off') continue;
+    const pediuLogin = r.estado === 'falha' && LOGIN.test(r.texto);
+    if (pediuLogin && !estado[v.nome]) {
+      estado[v.nome] = true;
+      const como = /Blink/.test(v.nome) ? 'No PC, rode *npm run casa -- blink* e digite o código que a Blink mandar.' : 'Confira BLUELINK_USUARIO, BLUELINK_SENHA e BLUELINK_PIN no .env do PC (a senha mudou?).';
+      await avisar(`🔑 *${v.nome}* pediu login de novo.\n${r.texto}\n\n${como}`);
+    } else if (!pediuLogin && r.estado === 'ok' && estado[v.nome]) {
+      estado[v.nome] = false;
+      await avisar(`✅ *${v.nome}* voltou a funcionar.`);
+    }
+  }
+  return estado;
+}
+
+/**
+ * Diagnóstico toda manhã (ALERTA_DIAGNOSTICO, padrão 05:45; vazio desliga): só manda se algo estiver com ❌.
+ * Logins da Blink e do Bluelink: conferidos a cada ALERTA_LOGIN_MIN minutos (padrão 60; 0 desliga).
+ */
+function iniciar(avisar, ctxFn = () => ({})) {
+  const a = require('./alertas');
+  const HORAS = a.lerHoras(env('ALERTA_DIAGNOSTICO', '05:45'));
+  const LOGIN_MIN = Number(env('ALERTA_LOGIN_MIN', '60'));
+  const feitos = new Set();
+  const estadoLogin = {};
+  let ultimoLogin = Date.now(); // a 1ª conferência dos logins é depois de LOGIN_MIN (o bot acabou de ligar)
+  let rodando = false;
+  const vez = async () => {
+    if (rodando) return;
+    rodando = true;
+    try {
+      const d = new Date();
+      const h = a.naHora(HORAS, d);
+      if (h && !feitos.has(`${h} ${d.toDateString()}`)) {
+        feitos.add(`${h} ${d.toDateString()}`);
+        const t = await diagnosticar(ctxFn(), '', VERIFICACOES, { soFalhas: true });
+        if (t) await avisar(t);
+      }
+      if (LOGIN_MIN > 0 && Date.now() - ultimoLogin >= LOGIN_MIN * 60000) {
+        ultimoLogin = Date.now();
+        await conferirLogins(avisar, estadoLogin, VERIFICACOES, ctxFn());
+      }
+    } catch (err) {
+      console.error('Diagnóstico automático:', err.message);
+    } finally {
+      rodando = false;
+    }
+    if (feitos.size > 50) feitos.clear();
+  };
+  return setInterval(vez, 60000);
+}
+
+module.exports = { iniciar, conferirLogins, venceJwt, contarArquivos, diagnosticar, podeDiagnostico, escolher, rodarUma, motivo, VERIFICACOES, NaoConfigurado, off };
