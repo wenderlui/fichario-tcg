@@ -29,6 +29,7 @@ const AJUDA = `🃏 *Fichário TCG — comandos*
 *!app* — link do app (trocas, álbum e preços)
 *!personalizar* — como mudar a cor e o visual do seu app
 *!status* — ver se o bot, a base de cartas e o banco estão funcionando
+*!menu* — menu em enquete: é só tocar na opção (ou mande só o nome do bot)
 
 💬 *Ou só converse comigo:* comece com "bot" ou me marque com @. Ex.: _bot, quanto vale um charizard ex 199?_ ou _bot, alguém tem pikachu pra trocar?_
 No privado, é só mandar a mensagem ou a foto.`;

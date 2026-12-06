@@ -15,6 +15,8 @@ const COMANDOS = {
   cam: 'cam', camera: 'cam', cameras: 'cam', blink: 'cam',
   carro: 'carro', car: 'carro', hyundai: 'carro', bluelink: 'carro',
   casa: 'casa',
+  bomdia: 'bomdia', alertas: 'bomdia', tempo: 'bomdia', dolar: 'bomdia',
+  noite: 'noite', resumo: 'noite', noticias: 'noite',
 };
 
 const AJUDA = `🏠 *Comandos da casa* (só para os donos)
@@ -24,6 +26,8 @@ const AJUDA = `🏠 *Comandos da casa* (só para os donos)
 🖥️ *!pc* — status · *!pc travar* · *!pc desligar* · *!pc cancelar* · *!pc volume +10* · *!pc tela*
 📷 *!cam* — câmeras · *!cam foto sala* · *!cam armar* · *!cam desarmar*
 🚗 *!carro* — status completo · *!carro atualizar* · *!carro ligar 20 graus* · *!carro desligar* · *!carro travar* · *!carro destravar* · *!carro buzina* · *!carro piscar* · *!carro onde* (ligar e destravar pedem confirmação: responda *sim*). Os donos também podem escrever normal, sem "!": "ligar o carro", "status do carro", "apaga a luz da sala"
+⏰ *!bomdia* — tempo e dólar agora. Sozinho, o bot manda: bom dia às 6h, fotos das câmeras às 8h, 11h, 14h, 17h e 20h, aviso se o carro ficar aberto, com pouco combustível ou pneu baixo, lembrete de revisão e resumo da noite às 22h com notícias
+🌙 *!noite* — resumo da noite agora · *!carro revisão* · *revisão feita*
 
 🎤 Também vale falar normal ou mandar áudio: _apaga a luz da sala_, _liga a tv_, _trava o pc_, _foto da câmera da garagem_, _liga o carro_.`;
 
@@ -46,6 +50,8 @@ function entenderCasa(texto, pessoa) {
   if (pessoa && carro.esperando(pessoa) && /^(sim|s|confirmo|confirma|pode|isso|nao|n|cancela)( pode)?$/.test(t)) return `!carro ${t}`;
   // Carro primeiro (para "pisca a luz do carro" não ir para as luzes da casa). Sem verbo de ação,
   // perguntas sobre o carro viram status: "status carro", "o carro tá ligado?", "gasolina do carro".
+  // "revisão feita", "quando é a revisão?"
+  if (/\brevisao\b/.test(t)) return `!carro ${t}`;
   const CARRO = /\b(carro|santa fe|hyundai)\b/;
   const INFO_CARRO = /\b(status|estado|como|esta|ta|ligado|desligado|trancado|travado|aberto|fechado|temperatura|gasolina|combustivel|tanque|bateria|porta|portas|autonomia|km|quilometragem|info|situacao)\b/;
   if (CARRO.test(t)) {
@@ -54,17 +60,54 @@ function entenderCasa(texto, pessoa) {
     if (!resto || INFO_CARRO.test(resto)) return '!carro status';
     return null;
   }
+  // Câmeras: não precisa de verbo. "câmeras" (todas), "câmeras da janela", "janelas", "foto da sala".
+  const lugares = Object.keys(blink.apelidos());
+  const ehLugar = (x) => lugares.some((l) => new RegExp(`\\b${l}s?\\b`).test(x));
+  const curto = t.replace(/\b(a|o|as|os|da|do|das|dos|na|no|de|me|manda|mande|mostra|ver|foto|fotos|imagem|por favor|todas?|agora)\b/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!/\b(luz|luzes|lampadas?|tv|televisao|pc|computador)\b/.test(t)) {
+    if (/\b(cameras?|cam|blink)\b/.test(t)) return `!cam ${t}`;
+    if (curto && curto.split(' ').length <= 2 && ehLugar(curto)) return `!cam ${t}`;
+  }
   if (!ACAO.test(t)) return null;
   if (/\b(luz|luzes|lampada|lampadas|abajur|luminaria)\b/.test(t)) return `!luz ${t}`;
   if (/\b(tv|televisao|televisor|netflix|youtube)\b/.test(t)) return `!tv ${t.replace(/\b(a|o|na|no|da|do)?\s*(tv|televisao|televisor)\b/g, ' ').replace(/\s+/g, ' ').trim()}`;
   if (/\b(pc|computador|notebook)\b/.test(t)) return `!pc ${t.replace(/\b(o|no|do)?\s*(pc|computador|notebook)\b/g, ' ').replace(/\s+/g, ' ').trim()}`;
-  if (/\b(camera|cameras|blink)\b/.test(t)) return `!cam ${t}`;
   // "foto da sala", "mostra a garagem": foto + um apelido de câmera (sala, garagem, quintal…)
-  if (/\b(foto|imagem|mostra|ver|olha)\b/.test(t)) {
-    const lugares = Object.keys(blink.apelidos());
-    if (lugares.some((l) => new RegExp(`\\b${l}\\b`).test(t))) return `!cam ${t}`;
-  }
+  if (/\b(fotos?|imagem|mostra|ver|olha)\b/.test(t) && ehLugar(t)) return `!cam ${t}`;
   return null;
+}
+
+// Plano B: quando as palavras-chave não entendem, mas a frase fala de algo da casa, o Haiku traduz
+// para um comando (~US$ 0,0005 por vez). Só para os donos. CASA_IA=0 desliga.
+const FALA_DE_CASA = /\b(carro|santa fe|hyundai|cameras?|cam|blink|janelas?|sala|quarto|cozinha|garagem|quintal|varanda|porta|luz|luzes|lampadas?|abajur|tv|televisao|netflix|youtube|pc|computador)\b/;
+const PROMPT_IA = `Converta o pedido (em português, às vezes transcrito de áudio) num comando do bot da casa. Responda só o comando, ou "" se não for pedido de casa.
+Comandos:
+!carro (status) | !carro atualizar | !carro ligar [N graus] | !carro desligar | !carro travar | !carro destravar | !carro buzina | !carro piscar | !carro onde
+!cam foto <lugares separados por " e ", ou vazio para todas> | !cam armar | !cam desarmar | !cam (lista)
+!luz <liga|apaga|N%|cor> <lugar ou tudo> | !tv <liga|desliga|volume +N|mudo|netflix|youtube|pausa> | !pc <travar|desligar|reiniciar|cancelar|volume +N|tela>
+Exemplos: "quero imagens das câmeras do quarto e sala" → "!cam foto quarto e sala"; "como tá o carro" → "!carro"; "deixa a sala mais escura" → "!luz 30% sala"; "qual o preço do charizard" → "".`;
+
+async function entenderComIA(texto) {
+  if (process.env.CASA_IA === '0') return null;
+  const t = semAcento(texto);
+  if (!FALA_DE_CASA.test(t)) return null;
+  const { client, textOf } = require('../claude');
+  if (!client) return null;
+  try {
+    const res = await client.beta.messages.create({
+      model: process.env.CASA_IA_MODELO || 'claude-haiku-5-5',
+      max_tokens: 200,
+      output_config: { effort: 'low', format: { type: 'json_schema', schema: {
+        type: 'object', properties: { comando: { type: 'string' } }, required: ['comando'], additionalProperties: false } } },
+      system: PROMPT_IA,
+      messages: [{ role: 'user', content: String(texto).slice(0, 300) }],
+    }, { timeout: 15000, maxRetries: 0 });
+    const cmd = String(JSON.parse(textOf(res)).comando || '').trim();
+    return qualComando(cmd) ? cmd : null;
+  } catch (err) {
+    console.error('IA da casa falhou:', err.message);
+    return null;
+  }
 }
 
 async function estado() {
@@ -93,6 +136,8 @@ async function rodar(texto, reply, { pessoa } = {}) {
     else if (qual === 'pc') r = await pc.mandar(arg);
     else if (qual === 'cam') r = await blink.mandar(arg);
     else if (qual === 'carro') r = await carro.mandar(arg, { pessoa, reply });
+    else if (qual === 'bomdia') r = await require('../alertas').bomDia();
+    else if (qual === 'noite') r = await require('../alertas').resumoNoite();
     else r = await estado();
     for (const parte of Array.isArray(r) ? r : [r]) await reply(typeof parte === 'string' ? { text: parte } : parte);
     return;
@@ -121,4 +166,4 @@ const RESPOSTAS = {
 /** !meuid: mostra os ids de quem mandou (para pôr em CASA_NUMEROS se o número não funcionar). */
 const meuId = (msg) => `🪪 Seus ids no WhatsApp:\n${idsDe(msg).join('\n') || '(não achei)'}\n\nPara liberar os comandos da casa, ponha um deles em *CASA_NUMEROS* no .env do bot.`;
 
-module.exports = { qualComando, entenderCasa, rodar, permissao, RESPOSTAS, meuId, criarAcesso, AJUDA };
+module.exports = { qualComando, entenderCasa, entenderComIA, rodar, permissao, RESPOSTAS, meuId, criarAcesso, AJUDA };

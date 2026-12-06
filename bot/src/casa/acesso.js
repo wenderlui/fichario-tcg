@@ -51,4 +51,18 @@ function criarAcesso(env = process.env) {
   };
 }
 
-module.exports = { digitos, variantes, lerLista, idsDe, criarAcesso };
+/**
+ * Nome de quem mandou, pelo número (PESSOAS_NOMES=5517999990000=Rafaela; 5511988887777=Wender).
+ * null se o número não estiver na lista.
+ */
+function nomeDe(msg, env = process.env) {
+  const ids = idsDe(msg);
+  for (const par of String(env.PESSOAS_NOMES || '').split(/[;\n]+/)) {
+    const [num, ...resto] = par.split('=');
+    const nome = resto.join('=').trim();
+    if (nome && variantes(num).some((v) => ids.includes(v))) return nome;
+  }
+  return null;
+}
+
+module.exports = { digitos, variantes, lerLista, idsDe, criarAcesso, nomeDe };

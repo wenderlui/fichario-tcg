@@ -19,7 +19,9 @@ const voz = require('./voz');
 const fs = require('fs');
 const seg = require('./seguranca');
 const casa = require('./casa');
+const menu = require('./menu'); // menu em enquete do WhatsApp
 const acesso = casa.criarAcesso(); // quem pode mandar na casa: CASA_NUMEROS no .env
+const { nomeDe } = require('./casa/acesso'); // nome de quem fala: PESSOAS_NOMES no .env
 
 const TEMPO_LIMITE_MS = 60000; // nenhuma resposta passa de 1 minuto
 const TEMPO_LIMITE_AUDIO_MS = 100000; // áudio: ouvir + responder + falar
@@ -115,6 +117,7 @@ async function start() {
       console.log('✅ Bot conectado ao WhatsApp');
       startNotifier(sock);
       iniciarVigia(sock);
+      iniciarAlertas(sock);
     }
     if (connection === 'close') {
       clearInterval(notifyTimer);
@@ -163,6 +166,7 @@ async function onMessage(sock, msg) {
   const isGroup = jid.endsWith('@g.us');
 
   if (!acesso.podeBot(msg)) return; // BOT_SO_NUMEROS=1: o bot inteiro só para os números de CASA_NUMEROS
+  if (msg.message.pollUpdateMessage || m.pollUpdateMessage) return onVoto(sock, msg, isGroup);
   if (m.audioMessage) return onAudio(sock, msg, m, isGroup);
 
   // Comando é "!" seguido de letra; "!!!" ou "! " no meio da conversa não é comando.
@@ -176,6 +180,7 @@ async function onMessage(sock, msg) {
     return sock.sendMessage(jid, { text: isGroup ? `Id deste grupo:\n${jid}` : 'Mande isso dentro de um grupo.' }, { quoted: msg });
   }
   if (cmd.toLowerCase() === 'meuid') return sock.sendMessage(jid, { text: casa.meuId(msg) }, { quoted: msg });
+  if (/^(menu|opcoes|opções|inicio|início)$/i.test(cmd)) return abrirMenu(sock, msg, isGroup);
 
   const reply = (content) => sock.sendMessage(jid, content, { quoted: msg });
 
@@ -210,10 +215,38 @@ async function comandoDeCasa(sock, msg, texto, isGroup, reply) {
   return casa.rodar(texto, reply, { pessoa: quem(msg) });
 }
 
+/** Abre o menu em enquete. Os donos veem a casa; os outros, só cartas e trocas. */
+async function abrirMenu(sock, msg, isGroup, qual = 'principal') {
+  const dono = casa.permissao(acesso, msg, isGroup) === 'rodar';
+  const nome = nomeDe(msg) || msg.pushName || '';
+  try {
+    await menu.enviar(sock, msg.key.remoteJid, { qual, dono, nome });
+  } catch (err) {
+    console.error('Menu falhou:', err.message);
+    await sock.sendMessage(msg.key.remoteJid, { text: `Olá${nome ? `, ${nome}` : ''}. Eu sou o ${process.env.BOT_NOME || 'Visão'}. Mande *!ajuda* para ver o que eu faço.` });
+  }
+}
+
+/** Voto numa enquete do menu: abre o submenu ou roda o comando, como se a pessoa tivesse digitado. */
+async function onVoto(sock, msg, isGroup) {
+  const r = menu.opcaoVotada(sock, msg);
+  if (!r || r.vazio) return;
+  const jid = msg.key.remoteJid;
+  if (r.acao.menu) return abrirMenu(sock, msg, isGroup, r.acao.menu);
+  if (r.acao.texto) return sock.sendMessage(jid, { text: r.acao.texto });
+  if (r.acao.cmd) {
+    // Mesmo caminho de uma mensagem digitada (permissões, anti-spam…), sem citar (a "mensagem" não existe)
+    const falsa = { key: { ...msg.key, id: `${msg.key.id}-menu` }, message: { conversation: r.acao.cmd }, messageTimestamp: Math.floor(Date.now() / 1000), pushName: msg.pushName };
+    const semCitar = new Proxy(sock, { get: (t, p) => (p === 'sendMessage' ? (j, c, o = {}) => t.sendMessage(j, c, { ...o, quoted: undefined }) : t[p]) });
+    return onMessage(semCitar, falsa);
+  }
+}
+
 /** Frase normal ou áudio pedindo algo da casa ("apaga a luz da sala"): só para os números liberados, sem gastar o Claude. */
-function pedidoDeCasa(msg, pergunta, isGroup) {
+async function pedidoDeCasa(msg, pergunta, isGroup) {
   if (casa.permissao(acesso, msg, isGroup) !== 'rodar') return null;
-  return casa.entenderCasa(pergunta, quem(msg));
+  // Palavras-chave primeiro (grátis); se não der, o Haiku tenta (só quando a frase fala de algo da casa)
+  return casa.entenderCasa(pergunta, quem(msg)) || (await casa.entenderComIA(pergunta));
 }
 const quem = (msg) => msg.key.participant || msg.key.remoteJid;
 
@@ -247,11 +280,12 @@ async function onConversation(sock, msg, m, text, isGroup) {
   }
 
   const question = cleanQuestion(sock, text);
-  if (!question) return reply({ text: 'Oi! Me pergunte de cartas, preços ou trocas. Ex.: "quanto vale um charizard ex 199?" ou "alguém tem pikachu?" Ou mande *!ajuda*.' });
-  const daCasa = pedidoDeCasa(msg, question, isGroup);
+  // Só o nome do bot ("Visão"), "menu" ou "oi": abre o menu em enquete
+  if (!question || /^(menu|opcoes|opções|inicio|início|oi|ola|olá)[!.?]*$/i.test(question)) return abrirMenu(sock, msg, isGroup);
+  const daCasa = await pedidoDeCasa(msg, question, isGroup);
   if (daCasa) return casa.rodar(daCasa, reply, { pessoa: quem(msg) });
   const pessoa = msg.key.participant || jid;
-  const answer = await conversar({ chat: jid, pessoa, nome: msg.pushName || '', texto: question });
+  const answer = await conversar({ chat: jid, pessoa, nome: nomeDe(msg) || msg.pushName || '', texto: question });
   if (answer.comando) return handleCommand(answer.comando, reply);
   return reply({ text: answer.texto });
 }
@@ -297,12 +331,12 @@ async function onAudio(sock, msg, m, isGroup) {
     return reply(content);
   };
 
-  const daCasa = pedidoDeCasa(msg, question, isGroup);
+  const daCasa = await pedidoDeCasa(msg, question, isGroup);
   if (daCasa) {
     await casa.rodar(daCasa, replyAudio, { pessoa: quem(msg) });
   } else {
     const pessoa = msg.key.participant || jid;
-    const answer = await conversar({ chat: jid, pessoa, nome: msg.pushName || '', texto: question });
+    const answer = await conversar({ chat: jid, pessoa, nome: nomeDe(msg) || msg.pushName || '', texto: question });
     if (answer.comando) await handleCommand(answer.comando, replyAudio);
     else await replyAudio({ text: answer.texto });
   }
@@ -316,6 +350,25 @@ async function onAudio(sock, msg, m, isGroup) {
 
 /** Vigia das câmeras Blink: vídeo novo no pen drive vai para o PC e o aviso vai no privado dos donos. */
 let vigiaTimer = null;
+let alertasTimer = null;
+/** Alertas automáticos (bom dia, fotos, carro): só no privado dos donos, sem Claude. */
+function iniciarAlertas(sock) {
+  clearInterval(alertasTimer);
+  if (!acesso.numeros.length) return;
+  alertasTimer = require('./alertas').iniciar(async (conteudo) => {
+    const msg = typeof conteudo === 'string' ? { text: conteudo } : conteudo;
+    for (const n of acesso.numeros) await sock.sendMessage(await jidDe(sock, n), msg).catch((e) => console.error('Alerta falhou:', e.message));
+  });
+}
+// O WhatsApp diz o id certo do número (no Brasil, às vezes com ou sem o 9 da frente)
+const jids = new Map();
+async function jidDe(sock, n) {
+  if (!jids.has(n)) {
+    const [r] = await sock.onWhatsApp(n).catch(() => []);
+    jids.set(n, r?.exists && r.jid ? r.jid : `${n}@s.whatsapp.net`);
+  }
+  return jids.get(n);
+}
 function iniciarVigia(sock) {
   clearInterval(vigiaTimer);
   vigiaTimer = require('./casa/vigia').iniciar(async (conteudo) => {

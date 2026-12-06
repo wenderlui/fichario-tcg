@@ -42,7 +42,8 @@ Os comandos também aparecem no app, na tela "Bot do WhatsApp" (`app/src/app/bot
 - **Ouvir:** o áudio vai para o **Groq** (Whisper large v3 turbo), que tem plano **grátis** (cerca de 2 h de áudio por hora e 8 h por dia; o pago custa US$ 0,04 por hora de áudio). Crie a chave em https://console.groq.com (API Keys, começa com `gsk_`) e ponha em `GROQ_API_KEY`. Opcional: `OPENAI_API_KEY` (pago, ~US$ 0,003 por minuto) como reserva.
 - **Entender:** o texto do áudio segue o mesmo caminho da conversa: com a chave do Claude ele entende tudo; sem ela, o modo grátis por palavras-chave.
 - **Falar:** a resposta também vai como mensagem de voz, com a voz neural do Microsoft Edge (grátis, sem chave). O `ffmpeg-static`, instalado junto, converte para o formato de voz do WhatsApp; sem ele, vai um arquivo MP3. `VOZ_RESPONDER=0` desliga.
-- **No grupo** o bot só escuta áudio que **responde uma mensagem dele** (`VOZ_GRUPO=responder`), para não mandar os áudios da galera para fora. Com `VOZ_GRUPO=todos` ele ouve todos e responde quando o áudio começa com "bot" ou "fichário".
+- **No grupo** o bot só escuta áudio que **responde uma mensagem dele** (`VOZ_GRUPO=responder`), para não mandar os áudios da galera para fora. Com `VOZ_GRUPO=todos` ele ouve todos e responde quando o áudio começa com o nome do bot ("bot", "fichário" ou "Sexta").
+- **Nome e voz:** o bot se apresenta como `BOT_NOME` (padrão "Visão") e chama cada pessoa pelo nome de `PESSOAS_NOMES` (número=nome). A voz padrão é grave, calma e com eco (`VOZ_NOME`, `VOZ_VELOCIDADE`, `VOZ_TOM`, `VOZ_EFEITO`; `VOZ_EFEITO=0` tira o eco).
 - Testar: `npm run teste -- --voz "!lorcana elsa 207"` grava `teste-voz.ogg`. `npm run teste -- --ouvir audio.ogg` transcreve um áudio.
 
 ## Lorcana
@@ -52,7 +53,7 @@ Os comandos também aparecem no app, na tela "Bot do WhatsApp" (`app/src/app/bot
 ## Conversa normal (com o Claude)
 
 Além dos comandos com `!`, dá para conversar:
-- **No grupo:** comece com "bot" ou "fichário", marque o bot com @ ou responda uma mensagem dele. Ex.: _bot, quanto vale um charizard ex 199?_ ou _bot, alguém tem pikachu pra trocar?_
+- **No grupo:** comece com o nome do bot: "Visão", "Jarvis", "Sexta-feira", "Karen", "Edith", "bot" ou "fichário" (lista em `BOT_NOMES` no .env), marque o bot com @ ou responda uma mensagem dele. Ex.: _bot, quanto vale um charizard ex 199?_ ou _bot, alguém tem pikachu pra trocar?_
 - **No privado:** é só mandar a mensagem ou a foto da carta.
 
 **Modo grátis (sem chave do Claude):** o bot entende as perguntas mais comuns por palavras-chave e responde com os mesmos dados dos comandos: _quanto vale…_, _alguém tem…_, _cartas da ana_, _quem está cadastrado_, _link do app_. Pergunta fora disso recebe a lista de exemplos. Foto precisa do Claude.
@@ -71,8 +72,10 @@ Comandos que mexem na casa. **Só os números de `CASA_NUMEROS`** (no `.env`) co
 | `!luz` · `!luz sala liga` · `!luz quarto 30%` · `!luz tv azul` · `!luz desliga tudo` | Philips Hue (cômodos e lâmpadas com os nomes do app Hue) e Govee |
 | `!tv liga` · `!tv desliga` · `!tv volume +5` · `!tv mudo` · `!tv canal 5` · `!tv netflix` · `!tv pausa` | TV Samsung |
 | `!pc` · `!pc travar` · `!pc desligar` · `!pc reiniciar` · `!pc cancelar` · `!pc volume +10` · `!pc tela` | O PC onde o bot roda (Windows). Desligar e reiniciar esperam 1 minuto: dá para cancelar |
-| `!cam` · `!cam foto garagem` · `!cam armar` · `!cam desarmar` | Câmeras Blink. Entende apelidos em português para os nomes em inglês (sala = Living Room, garagem = Garage…; outros em `CAMERA_APELIDOS` no .env). Os donos podem escrever ou falar normal: "foto da sala", "foto da câmera da garagem" |
+| `!cam` · `!cam foto garagem` · `!cam armar` · `!cam desarmar` | Câmeras Blink. Entende apelidos em português para os nomes em inglês (sala = Living Room, garagem = Garage…; outros em `CAMERA_APELIDOS` no .env). Os donos podem escrever ou falar normal: "foto da sala", "câmeras" (foto de todas), "janelas" (todas as câmeras de janela) |
 | `!carro` · `!carro atualizar` · `!carro ligar 20 graus` · `!carro desligar` · `!carro travar` · `!carro destravar` · `!carro buzina` · `!carro piscar` · `!carro onde` | Hyundai com Bluelink dos EUA. `!carro` mostra o status completo (motor, travas, ar, portas, janelas, combustível, autonomia, hodômetro, bateria 12 V, pneus) do último envio do carro; `!carro atualizar` pede ao carro agora (gasta um pouco a bateria e a Hyundai limita quantas vezes por dia). `!carro onde` manda a localização do WhatsApp. O Bluelink não informa a temperatura de dentro do carro, só a do ar ligado. **Ligar e destravar pedem confirmação**: o bot pergunta e só faz se a mesma pessoa responder `sim` em até 1 minuto. Os donos também podem escrever normal, sem `!`: "ligar o carro", "desligar o carro", "status do carro", "o carro tá ligado?", "tranca o carro" |
+| `!menu` (ou só o nome do bot, ou "oi") | Menu em **enquete** do WhatsApp: toque na opção em vez de digitar. Os donos veem carro, câmeras, luzes, TV, PC, cartas e alertas; os outros, só cartas e trocas. Os comandos por texto e voz continuam valendo |
+| `!bomdia` | Previsão do tempo e dólar na hora. **Alertas automáticos** (só no privado dos donos, sem Claude): bom dia às 6h com tempo e dólar, fotos das câmeras às 8h, 11h, 14h, 17h e 20h, aviso quando o carro fica destravado/aberto, com combustível abaixo de 33% ou pneu baixo, lembrete de revisão (`!carro revisão`, `revisão feita`), resumo da noite às 22h com carro, luzes, TV e notícias (`!noite`), e aviso de quando o bot ficou fora do ar. Horários e limites no `.env` (`ALERTA_*`) |
 | `!meuid` | Mostra o seu id no WhatsApp (se o número não for reconhecido, ponha esse id em `CASA_NUMEROS`) |
 
 Também dá para **falar normal ou mandar áudio**: _apaga a luz da sala_, _liga a tv_, _coloca netflix na tv_, _trava o pc_, _foto da câmera da garagem_. Isso é entendido por palavras-chave, **sem gastar o Claude**.
