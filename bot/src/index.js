@@ -22,6 +22,8 @@ const casa = require('./casa');
 const menu = require('./menu'); // menu em enquete do WhatsApp
 const acesso = casa.criarAcesso(); // quem pode mandar na casa: CASA_NUMEROS no .env
 const { nomeDe } = require('./casa/acesso'); // nome de quem fala: PESSOAS_NOMES no .env
+const diagnostico = require('./diagnostico'); // !diagnostico: só DIAGNOSTICO_NUMEROS, no privado
+const estado = { versao: null, conectadoDesde: null, quedas: 0 }; // para o !diagnostico
 
 const TEMPO_LIMITE_MS = 60000; // nenhuma resposta passa de 1 minuto
 const TEMPO_LIMITE_AUDIO_MS = 100000; // áudio: ouvir + responder + falar
@@ -82,6 +84,7 @@ async function versaoDoWhatsApp() {
 async function start() {
   const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
   const version = await versaoDoWhatsApp();
+  estado.versao = version;
 
   const sock = makeWASocket({
     auth: state,
@@ -114,6 +117,7 @@ async function start() {
     }
     if (connection === 'open') {
       reconexoes = 0;
+      estado.conectadoDesde = Date.now();
       console.log('✅ Bot conectado ao WhatsApp');
       startNotifier(sock);
       iniciarVigia(sock);
@@ -121,6 +125,8 @@ async function start() {
     }
     if (connection === 'close') {
       clearInterval(notifyTimer);
+      estado.quedas++;
+      estado.conectadoDesde = null;
       const code = lastDisconnect?.error?.output?.statusCode;
       if (code === DisconnectReason.loggedOut) {
         // A sessão salva não vale mais: guarda a pasta antiga e sai. O iniciar-bot.bat liga de novo e mostra um QR novo.
@@ -181,6 +187,11 @@ async function onMessage(sock, msg) {
   }
   if (cmd.toLowerCase() === 'meuid') return sock.sendMessage(jid, { text: casa.meuId(msg) }, { quoted: msg });
   if (/^(menu|opcoes|opções|inicio|início)$/i.test(cmd)) return abrirMenu(sock, msg, isGroup);
+  if (/^(diagnostico|diagnóstico|diag)$/i.test(cmd) && diagnostico.podeDiagnostico(msg)) {
+    await sock.sendMessage(jid, { text: '🩺 Testando os serviços, leva até 30 s…' }, { quoted: msg });
+    const ctx = { sock, ...estado, numerosAlerta: acesso.numeros.length };
+    return sock.sendMessage(jid, { text: await diagnostico.diagnosticar(ctx, text.slice(1).split(/\s+/).slice(1).join(' ')) }, { quoted: msg });
+  }
 
   const reply = (content) => sock.sendMessage(jid, content, { quoted: msg });
 
