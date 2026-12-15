@@ -1,9 +1,10 @@
 // Confere dados salvos (aparelho, nuvem ou IA) antes de usar. Campos faltando ou inválidos
 // viram o padrão, para versões novas abrirem dados antigos e nada estranho entrar no app.
 import {
-  AppData, Card, CardSet, CONDITIONS, CustomSet, DEFAULT_HOME, emptyData, ENERGY_TYPES, Goal, GRADES, HOME_BLOCKS,
+  AppData, Card, CardSet, CONDITIONS, CustomSet, DEFAULT_HOME, emptyData, ENERGY_TYPES, Goal, HOME_BLOCKS,
   HomeBlock, LANGS, Layout, LayoutVersion, OwnedCard, RARITIES, SmartAlbum, SmartFilter, Variant,
 } from './models';
+import { GradedPrices, isGrade } from './grades';
 import { sanitizeCode } from './text';
 
 const isObj = (v: unknown): v is Record<string, any> => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -52,10 +53,17 @@ function owned(v: unknown): OwnedCard | null {
     quantity: Math.min(999, q),
     condition: oneOf(v.condition, CONDITIONS, 'NM'),
     variant: oneOf(v.variant, VARIANTS, 'normal'),
-    grade: oneOf(v.grade, GRADES, 'none'),
+    grade: isGrade(v.grade) ? v.grade : 'none',
     lang: oneOf(v.lang, LANGS, 'PT'),
     ...(typeof v.addedAt === 'string' ? { addedAt: v.addedAt } : {}),
   };
+}
+
+function graded(v: unknown): GradedPrices | null {
+  if (!isObj(v) || typeof v.at !== 'string' || !isObj(v.by)) return null;
+  const by: GradedPrices['by'] = {};
+  for (const [g, p] of Object.entries(v.by)) if (g !== 'none' && isGrade(g) && isObj(p) && typeof p.usd === 'number' && p.usd > 0) by[g] = { usd: p.usd, sales: Math.max(0, Math.floor(Number(p.sales) || 0)) };
+  return { at: v.at, by };
 }
 
 function card(v: unknown): Card | null {
@@ -66,7 +74,8 @@ function card(v: unknown): Card | null {
     id: v.id.slice(0, 60), setId: v.setId.slice(0, 40), number: str(v.number, 16), name: str(v.name, 40) || 'Carta',
     type: oneOf(v.type, ENERGY_TYPES, 'colorless'), rarity: oneOf(v.rarity, RARITIES, 'R'),
     image: typeof v.image === 'string' && v.image.startsWith('https://') ? v.image : null,
-    prices: isObj(v.prices) ? compact({ usd, eur: typeof v.prices.eur === 'number' ? v.prices.eur : null, updatedAt: typeof v.prices.updatedAt === 'string' ? v.prices.updatedAt : null }) : null,
+    prices: isObj(v.prices) ? compact({ usd, eur: typeof v.prices.eur === 'number' ? v.prices.eur : null, updatedAt: typeof v.prices.updatedAt === 'string' ? v.prices.updatedAt : null,
+      tcgplayerId: Number.isFinite(v.prices.tcgplayerId) ? v.prices.tcgplayerId : null, cardmarketId: Number.isFinite(v.prices.cardmarketId) ? v.prices.cardmarketId : null, ...(isObj(v.prices.graded) ? { graded: graded(v.prices.graded) ?? undefined } : {}) }) : null,
     verified: v.verified !== false,
     ...(v.partial ? { partial: true } : {}),
   };

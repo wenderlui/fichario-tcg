@@ -1,6 +1,8 @@
 // Modelos do Fichário TCG. Tudo que é do usuário fica em `AppData`, salvo no aparelho e,
 // com login, na tabela `fichario_state` do Supabase.
 
+import type { Grade, GradedPrices } from './grades';
+
 export const ENERGY_TYPES = ['fire', 'water', 'grass', 'lightning', 'psychic', 'fighting', 'dark', 'metal', 'dragon', 'fairy', 'colorless'] as const;
 export type EnergyType = (typeof ENERGY_TYPES)[number];
 
@@ -67,6 +69,8 @@ export type Prices = {
   /** Códigos do produto nas lojas (para o link abrir a carta exata). */
   tcgplayerId?: number;
   cardmarketId?: number;
+  /** Preço real das graduadas (só com a chave de preços do usuário). */
+  graded?: GradedPrices;
 };
 
 export type Card = {
@@ -106,11 +110,6 @@ export const CONDITION_NAME: Record<Condition, string> = {
   NM: 'Quase nova', LP: 'Pouco jogada', MP: 'Moderadamente jogada', HP: 'Muito jogada', DMG: 'Danificada',
 };
 export const CONDITION_MULT: Record<Condition, number> = { NM: 1, LP: 0.85, MP: 0.7, HP: 0.5, DMG: 0.3 };
-
-export const GRADES = ['none', 'psa9', 'psa10', 'cgc95'] as const;
-export type Grade = (typeof GRADES)[number];
-export const GRADE_NAME: Record<Grade, string> = { none: 'Sem graduação', psa9: 'PSA 9', psa10: 'PSA 10', cgc95: 'CGC 9.5' };
-export const GRADE_MULT: Record<Grade, number> = { none: 1, psa9: 1.8, psa10: 3.6, cgc95: 2.2 };
 
 export const LANGS = ['PT', 'EN', 'JP'] as const;
 export type Lang = (typeof LANGS)[number];

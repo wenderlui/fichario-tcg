@@ -14,8 +14,9 @@ const GROUP_URL = process.env.EXPO_PUBLIC_WHATSAPP_GROUP_URL || '';
 
 const BOT_COMMANDS: { cmd: string; what: string }[] = [
   { cmd: '!carta charizard ex 199', what: 'Preço, raridade e links de compra (TCGplayer, Cardmarket, Liga Pokémon)' },
+  { cmd: '!carta charizard ex 199 pristine 10', what: 'Valor da carta graduada (PSA, CGC, BGS, SGC, TAG, ACE)' },
   { cmd: '!lorcana elsa 207', what: 'Carta de Disney Lorcana: preço, raridade, tinta e links (ou !lor 1-207)' },
-  { cmd: '!carta (na legenda de uma foto)', what: 'Identifica a carta pela foto (Pokémon ou Lorcana)' },
+  { cmd: '!carta (na legenda de uma foto)', what: 'Identifica a carta pela foto (Pokémon ou Lorcana) e lê a nota se ela for graduada' },
   { cmd: '🎤 Mensagem de voz', what: 'Mande um áudio (no privado, ou respondendo o bot no grupo): ele entende e responde também por áudio' },
   { cmd: '!quemtem pikachu', what: 'Quem da galera tem para trocar' },
   { cmd: '!troca usuario', what: 'As cartas de troca de alguém' },

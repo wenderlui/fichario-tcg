@@ -82,7 +82,7 @@ describe('preços', () => {
     expect(valueOf(c, { quantity: 1, condition: 'LP', variant: 'holo', grade: 'none', lang: 'EN' })?.unitUSD).toBeCloseTo(85);
     expect(valueOf({ ...c, prices: null }, { quantity: 1, condition: 'NM', variant: 'holo', grade: 'none', lang: 'EN' })).toBeNull();
     expect(headlineUSD(c)).toBe(100);
-    expect(conditionTable(c).map((r) => r.usd)).toEqual([100, 85, 70, 180, 360]);
+    expect(conditionTable(c).map((r) => r.usd)).toEqual([100, 85, 70]);
   });
 
   it('só mostra as lojas do Brasil quando pedido', () => {

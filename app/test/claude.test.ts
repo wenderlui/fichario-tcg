@@ -25,7 +25,7 @@ const message = (text: string, stop = 'end_turn') => ({
 
 describe('Claude', () => {
   it('identifica a carta e manda a foto no formato certo', async () => {
-    const answer = { is_card: true, name: 'Charizard ex', number: '199', set_total: '165', set_name: '151', rarity: 'SIR', type: 'fire', language: 'EN', confidence: 0.93 };
+    const answer = { is_card: true, name: 'Charizard ex', number: '199', set_total: '165', set_name: '151', rarity: 'SIR', type: 'fire', language: 'EN', confidence: 0.93, grade_company: 'cgc', grade: '10', grade_label: 'PRISTINE' };
     const f = sdkFetch(200, message(JSON.stringify(answer)));
     const r = await new ClaudeClient('sk-ant-teste', { fetch: f.fn }).identify('/9j/AAAA');
     expect(r).toEqual(answer);
@@ -74,7 +74,7 @@ describe('scan', () => {
 
   it('acha carta conhecida sem internet', async () => {
     const r = await resolveScan(id({ name: 'bulbasaur', number: '166', set_total: '165', confidence: 0.9 }), sample(), async () => { throw new Error('não deveria ir à internet'); });
-    expect(r).toEqual({ kind: 'found', card: bulbasaurIR, set: set151, isNewSet: false, confidence: 0.9 });
+    expect(r).toEqual({ kind: 'found', card: bulbasaurIR, set: set151, isNewSet: false, confidence: 0.9, grade: 'none' });
   });
 
   it('coleção nova, carta fora do catálogo e foto sem carta', async () => {

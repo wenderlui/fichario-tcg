@@ -5,8 +5,16 @@ import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
 const KEY = 'anthropic_api_key';
+const PRICE_KEY = 'pokemonpricetracker_api_key';
 
-export async function getClaudeKey(): Promise<string> {
+export const getClaudeKey = () => read(KEY);
+export const setClaudeKey = (value: string) => write(KEY, value);
+
+/** Chave grátis dos preços das cartas graduadas (PokemonPriceTracker): mesma regra, só neste aparelho. */
+export const getPriceKey = () => read(PRICE_KEY);
+export const setPriceKey = (value: string) => write(PRICE_KEY, value);
+
+async function read(KEY: string): Promise<string> {
   try {
     if (Platform.OS === 'web') return globalThis.localStorage?.getItem(KEY) ?? '';
     return (await SecureStore.getItemAsync(KEY)) ?? '';
@@ -15,7 +23,7 @@ export async function getClaudeKey(): Promise<string> {
   }
 }
 
-export async function setClaudeKey(value: string): Promise<void> {
+async function write(KEY: string, value: string): Promise<void> {
   const v = value.trim();
   try {
     if (Platform.OS === 'web') {

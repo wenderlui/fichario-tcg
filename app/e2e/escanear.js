@@ -21,10 +21,11 @@ const web = http.createServer((req, res) => {
 });
 
 /** Claude falso: "lê" a foto como o Charizard ex 199 da 151. */
+let etiqueta = {}; // nota do slab que o Claude falso "lê"
 async function claudeFalso(page, contador) {
   await page.route('https://api.anthropic.com/**', (route) => {
     contador.n++;
-    const leitura = { is_card: true, name: 'Charizard ex', number: '199', set_total: '165', set_name: '151', rarity: 'Special Illustration Rare', type: 'fire', language: 'EN', confidence: 0.96 };
+    const leitura = { is_card: true, name: 'Charizard ex', number: '199', set_total: '165', set_name: '151', rarity: 'Special Illustration Rare', type: 'fire', language: 'EN', confidence: 0.96, grade_company: 'nenhuma', grade: '', grade_label: '', ...etiqueta };
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
       id: 'msg_teste', type: 'message', role: 'assistant', model: 'teste', stop_reason: 'end_turn', stop_sequence: null,
       content: [{ type: 'text', text: JSON.stringify(leitura) }], usage: { input_tokens: 10, output_tokens: 10 },
@@ -51,6 +52,13 @@ async function fotografar(page, botao) {
   const claude = { n: 0 };
   await tcgdexFalsa(page);
   await claudeFalso(page, claude);
+  // Preços graduados falsos: o serviço real precisa da chave da pessoa
+  const precos = { n: 0 };
+  await page.route('https://www.pokemonpricetracker.com/**', (route) => {
+    precos.n++;
+    route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization' }, body: JSON.stringify({ data: { ebay: { salesByGrade: {
+      psa10: { count: 84, medianPrice: 1050 }, cgc10: { count: 30, medianPrice: 700, labels: { pristine: { count: 12, medianPrice: 1600 }, gemMint: { count: 18, medianPrice: 460 } } } } } } }) });
+  });
 
   // Entra com conta
   await page.goto('http://localhost:8089/');
@@ -98,6 +106,38 @@ async function fotografar(page, botao) {
   while ((fake.db.fichario_state[0]?.state?.owned?.['sv03.5-199']?.quantity ?? 0) < 4 && Date.now() - t1 < 8000) await page.waitForTimeout(300);
   ok(fake.db.fichario_state[0]?.state?.owned?.['sv03.5-199']?.quantity === 4, 'modo lote salvou as 3 (agora são 4 cópias)');
   ok(claude.n === 5, `cada foto chamou o Claude uma vez (${claude.n}/5)`);
+
+  // Carta graduada: lê a nota, abre a carta com ela e mostra o preço real quando há chave de preços
+  await page.goto('http://localhost:8089/escanear');
+  etiqueta = { grade_company: 'cgc', grade: '10', grade_label: 'PRISTINE' };
+  await fotografar(page, page.getByLabel('Tirar foto da carta'));
+  await page.getByText('Carta capturada!', { exact: false }).waitFor({ timeout: 30000 });
+  ok(await page.getByText('CGC Pristine 10', { exact: true }).first().isVisible(), 'graduada: o escanear mostra CGC Pristine 10');
+  await page.getByRole('button', { name: 'Ver valor e salvar' }).click();
+  await page.getByText(/CGC Pristine 10: ainda sem preço desta nota/).waitFor({ timeout: 15000 });
+  ok(precos.n === 0, 'sem chave de preços: diz que não tem o preço e não inventa');
+  await page.getByRole('button', { name: 'Ligar preços reais (chave grátis)' }).click();
+  await page.getByLabel('Chave dos preços das graduadas').fill('chave-de-teste');
+  await page.getByRole('button', { name: 'Ativar preços reais' }).click();
+  await page.getByText('Chave de preços salva neste aparelho').waitFor({ timeout: 5000 });
+  await page.goto('http://localhost:8089/carta/sv03.5-199?nota=cgc10pristine');
+  await page.getByText(/preço real de 12 vendas/).waitFor({ timeout: 15000 });
+  const linha = async (n) => (await page.getByLabel(`${n}: ver vendas no eBay`).innerText()).replace(/\s+/g, ' ');
+  ok(/US\$ 1\.600,00 12 vendas/.test(await linha('CGC Pristine 10')), 'CGC Pristine 10 com preço real: ' + await linha('CGC Pristine 10'));
+  ok(/US\$ 460,00/.test(await linha('CGC 10')), 'CGC 10 comum separado do Pristine: ' + await linha('CGC 10'));
+  ok(/US\$ 1\.050,00/.test(await linha('PSA 10')), 'PSA 10 com preço real: ' + await linha('PSA 10'));
+  await page.screenshot({ path: path.resolve(__dirname, '..', 'e2e-telas', 'graduada.png'), fullPage: true }).catch(() => {});
+  await page.getByRole('button', { name: 'Salvar alterações' }).click();
+  const t2 = Date.now();
+  while (fake.db.fichario_state[0]?.state?.owned?.['sv03.5-199']?.grade !== 'cgc10pristine' && Date.now() - t2 < 8000) await page.waitForTimeout(300);
+  ok(fake.db.fichario_state[0]?.state?.owned?.['sv03.5-199']?.grade === 'cgc10pristine', 'a nota ficou salva no álbum');
+  // Busca escrita: o 10 da nota não é o número da carta
+  await page.goto('http://localhost:8089/precos');
+  await page.getByLabel('Buscar carta').fill('charizard ex 199 pristine 10');
+  await page.getByRole('button', { name: 'Buscar', exact: true }).click();
+  await page.getByText(/151 · 199/).first().waitFor({ timeout: 15000 });
+  ok(await page.getByText(/Graduação: CGC Pristine 10/).isVisible(), 'busca "charizard ex 199 pristine 10" acha a carta e entende a nota');
+  etiqueta = {};
 
   // Sem conta: escaneia e só mostra o preço
   await page.goto('http://localhost:8089/perfil');

@@ -1,4 +1,5 @@
-import { Card, CONDITION_MULT, CONDITION_NAME, GRADE_MULT, GRADE_NAME, OwnedCard, Variant, VARIANT_NAME } from './models';
+import { Grade, GRADE_MULT, gradeName, GRADES } from './grades';
+import { Card, CONDITION_MULT, CONDITION_NAME, OwnedCard, Variant, VARIANT_NAME } from './models';
 
 /** Preço principal: a variante mais comum que tiver valor. */
 export function headlineUSD(card: Card): number | null {
@@ -13,10 +14,12 @@ const VARIANT_FALLBACK: Record<Variant, number> = { normal: 1, holo: 1, reverse:
 export type Valuation = { unitUSD: number; estimate: boolean };
 
 /**
- * Valor de uma cópia. Usa o preço real da variante quando a fonte tem; estado (LP, MP...),
+ * Valor de uma cópia. Carta graduada com venda registrada usa esse preço real. Senão, usa o preço real da variante quando a fonte tem; estado (LP, MP...),
  * graduação e variante sem preço próprio entram como estimativa, e a tela diz isso.
  */
 export function valueOf(card: Card, o: OwnedCard): Valuation | null {
+  const real = card.prices?.graded?.by[o.grade];
+  if (real) return { unitUSD: real.usd, estimate: false };
   const u = card.prices?.usd;
   if (!u) return null;
   let base = u[o.variant] ?? null;
@@ -28,7 +31,7 @@ export function valueOf(card: Card, o: OwnedCard): Valuation | null {
     if (VARIANT_FALLBACK[o.variant] !== 1) estimate = true;
   }
   if (o.condition !== 'NM' || o.grade !== 'none') estimate = true;
-  return { unitUSD: base * CONDITION_MULT[o.condition] * GRADE_MULT[o.grade], estimate };
+  return { unitUSD: base * CONDITION_MULT[o.condition] * (GRADE_MULT[o.grade] ?? 1), estimate };
 }
 
 /** Euro → dólar aproximado, só para mostrar o Cardmarket em US$ (o app usa dólar como padrão). */
@@ -36,6 +39,8 @@ export const EUR_USD = 1.08;
 
 /** O que entrou no valor mostrado, em frases curtas (a tela mostra para a pessoa entender por que mudou ou não). */
 export function explainValue(card: Card, o: OwnedCard): string[] {
+  const real = card.prices?.graded?.by[o.grade];
+  if (real) return [`${gradeName(o.grade)}: preço real de ${real.sales} venda${real.sales === 1 ? '' : 's'} (eBay e Fanatics, pelo PokemonPriceTracker). Estado e variante não mudam este valor.`];
   const u = card.prices?.usd;
   if (!u) return [];
   const out: string[] = [];
@@ -43,12 +48,33 @@ export function explainValue(card: Card, o: OwnedCard): string[] {
   if (u[o.variant] != null) out.push(`Preço do TCGplayer para ${VARIANT_NAME[o.variant]}.`);
   else if (has.length) out.push(`Sem preço próprio para ${VARIANT_NAME[o.variant]}: usando o de ${VARIANT_NAME[has.includes('holo') ? 'holo' : has[0]]}${VARIANT_FALLBACK[o.variant] !== 1 ? ` × ${VARIANT_FALLBACK[o.variant]}` : ''}.`);
   if (o.condition !== 'NM') out.push(`${CONDITION_NAME[o.condition]}: ${Math.round(CONDITION_MULT[o.condition] * 100)}% do preço de uma quase nova (estimativa).`);
-  if (o.grade !== 'none') out.push(`${GRADE_NAME[o.grade]}: cerca de ${GRADE_MULT[o.grade].toString().replace('.', ',')}× o preço sem graduação (estimativa).`);
+  if (o.grade !== 'none') out.push(GRADE_MULT[o.grade]
+    ? `${gradeName(o.grade)}: cerca de ${GRADE_MULT[o.grade].toString().replace('.', ',')}× o preço sem graduação (estimativa).`
+    : `${gradeName(o.grade)}: ainda sem preço desta nota. O valor acima é o da carta sem graduação; a graduada costuma valer mais.`);
   out.push('Idioma: a fonte só tem preço das cartas em inglês, então o idioma não muda o valor.');
   return out;
 }
 
 export const lineValue = (card: Card, o: OwnedCard) => (valueOf(card, o)?.unitUSD ?? 0) * o.quantity;
+
+export type GradeRow = { grade: Grade; label: string; usd: number | null; sales: number | null; estimate: boolean };
+
+/** Uma linha por nota: preço real de vendas, estimativa (PSA 9, PSA 10, CGC 9.5) ou sem preço. `chosen` entra mesmo se for uma nota rara. */
+export function gradeTable(card: Card, chosen: Grade = 'none'): GradeRow[] {
+  const base = headlineUSD(card);
+  const list = chosen === 'none' || GRADES.includes(chosen) ? GRADES : [chosen, ...GRADES];
+  return list.map((grade) => {
+    const real = card.prices?.graded?.by[grade];
+    const mult = GRADE_MULT[grade];
+    return { grade, label: gradeName(grade), usd: real?.usd ?? (mult && base != null ? base * mult : null), sales: real?.sales ?? null, estimate: !real };
+  });
+}
+
+/** Vendas concluídas no eBay desta carta nesta nota. */
+export function soldLink(card: Card, grade: Grade, official?: number | null): string {
+  const numero = official && /^\d+$/.test(card.number) ? `${card.number}/${official}` : card.number;
+  return `https://www.ebay.com/sch/i.html?LH_Sold=1&LH_Complete=1&_nkw=${encodeURIComponent([card.name, numero, gradeName(grade)].join(' '))}`;
+}
 
 export function conditionTable(card: Card): { label: string; usd: number }[] {
   const b = headlineUSD(card);
@@ -57,8 +83,6 @@ export function conditionTable(card: Card): { label: string; usd: number }[] {
     { label: 'NM · quase nova', usd: b },
     { label: 'LP · pouco jogada', usd: b * CONDITION_MULT.LP },
     { label: 'MP · moderadamente jogada', usd: b * CONDITION_MULT.MP },
-    { label: 'PSA 9', usd: b * GRADE_MULT.psa9 },
-    { label: 'PSA 10', usd: b * GRADE_MULT.psa10 },
   ];
 }
 

@@ -26,13 +26,15 @@ export class ClaudeError extends Error {
 export type Identification = {
   is_card: boolean; name: string; number: string; set_total: string; set_name: string;
   rarity: string; type: string; language: string; confidence: number;
+  /** Etiqueta da carta graduada (slab): empresa, nota e selo. Vazio se não for graduada. */
+  grade_company: string; grade: string; grade_label: string;
 };
 
 export type PersonalizeReply = { reply: string; actions: Record<string, any>[] };
 
 export const IDENTIFY_SCHEMA = {
   type: 'object', additionalProperties: false,
-  required: ['is_card', 'name', 'number', 'set_total', 'set_name', 'rarity', 'type', 'language', 'confidence'],
+  required: ['is_card', 'name', 'number', 'set_total', 'set_name', 'rarity', 'type', 'language', 'confidence', 'grade_company', 'grade', 'grade_label'],
   properties: {
     is_card: { type: 'boolean' },
     name: { type: 'string', description: 'Nome impresso na carta, em inglês quando houver. Ex.: Charizard ex' },
@@ -43,12 +45,20 @@ export const IDENTIFY_SCHEMA = {
     type: { type: 'string', enum: [...ENERGY_TYPES] },
     language: { type: 'string', enum: [...LANGS] },
     confidence: { type: 'number', description: 'De 0 a 1' },
+    grade_company: { type: 'string', enum: ['psa', 'cgc', 'bgs', 'sgc', 'tag', 'ace', 'outra', 'nenhuma'], description: 'Empresa da etiqueta do slab; nenhuma se a carta não estiver em slab' },
+    grade: { type: 'string', description: 'Nota da etiqueta, só o número. Ex.: 10, 9.5. Vazio se não houver' },
+    grade_label: { type: 'string', description: 'Palavras junto da nota. Ex.: PRISTINE, GEM MINT, BLACK LABEL. Vazio se não houver' },
   },
 } as const;
 
 export const IDENTIFY_PROMPT = `A imagem é uma foto tirada pelo usuário de um app de coleção de cartas Pokémon TCG. Identifique a carta.
 Leia o nome, o número no canto inferior (antes e depois da barra) e, se der, o símbolo da coleção.
 Diferencie versões parecidas pelo número e pela arte: reimpressões têm números e totais diferentes.
+A carta pode estar graduada: dentro de uma caixa de plástico rígido (slab) com uma etiqueta da empresa no topo. Isso continua sendo uma carta: identifique-a normalmente.
+- grade_company: PSA = etiqueta branca com borda vermelha e "PSA"; CGC = "CGC" ou "Certified Guaranty Company"; bgs = "Beckett"; SGC = etiqueta preta com "SGC"; TAG = "TAG" e QR code, caixa transparente; ACE = etiqueta colorida com o desenho da própria carta ao fundo, nota grande à direita e um logo pequeno da ACE. Se não der para saber a empresa, use "outra": não chute. Sem slab, use "nenhuma". Nunca deduza a nota pelo estado da carta.
+- grade: a nota principal da etiqueta. Não confunda com as subnotas (centering, corners, edges, surface).
+- grade_label: as palavras junto da nota. Na Beckett, use "BLACK LABEL" se a etiqueta for preta ou se as quatro subnotas forem 10.
+- Nome, número e coleção vêm da carta e da etiqueta (ex.: "#107", "4/102"). Nunca use a nota nem o número do certificado (o número comprido do código de barras) como número da carta. Se não houver número de coleção visível, deixe vazio: o número da Pokédex (ex.: "No. 115") não serve.
 Se a foto não mostrar uma carta Pokémon, responda is_card=false e deixe os outros campos vazios.`;
 
 const filterSchema = {
@@ -194,6 +204,7 @@ export class ClaudeClient {
       is_card: !!r.is_card, name: String(r.name ?? ''), number: String(r.number ?? ''), set_total: String(r.set_total ?? ''),
       set_name: String(r.set_name ?? ''), rarity: String(r.rarity ?? ''), type: String(r.type ?? ''), language: String(r.language ?? ''),
       confidence: Math.max(0, Math.min(1, Number(r.confidence) || 0)),
+      grade_company: String(r.grade_company ?? ''), grade: String(r.grade ?? ''), grade_label: String(r.grade_label ?? ''),
     };
   }
 

@@ -13,7 +13,7 @@ Responda e escreva textos de interface em **português do Brasil**.
 
 ## Fonte de cartas
 TCGdex `https://api.tcgdex.net/v2/en`: `GET /cards?name=` (lista resumida) e `GET /cards/{id}` (detalhe com `pricing.tcgplayer` em USD e `pricing.cardmarket` em EUR). Imagens: `{image}/high.webp` (site) ou `{image}/high.png` (bot).
-A lógica de busca está duplicada em `web/lib/tcgdex.ts`, `bot/src/cards.js` e `app/src/core/tcgdex.ts` — ao mudar uma, mude as outras.
+A lógica de busca está duplicada em `web/lib/tcgdex.ts`, `bot/src/cards.js` e `app/src/core/tcgdex.ts` — ao mudar uma, mude as outras. O mesmo vale para a leitura de graduações: `web/lib/graduacao.ts`, `bot/src/graduacao.js` e `app/src/core/grades.ts`.
 Os comandos do bot aparecem também na tela `app/src/app/bot.tsx`: ao mudar um comando em `bot/src/commands.js`, atualize essa lista. Os links de compra estão em `app/src/core/pricing.ts` (`storeLinks`) e `bot/src/lojas.js`: ao mudar um, mude o outro.
 As trocas são todas pelo app (Supabase direto); o bot manda para `APP_URL`, e o site `web/` é opcional.
 

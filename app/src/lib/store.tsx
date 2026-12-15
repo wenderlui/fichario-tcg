@@ -15,7 +15,8 @@ import { headlineUSD } from '../core/pricing';
 import { resolveScan, ScanOutcome } from '../core/scan';
 import { OfflineCache } from '../core/offlineCache';
 import { TcgdexClient } from '../core/tcgdex';
-import { getClaudeKey, setClaudeKey } from './secrets';
+import { fetchGraded, GradedPrices } from '../core/grades';
+import { getClaudeKey, getPriceKey, setClaudeKey, setPriceKey } from './secrets';
 import { supabase } from './supabase';
 import { cardsOf } from './trades';
 import type { TradeCard } from '../core/trades';
@@ -62,6 +63,11 @@ type Store = {
   // IA
   claudeKey: string;
   saveClaudeKey: (k: string) => Promise<void>;
+  /** Chave grátis dos preços das cartas graduadas (PokemonPriceTracker). */
+  priceKey: string;
+  savePriceKey: (k: string) => Promise<void>;
+  /** Preço real por nota (PSA 10, CGC Pristine 10...). null = sem chave ou carta sem código de loja; lança GradedError com a mensagem. */
+  loadGraded: (card: Card) => Promise<GradedPrices | null>;
   identify: (base64Jpeg: string) => Promise<ScanOutcome>;
   plan: (request: string) => Promise<Plan>;
   applyPlan: (actions: P.Action[]) => void;
@@ -101,6 +107,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [guest, setGuestState] = useState(false);
   const [sync, setSync] = useState<SyncState>('local');
   const [claudeKey, setKey] = useState('');
+  const [priceKey, setPKey] = useState('');
   const [catalogSets, setCatalogSets] = useState<CardSet[]>([]);
   const [setCards, setSetCards] = useState<Record<string, Card[]>>({});
   const [tradeCards, setTradeCards] = useState<TradeCard[]>([]);
@@ -249,6 +256,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     let alive = true;
     (async () => {
       setKey(await getClaudeKey());
+      setPKey(await getPriceKey());
       setGuestState((await AsyncStorage.getItem('fichario:guest').catch(() => null)) === '1');
       replace((await loadLocal(null)) ?? emptyData());
       if (!supabase) started.current = true;
@@ -392,6 +400,27 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   // ---------- IA ----------
   const saveClaudeKey = useCallback(async (k: string) => { await setClaudeKey(k); setKey(k.trim()); }, []);
 
+  const savePriceKey = useCallback(async (k: string) => { await setPriceKey(k); setPKey(k.trim()); }, []);
+
+  const loadGraded = useCallback(async (card: Card) => {
+    const known = dataRef.current.knownCards[card.id]?.prices?.graded ?? cache.current[card.id]?.card.prices?.graded ?? card.prices?.graded;
+    if (known && Date.now() - Date.parse(known.at) < 24 * 3600 * 1000) return known;
+    if (!priceKey || !card.verified) return null;
+    // Cartas salvas por versões antigas do app não têm o código da loja: busca de novo.
+    const id = card.prices?.tcgplayerId ?? (await tcg.card(card.id).catch(() => null))?.card.prices?.tcgplayerId;
+    if (!id) return null;
+    const graded = await fetchGraded(id, priceKey);
+    const hit = cache.current[card.id];
+    if (hit?.card.prices) cache.current[card.id] = { ...hit, card: { ...hit.card, prices: { ...hit.card.prices, graded } } };
+    if (dataRef.current.knownCards[card.id]?.prices) {
+      const d = clone(dataRef.current);
+      const prices = d.knownCards[card.id].prices!;
+      d.knownCards[card.id].prices = { ...prices, tcgplayerId: prices.tcgplayerId ?? id, graded };
+      replace(d); persist(d);
+    }
+    return graded;
+  }, [persist, priceKey, replace, tcg]);
+
   const identify = useCallback(async (base64Jpeg: string) => {
     if (!claudeKey) throw new ClaudeError('no_key', 'Para escanear, salve a sua chave do Claude em Perfil.');
     const id = await new ClaudeClient(claudeKey).identify(base64Jpeg);
@@ -456,7 +485,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const value: Store = {
     ready, data, change, consulta: !!supabase && !account, undo, toast, show, account, guest, setGuest, sync, syncNow, signOut, deleteCloudData,
     signInEmail, signUpEmail, resetPassword, signInOAuth, tcg, catalogSets, loadSets, setCards, loadSet, remember, lookupCard,
-    fetchCard, pool, claudeKey, saveClaudeKey, identify, plan, applyPlan, tradeCards, loadTradeCards, putForTrade, removeTradeCard,
+    fetchCard, pool, claudeKey, saveClaudeKey, priceKey, savePriceKey, loadGraded, identify, plan, applyPlan, tradeCards, loadTradeCards, putForTrade, removeTradeCard,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

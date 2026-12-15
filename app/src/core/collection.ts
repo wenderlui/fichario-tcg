@@ -1,6 +1,7 @@
 // Operações da coleção. Funções puras: recebem os dados e devolvem uma cópia nova,
 // o que deixa o Desfazer trivial (basta guardar a versão anterior).
 import { AppData, Card, CardSet, CustomSet, EnergyType, isFoil, OwnedCard, Rarity, RARITY_SYMBOL } from './models';
+import type { Grade } from './grades';
 import { lineValue, valueOf, headlineUSD } from './pricing';
 import { fold, numberLess, sanitizeCode } from './text';
 
@@ -65,7 +66,9 @@ export function follow(d0: AppData, set: CardSet): AppData {
 /** Adiciona uma cópia (ou soma +1). Guarda a carta e a coleção para uso sem internet. */
 export function addCard(d0: AppData, card: Card, set: CardSet | null, copy?: Partial<OwnedCard>, now = new Date()): AppData {
   const d = clone(d0);
-  d.knownCards[card.id] = keep(card);
+  // A busca traz a carta sem os preços graduados: mantém os que já estavam guardados.
+  const graded = card.prices?.graded ?? d.knownCards[card.id]?.prices?.graded;
+  d.knownCards[card.id] = keep(graded && card.prices ? { ...card, prices: { ...card.prices, graded } } : card);
   if (set && !set.custom) d.knownSets[set.id] = set;
   const cur = d.owned[card.id];
   if (cur) cur.quantity = Math.min(999, cur.quantity + Math.max(1, copy?.quantity ?? 1));
@@ -132,7 +135,7 @@ export function unfollow(d0: AppData, setId: string): AppData {
   return d;
 }
 
-export type CustomDraft = { setName: string; setCode?: string; name: string; number: string; type: EnergyType; rarity?: Rarity };
+export type CustomDraft = { setName: string; setCode?: string; name: string; number: string; type: EnergyType; rarity?: Rarity; grade?: Grade };
 
 /** Cria (ou reaproveita pelo nome) uma coleção personalizada e adiciona a carta. */
 export function addCustomCard(d0: AppData, draft: CustomDraft, idSeed = Math.random().toString(36).slice(2, 10)): { data: AppData; cardId: string } {
@@ -149,7 +152,7 @@ export function addCustomCard(d0: AppData, draft: CustomDraft, idSeed = Math.ran
   const card: Card = { id: `${set.id}-${n}`, setId: set.id, number: n, name: draft.name.trim().slice(0, 30) || 'Carta',
     type: draft.type, rarity: draft.rarity ?? 'P', image: null, prices: null, verified: false };
   set.cards.push(card);
-  return { data: addCard(d, card, customAsSet(set)), cardId: card.id };
+  return { data: addCard(d, card, customAsSet(set), { grade: draft.grade ?? 'none' }), cardId: card.id };
 }
 
 /** Planilha CSV, protegida contra fórmulas vindas de nomes de carta. */
