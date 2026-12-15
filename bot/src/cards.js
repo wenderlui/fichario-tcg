@@ -2,6 +2,7 @@
 const { ServicoFora } = require('./seguranca');
 const { linksTexto } = require('./lojas');
 const reserva = require('./reserva');
+const { separarNota, outrosNomes } = require('./graduacao');
 const BASE = 'https://api.tcgdex.net/v2/en';
 
 const VARIANT_LABEL = {
@@ -18,6 +19,8 @@ const stripZeros = (s) => String(s).replace(/^0+(?=\d)/, '').toLowerCase();
 
 /** "charizard ex 074/198" → { name: "charizard ex", number: "074", total: "198" } */
 function parseQuery(q) {
+  // A nota da carta graduada ("pristine 10", "psa 10") sai antes: o 10 não é o número da carta.
+  q = separarNota(q).texto;
   const tokens = q.trim().split(/\s+/);
   const last = tokens[tokens.length - 1] || '';
   const m = last.match(/^#?([a-z]{0,5}\d+[a-z]?)(?:\/(\d+))?$/i);
@@ -129,7 +132,11 @@ async function searchTcgdex(q, { limit = 6, total = null } = {}) {
   const setTotal = total || parsed.total;
   if (parsed.name.length < 2) return [];
 
-  const list = await getJson(`${BASE}/cards?name=${encodeURIComponent(parsed.name)}`);
+  let list = null;
+  for (const nome of outrosNomes(parsed.name)) {
+    list = await getJson(`${BASE}/cards?name=${encodeURIComponent(nome)}`);
+    if (Array.isArray(list) && list.length) break;
+  }
   if (!Array.isArray(list) || !list.length) return [];
 
   let candidates = list;
@@ -167,7 +174,7 @@ function dataCurta(iso) {
 const LOJAS_BR = !/^(0|false|nao|não)$/i.test(process.env.LOJAS_BRASIL || '');
 
 /** Texto bonito para o WhatsApp */
-function cardCaption(c, { links = true } = {}) {
+function cardCaption(c, { links = true, graduada = '' } = {}) {
   const lines = [
     `*${c.name}* · ${c.setName} #${c.number}${c.setTotal ? `/${c.setTotal}` : ''}`,
   ];
@@ -177,6 +184,7 @@ function cardCaption(c, { links = true } = {}) {
   if (c.priceEur != null) lines.push(`💶 Cardmarket: €${c.priceEur.toFixed(2)}`);
   const quando = dataCurta(c.updatedAt);
   lines.push(`_Via ${c.fonte || 'TCGdex'}${quando ? `, ${quando}` : ''} · carta em inglês, NM_`);
+  if (graduada) lines.push(graduada);
   if (links) lines.push(linksTexto(c, { brasil: LOJAS_BR }));
   return lines.join('\n');
 }

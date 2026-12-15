@@ -30,6 +30,11 @@ Versão para testar no navegador: https://wenderlui.github.io/fichario-tcg/app/
 
 A chave do Claude (para escanear e personalizar) é de cada pessoa: ela salva a própria chave no Perfil, e a chave fica só no aparelho.
 
+## Cartas graduadas
+
+O scanner lê a etiqueta do slab (PSA, CGC, BGS, SGC, TAG, ACE) e a busca entende a nota escrita ("charizard ex 199 pristine 10"). Os códigos das notas e a leitura ficam em `src/core/grades.ts`.
+O preço real vem do PokemonPriceTracker, com a chave grátis de cada pessoa (Perfil, só no aparelho). Sem chave, PSA 9, PSA 10 e CGC 9.5 são estimativas marcadas e as outras notas levam às vendas do eBay.
+
 ## Sem conta: só consulta
 
 Sem conta, a pessoa busca cartas e vê preços (aba Preços e a tela da carta). Álbum, escanear, desejos, personalização e trocas pedem para entrar: as telas mostram "Precisa de uma conta" e nada do álbum é salvo. A regra fica no `change()` do `src/lib/store.tsx`; só ajustes de consulta, como preços em reais, passam (`{ semConta: true }`).

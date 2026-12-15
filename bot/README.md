@@ -9,7 +9,8 @@ Lê o mesmo banco (veja [`../supabase`](../supabase)) com a chave `service_role`
 |---|---|
 | `!carta charizard ex 199` | Preço (com a fonte e a data), raridade, foto e links de compra: TCGplayer, Cardmarket, Liga Pokémon e Mercado Livre |
 | `!lorcana elsa 207` (ou `!lor 1-207`) | Carta de Disney Lorcana (Lorcast): preço Normal e Foil no TCGplayer, raridade, tinta, foto e links (TCGplayer, Cardmarket, Mercado Livre) |
-| Foto com legenda `!carta` | Identifica a carta pela foto (Claude), Pokémon ou Lorcana, e mostra o preço |
+| `!carta charizard ex 199 pristine 10` | Valor da carta graduada (PSA, CGC, BGS, SGC, TAG, ACE). O preço real precisa da chave grátis `PRECO_GRADUADAS_KEY` (pokemonpricetracker.com); sem ela vai o link das vendas no eBay |
+| Foto com legenda `!carta` | Identifica a carta pela foto (Claude), Pokémon ou Lorcana, lê a nota se ela for graduada, e mostra o preço |
 | 🎤 Mensagem de voz | No privado, ou respondendo uma mensagem do bot no grupo: o bot transcreve, responde por escrito e também em áudio |
 | Responder uma foto com `!carta` | Mesma coisa, para fotos já enviadas |
 | `!troca wender` | Lista as cartas de troca de alguém |

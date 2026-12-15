@@ -39,12 +39,13 @@ function Item({ title, sub, value, onPress, danger, right }: { title: string; su
 
 export default function Profile() {
   const s = useStore();
-  const { data, change, account, sync, syncNow, signOut, deleteCloudData, claudeKey, saveClaudeKey, show, setGuest, consulta } = s;
+  const { data, change, account, sync, syncNow, signOut, deleteCloudData, claudeKey, saveClaudeKey, priceKey, savePriceKey, show, setGuest, consulta } = s;
   const { bg, text, muted, sunk, line } = useTheme();
   const themeMode = useThemeMode();
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(data.profile.trainerName);
   const [key, setKey] = useState('');
+  const [pkey, setPkey] = useState('');
   const t = C.totals(data);
   const set = <K extends keyof typeof data.settings>(k: K, v: (typeof data.settings)[K]) =>
     change(null, (d) => ({ ...C.clone(d), settings: { ...d.settings, [k]: v } }), false, { semConta: true }); // ajuste de consulta: vale sem conta
@@ -164,6 +165,28 @@ export default function Profile() {
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
               {LANGS.map((l) => <Chip key={l} label={LANG_NAME[l]} on={data.settings.defaultLang === l} onPress={() => set('defaultLang', l)} />)}
             </View>
+          </View>
+        </Group>
+
+        <Group title="Preços das cartas graduadas" footer="A chave é grátis (100 créditos por dia, 2 por carta) e fica só neste aparelho. Sem ela, PSA 9, PSA 10 e CGC 9.5 aparecem como estimativa e as outras notas só com o link das vendas.">
+          <View style={{ padding: 14, gap: 10 }}>
+            <T size={14} weight="700">Chave do PokemonPriceTracker</T>
+            <T size={12.5} muted>Crie a conta grátis em pokemonpricetracker.com e copie a chave da API. Com ela o app mostra o preço real de venda: PSA 10, CGC Pristine 10, CGC 10, BGS, SGC e TAG.</T>
+            <TextInput value={pkey} onChangeText={setPkey} secureTextEntry autoCapitalize="none" autoCorrect={false} accessibilityLabel="Chave dos preços das graduadas"
+              placeholder={priceKey ? 'Chave salva neste aparelho' : 'Cole a chave aqui'} placeholderTextColor={muted}
+              style={{ backgroundColor: sunk, borderRadius: 12, padding: 12, color: text, fontFamily: 'Courier' }} />
+            <Row>
+              <Pressable accessibilityRole="button" disabled={!pkey.trim()} onPress={async () => { await savePriceKey(pkey); setPkey(''); show('Chave de preços salva neste aparelho'); }}
+                style={{ flex: 1, backgroundColor: FIXED.ink, borderRadius: 12, padding: 12, alignItems: 'center', opacity: pkey.trim() ? 1 : 0.4 }}>
+                <Text style={{ color: '#fff', fontWeight: '800' }}>Ativar preços reais</Text>
+              </Pressable>
+              {!!priceKey && (
+                <Pressable accessibilityRole="button" onPress={async () => { await savePriceKey(''); show('Chave de preços apagada'); }}
+                  style={{ flex: 1, backgroundColor: FIXED.bad + '24', borderRadius: 12, padding: 12, alignItems: 'center' }}>
+                  <Text style={{ color: FIXED.bad, fontWeight: '800' }}>Apagar chave de preços</Text>
+                </Pressable>
+              )}
+            </Row>
           </View>
         </Group>
 

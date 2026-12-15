@@ -11,9 +11,10 @@ import { confirm } from '../../components/confirm';
 import { Button, Card as Box, Chip, Energy, Row, T, Tag, Voltar, useTheme } from '../../components/ui';
 import * as C from '../../core/collection';
 import {
-  Card, CardSet, CONDITION_NAME, CONDITIONS, GRADE_NAME, GRADES, isFoil, LANG_NAME, LANGS, OwnedCard, RARITY_NAME, TYPE_NAME, Variant, VARIANT_NAME,
+  Card, CardSet, CONDITION_NAME, CONDITIONS, isFoil, LANG_NAME, LANGS, OwnedCard, RARITY_NAME, TYPE_NAME, Variant, VARIANT_NAME,
 } from '../../core/models';
-import { conditionTable, EUR_USD, explainValue, storeLinks, valueOf } from '../../core/pricing';
+import { Grade, GRADES, gradeName, isGrade } from '../../core/grades';
+import { conditionTable, EUR_USD, explainValue, gradeTable, soldLink, storeLinks, valueOf } from '../../core/pricing';
 import { money } from '../../core/text';
 import { useStore } from '../../lib/store';
 import { FIXED } from '../../lib/theme';
@@ -33,9 +34,9 @@ function Options<K extends string>({ title, keys, names, value, onChange, captio
 }
 
 export default function CardSheet() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, nota } = useLocalSearchParams<{ id: string; nota?: string }>();
   const store = useStore();
-  const { data, change, lookupCard, fetchCard, account, putForTrade, show, consulta, setGuest } = store;
+  const { data, change, lookupCard, fetchCard, account, putForTrade, show, consulta, setGuest, priceKey, loadGraded } = store;
   const { bg, line, muted } = useTheme();
   const insets = useSafeAreaInsets();
   const initial = lookupCard(id);
@@ -43,8 +44,11 @@ export default function CardSheet() {
   const [set, setSet] = useState<CardSet | null>(initial?.set ?? null);
   const [loading, setLoading] = useState(!initial || initial.card.partial);
   const owned = data.owned[id];
-  const [draft, setDraft] = useState<OwnedCard>(owned ?? {
-    quantity: 1, condition: data.settings.defaultCondition, variant: initial && isFoil(initial.card.rarity) ? 'holo' : 'normal', grade: 'none', lang: data.settings.defaultLang,
+  // Nota que veio da foto ou da busca ("charizard ex 199 pristine 10").
+  const pedida: Grade | null = nota && nota !== 'none' && isGrade(nota) ? nota : null;
+  const [gradedMsg, setGradedMsg] = useState<string | null>(null);
+  const [draft, setDraft] = useState<OwnedCard>(owned ? { ...owned, grade: pedida ?? owned.grade } : {
+    quantity: 1, condition: data.settings.defaultCondition, variant: initial && isFoil(initial.card.rarity) ? 'holo' : 'normal', grade: pedida ?? 'none', lang: data.settings.defaultLang,
   });
   const [trading, setTrading] = useState(false);
 
@@ -60,6 +64,17 @@ export default function CardSheet() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
+  // Preço real das graduadas: precisa da chave de preços do usuário; sem ela a tabela mostra o que dá.
+  useEffect(() => {
+    if (loading || !card) return;
+    let alive = true;
+    loadGraded(card).then((graded) => {
+      if (alive && graded) { setGradedMsg(null); setCard((c) => (c?.prices ? { ...c, prices: { ...c.prices, graded } } : c)); }
+    }).catch((e) => { if (alive) setGradedMsg(e instanceof Error ? e.message : 'Os preços graduados não responderam agora.'); });
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, loading, priceKey]);
+
   const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
   if (!card) {
     return (
@@ -70,6 +85,8 @@ export default function CardSheet() {
     );
   }
   const value = valueOf(card, draft);
+  const semPrecoDaNota = draft.grade !== 'none' && !card.prices?.graded?.by[draft.grade];
+  const notas: Grade[] = ['none', ...(draft.grade === 'none' || GRADES.includes(draft.grade) ? [] : [draft.grade]), ...GRADES];
   const set2 = set ?? C.setById(data, card.setId);
   const wished = data.wishlist.includes(card.id);
 
@@ -91,7 +108,7 @@ export default function CardSheet() {
             <>
               <T size={22} weight="800">{money.usd(value.unitUSD)}</T>
               {data.settings.showBRL && <T size={13} muted weight="700">≈ {money.brl(value.unitUSD * data.settings.usdToBRL)}</T>}
-              <T size={12} muted>{value.estimate ? 'cada, estimado para este estado' : 'cada, preço de mercado'}</T>
+              <T size={12} muted>{draft.grade !== 'none' && !semPrecoDaNota ? `cada, ${gradeName(draft.grade)}, preço de vendas` : draft.grade !== 'none' && !gradeTable(card, draft.grade).find((r) => r.grade === draft.grade)?.usd ? `sem graduação (${gradeName(draft.grade)} ainda sem preço)` : value.estimate ? 'cada, estimado para este estado' : 'cada, preço de mercado'}</T>
             </>
           ) : <T size={16} muted weight="700">Sem preço ainda</T>}
         </View>
@@ -108,7 +125,7 @@ export default function CardSheet() {
       <Options title="Estado" keys={CONDITIONS} names={Object.fromEntries(CONDITIONS.map((c) => [c, c])) as any} value={draft.condition}
         onChange={(condition) => setDraft({ ...draft, condition })} caption={CONDITION_NAME[draft.condition]} />
       <Options title="Variante" keys={['normal', 'holo', 'reverse', 'first'] as Variant[]} names={VARIANT_NAME} value={draft.variant} onChange={(variant) => setDraft({ ...draft, variant })} />
-      <Options title="Graduação" keys={GRADES} names={GRADE_NAME} value={draft.grade} onChange={(grade) => setDraft({ ...draft, grade })} />
+      <Options title="Graduação" keys={notas} names={Object.fromEntries(notas.map((g) => [g, gradeName(g)]))} value={draft.grade} onChange={(grade) => setDraft({ ...draft, grade })} />
       <Options title="Idioma" keys={LANGS} names={LANG_NAME} value={draft.lang} onChange={(lang) => setDraft({ ...draft, lang })}
         caption="Fica salvo na sua carta. Não muda o valor: a fonte só tem preço das cartas em inglês." />
       {value && (
@@ -159,7 +176,7 @@ export default function CardSheet() {
           <Box>
             {conditionTable(card).map((r) => {
               // Destaca a linha que corresponde ao que está escolhido acima
-              const escolhida = draft.grade === 'none' ? r.label.startsWith(draft.condition + ' ') : (draft.grade === 'psa9' && r.label === 'PSA 9') || (draft.grade === 'psa10' && r.label === 'PSA 10');
+              const escolhida = draft.grade === 'none' && r.label.startsWith(draft.condition + ' ');
               return (
                 <Row key={r.label} style={{ justifyContent: 'space-between', paddingVertical: 7, paddingHorizontal: 6, borderRadius: 8, borderBottomWidth: 1, borderBottomColor: line, backgroundColor: escolhida ? FIXED.gold + '33' : 'transparent' }}>
                   <T size={14} weight={escolhida ? '800' : '600'}>{r.label}</T><T size={14} weight="800">{money.usd(r.usd)}</T>
@@ -175,7 +192,28 @@ export default function CardSheet() {
                 </View>
               </Row>
             )}
-            <T size={12} muted style={{ marginTop: 6 }}>Fonte: TCGplayer e Cardmarket pela TCGdex{card.prices.updatedAt ? `, atualizado em ${card.prices.updatedAt.slice(0, 10)}` : ''}. LP, MP e graduadas são estimativas sobre o preço NM.</T>
+            <T size={12} muted style={{ marginTop: 6 }}>Fonte: TCGplayer e Cardmarket pela TCGdex{card.prices.updatedAt ? `, atualizado em ${card.prices.updatedAt.slice(0, 10)}` : ''}. LP e MP são estimativas sobre o preço NM.</T>
+          </Box>
+          <T size={11} muted weight="800">CARTA GRADUADA</T>
+          <Box>
+            {gradeTable(card, draft.grade).map((r) => {
+              const escolhida = r.grade === draft.grade;
+              return (
+                <Pressable key={r.grade} accessibilityRole="link" accessibilityLabel={`${r.label}: ver vendas no eBay`} onPress={() => WebBrowser.openBrowserAsync(soldLink(card, r.grade, set2?.official))}
+                  style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8, paddingHorizontal: 6, borderRadius: 8, borderBottomWidth: 1, borderBottomColor: line, backgroundColor: escolhida ? FIXED.gold + '33' : 'transparent' }}>
+                  <T size={14} weight={escolhida ? '800' : '600'}>{r.label}</T>
+                  <View style={{ alignItems: 'flex-end' }}>
+                    {r.usd != null ? <T size={14} weight="800">{r.estimate ? '≈ ' : ''}{money.usd(r.usd)}</T> : <T size={13} muted weight="700">Ver vendas</T>}
+                    {r.usd != null && <T size={11} muted>{r.estimate ? 'estimativa' : `${r.sales} venda${r.sales === 1 ? '' : 's'}`}</T>}
+                  </View>
+                </Pressable>
+              );
+            })}
+            <T size={12} muted style={{ marginTop: 6 }}>{card.prices.graded
+              ? `Preços reais de venda (eBay e Fanatics, pelo PokemonPriceTracker), de ${card.prices.graded.at.slice(0, 10)}. Toque numa nota para ver as vendas no eBay.`
+              : 'Sem preço real ainda: as estimativas são só uma ideia. Toque numa nota para ver as vendas no eBay.'}</T>
+            {gradedMsg && <T size={12} weight="700" style={{ marginTop: 6 }}>{gradedMsg}</T>}
+            {!priceKey && !card.prices.graded && <Button kind="ghost" icon="key-outline" title="Ligar preços reais (chave grátis)" onPress={() => router.push('/perfil')} style={{ marginTop: 8 }} />}
           </Box>
         </View>
       )}

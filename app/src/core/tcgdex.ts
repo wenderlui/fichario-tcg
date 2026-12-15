@@ -1,6 +1,7 @@
 // Catálogo de cartas: TCGdex (https://tcgdex.dev), grátis e sem chave. Preços: TCGplayer (US$)
 // e Cardmarket (€). A mesma fonte do site (web/lib/tcgdex.ts) e do bot (bot/src/cards.js).
 import { Card, CardSet, energyFromApi, rarityFromApi, Variant } from './models';
+import { outrosNomes, separarNota } from './grades';
 import { OfflineCache } from './offlineCache';
 
 export const TCGDEX = 'https://api.tcgdex.net/v2/en';
@@ -66,6 +67,8 @@ export function mapBrief(raw: any, setId: string): Card {
 
 /** Separa "charizard ex 074/198" em nome + número (igual ao site). */
 export function parseQuery(q: string): { name: string; number: string | null } {
+  // A nota da carta graduada ("pristine 10", "psa 10") sai antes: o 10 não é o número da carta.
+  q = separarNota(q).texto;
   const tokens = q.trim().split(/\s+/);
   const last = tokens[tokens.length - 1] ?? '';
   const m = last.match(/^#?([a-z]{0,5}\d+[a-z]?)(?:\/\d+)?$/i);
@@ -170,11 +173,20 @@ export class TcgdexClient {
     return { set, cards: (raw.cards ?? []).map((c: any) => mapBrief(c, set.id)) };
   }
 
+  /** Lista resumida pelo nome; se não vier nada, tenta como a fonte escreve ("Tyranitar-GX" → "Tyranitar GX"). */
+  private async byName(name: string): Promise<any[]> {
+    for (const n of outrosNomes(name)) {
+      const list = await this.get<any[]>(`/cards?name=${encodeURIComponent(n)}`);
+      if (list?.length) return list;
+    }
+    return [];
+  }
+
   /** Busca por nome (e número, se tiver). Traz o detalhe (com preço) das `limit` primeiras. */
   async search(q: string, limit = 12): Promise<{ card: Card; set: CardSet }[]> {
     const { name, number } = parseQuery(q);
     if (name.length < 2) return [];
-    const list = (await this.get<any[]>(`/cards?name=${encodeURIComponent(name)}`)) ?? [];
+    const list = await this.byName(name);
     let candidates = list;
     if (number) {
       const exact = list.filter((c) => stripZeros(String(c.localId)) === stripZeros(number));
@@ -191,7 +203,7 @@ export class TcgdexClient {
   /** Acha a carta lida no scan: nome + número (+ total da coleção, quando houver). */
   async find(name: string, number: string, official: number | null): Promise<{ card: Card; set: CardSet } | null> {
     if (!name.trim()) return null;
-    const list = (await this.get<any[]>(`/cards?name=${encodeURIComponent(name.trim())}`)) ?? [];
+    const list = await this.byName(name.trim());
     const n = stripZeros(number.split('/')[0] ?? '');
     const hits = list.filter((c) => stripZeros(String(c.localId)) === n).reverse().slice(0, 8);
     const details = (await Promise.all(hits.map((c) => this.card(c.id).catch(() => null)))).filter((x): x is { card: Card; set: CardSet } => !!x);

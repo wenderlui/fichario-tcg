@@ -1,6 +1,8 @@
 // Consulta de cartas na TCGdex (gratuita, sem chave): https://tcgdex.dev
 // Preços: TCGplayer (USD) e Cardmarket (EUR), quando a carta está listada.
 
+import { outrosNomes, separarNota } from './graduacao';
+
 const BASE = 'https://api.tcgdex.net/v2/en';
 
 export type PriceVariant = { variant: string; market: number | null; low: number | null };
@@ -34,6 +36,8 @@ const stripZeros = (s: string) => s.replace(/^0+(?=\d)/, '').toLowerCase();
 
 /** Separa "charizard ex 074/198" em nome + número. */
 export function parseQuery(q: string): { name: string; number: string | null } {
+  // A nota da carta graduada ("pristine 10", "psa 10") sai antes: o 10 não é o número da carta.
+  q = separarNota(q).texto;
   const tokens = q.trim().split(/\s+/);
   const last = tokens[tokens.length - 1] ?? '';
   const m = last.match(/^#?([a-z]{0,5}\d+[a-z]?)(?:\/\d+)?$/i);
@@ -85,7 +89,11 @@ export async function searchCards(q: string, limit = 12): Promise<Card[]> {
   const { name, number } = parseQuery(q);
   if (name.length < 2) return [];
 
-  const list = await getJson<Brief[]>(`${BASE}/cards?name=${encodeURIComponent(name)}`);
+  let list: Brief[] | null = null;
+  for (const n of outrosNomes(name)) {
+    list = await getJson<Brief[]>(`${BASE}/cards?name=${encodeURIComponent(n)}`);
+    if (list?.length) break;
+  }
   if (!list?.length) return [];
 
   let candidates = list;

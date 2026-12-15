@@ -11,6 +11,7 @@ import { CardArt } from '../components/CardArt';
 import { Button, Chip, Energy, Pokeball, Row, T, Tag, useTheme } from '../components/ui';
 import { ClaudeError } from '../core/claude';
 import * as C from '../core/collection';
+import { Grade, gradeName } from '../core/grades';
 import { Card, CardSet, ENERGY_TYPES, RARITY_NAME, TYPE_NAME } from '../core/models';
 import { headlineUSD } from '../core/pricing';
 import { ScanOutcome } from '../core/scan';
@@ -41,7 +42,7 @@ export default function Scanner() {
   const [outcome, setOutcome] = useState<ScanOutcome | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [batch, setBatch] = useState(false);
-  const [queue, setQueue] = useState<{ card: Card; set: CardSet }[]>([]);
+  const [queue, setQueue] = useState<{ card: Card; set: CardSet; grade: Grade }[]>([]);
   const [draft, setDraft] = useState<Extract<ScanOutcome, { kind: 'unknown' }>['draft'] | null>(null);
 
   const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
@@ -70,7 +71,7 @@ export default function Scanner() {
       const b64 = await prepare(asset.uri, asset.width);
       if (!b64) { setError('Não consegui ler esta imagem.'); return; }
       const o = await identify(b64);
-      if (batch && o.kind === 'found') { setQueue((q) => [...q, { card: o.card, set: o.set }]); show(`${o.card.name} entrou na fila`); }
+      if (batch && o.kind === 'found') { setQueue((q) => [...q, { card: o.card, set: o.set, grade: o.grade }]); show(`${o.card.name}${o.grade !== 'none' ? ` ${gradeName(o.grade)}` : ''} entrou na fila`); }
       else if (batch && o.kind === 'unknown') setError('Esta carta está fora do catálogo. Saia do modo lote para criar a coleção.');
       else setOutcome(o);
     } catch (e) {
@@ -160,7 +161,8 @@ export default function Scanner() {
                     <Text style={{ color: FIXED.good, fontWeight: '800' }}>Carta capturada!{outcome.confidence ? ` · ${Math.round(outcome.confidence * 100)}%` : ''}</Text>
                     <Row style={{ gap: 6 }}><T size={16} weight="800">{outcome.card.name}</T><Energy type={outcome.card.type} size={18} /></Row>
                     <T size={12.5} muted>{outcome.set.code ?? outcome.set.name} {outcome.card.number} · {RARITY_NAME[outcome.card.rarity]}</T>
-                    <T size={14} weight="800">{headlineUSD(outcome.card) != null ? money.usd(headlineUSD(outcome.card)!) : 'Sem preço'}</T>
+                    <T size={14} weight="800">{headlineUSD(outcome.card) != null ? money.usd(headlineUSD(outcome.card)!) : 'Sem preço'}{outcome.grade !== 'none' ? ' sem graduação' : ''}</T>
+                    {outcome.grade !== 'none' && <Row style={{ gap: 6 }}><Tag text={gradeName(outcome.grade)} color={FIXED.gold} /></Row>}
                   </View>
                 </Row>
                 {outcome.isNewSet && !consulta && (
@@ -172,7 +174,13 @@ export default function Scanner() {
                 {consulta ? (
                   <Row>
                     <Button kind="ghost" title="Outra carta" style={{ flex: 1 }} onPress={reset} />
-                    <Button style={{ flex: 1 }} title="Ver preços" onPress={() => { const id = outcome.card.id; reset(); router.push({ pathname: '/carta/[id]', params: { id } }); }} />
+                    <Button style={{ flex: 1 }} title="Ver preços" onPress={() => { const { card: { id }, grade } = outcome; reset(); router.push({ pathname: '/carta/[id]', params: { id, ...(grade !== 'none' ? { nota: grade } : {}) } }); }} />
+                  </Row>
+                ) : outcome.grade !== 'none' ? (
+                  // Graduada: abre a carta já com a nota lida, para ver o valor dela e salvar.
+                  <Row>
+                    <Button kind="ghost" title="Não é esta" style={{ flex: 1 }} onPress={reset} />
+                    <Button style={{ flex: 1 }} title="Ver valor e salvar" onPress={() => { const { card: { id }, grade } = outcome; reset(); router.push({ pathname: '/carta/[id]', params: { id, nota: grade } }); }} />
                   </Row>
                 ) : (
                   <Row>
@@ -218,7 +226,7 @@ export default function Scanner() {
           {batch && (
             <Pressable accessibilityRole="button" disabled={!queue.length} onPress={() => {
               const items = queue;
-              change(`${items.length} cartas adicionadas ao álbum`, (d) => items.reduce((acc, x) => C.addCard(acc, x.card, x.set), d));
+              change(`${items.length} cartas adicionadas ao álbum`, (d) => items.reduce((acc, x) => C.addCard(acc, x.card, x.set, { grade: x.grade }), d));
               setQueue([]); setBatch(false);
             }} style={{ alignItems: 'center', gap: 4, opacity: queue.length ? 1 : 0.4 }}>
               <Ionicons name="albums" size={24} color="#fff" /><Text style={{ color: '#fff', fontWeight: '800', fontSize: 13 }}>Salvar {queue.length}</Text>
