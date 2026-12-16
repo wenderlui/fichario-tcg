@@ -184,8 +184,8 @@ async function onMessage(sock, msg) {
 
   const reply = (content) => sock.sendMessage(jid, content, { quoted: msg });
 
-  // Comandos da casa (!luz, !tv, !pc, !cam, !casa): só para os números liberados, em qualquer chat
-  if (casa.qualComando(text)) return comandoDeCasa(sock, msg, text, isGroup, reply);
+  // Comandos da casa (!luz, !tv, !pc, !cam, !casa, !painel): só para os números liberados, em qualquer chat
+  if (casa.qualComando(text)) return comandoDeCasa(sock, msg, text, isGroup, reply, m);
 
   if (isGroup && GROUP_IDS.length && !GROUP_IDS.includes(jid)) return;
 
@@ -207,12 +207,19 @@ async function onMessage(sock, msg) {
 }
 
 /** Roda um comando da casa se a pessoa puder. Quem não pode recebe um aviso curto (no grupo, nada). */
-async function comandoDeCasa(sock, msg, texto, isGroup, reply) {
+async function comandoDeCasa(sock, msg, texto, isGroup, reply, m = {}) {
   const p = casa.permissao(acesso, msg, isGroup);
   if (p === 'negado') return isGroup ? undefined : reply({ text: casa.RESPOSTAS.negado });
   if (p === 'privado') return reply({ text: casa.RESPOSTAS.privado });
   await sock.sendPresenceUpdate('composing', msg.key.remoteJid);
-  return casa.rodar(texto, reply, { pessoa: quem(msg) });
+  // "!painel" com foto (na legenda ou respondendo uma foto): a foto vai junto para o painel
+  let imagem = null;
+  if (casa.qualComando(texto) === 'painel') {
+    const citada = m.extendedTextMessage?.contextInfo?.quotedMessage;
+    const alvo = m.imageMessage ? { key: msg.key, message: m } : citada && unwrap(citada).imageMessage ? { key: msg.key, message: unwrap(citada) } : null;
+    if (alvo) imagem = await downloadMediaMessage(alvo, 'buffer', {}, { logger, reuploadRequest: sock.updateMediaMessage }).catch(() => null);
+  }
+  return casa.rodar(texto, reply, { pessoa: quem(msg), nome: nomeDe(msg) || msg.pushName || '', imagem });
 }
 
 /** Abre o menu em enquete. Os donos veem a casa; os outros, só cartas e trocas. */
@@ -283,7 +290,7 @@ async function onConversation(sock, msg, m, text, isGroup) {
   // Só o nome do bot ("Visão"), "menu" ou "oi": abre o menu em enquete
   if (!question || /^(menu|opcoes|opções|inicio|início|oi|ola|olá)[!.?]*$/i.test(question)) return abrirMenu(sock, msg, isGroup);
   const daCasa = await pedidoDeCasa(msg, question, isGroup);
-  if (daCasa) return casa.rodar(daCasa, reply, { pessoa: quem(msg) });
+  if (daCasa) return casa.rodar(daCasa, reply, { pessoa: quem(msg), nome: nomeDe(msg) || msg.pushName || '' });
   const pessoa = msg.key.participant || jid;
   const answer = await conversar({ chat: jid, pessoa, nome: nomeDe(msg) || msg.pushName || '', texto: question });
   if (answer.comando) return handleCommand(answer.comando, reply);
@@ -333,7 +340,7 @@ async function onAudio(sock, msg, m, isGroup) {
 
   const daCasa = await pedidoDeCasa(msg, question, isGroup);
   if (daCasa) {
-    await casa.rodar(daCasa, replyAudio, { pessoa: quem(msg) });
+    await casa.rodar(daCasa, replyAudio, { pessoa: quem(msg), nome: nomeDe(msg) || msg.pushName || '' });
   } else {
     const pessoa = msg.key.participant || jid;
     const answer = await conversar({ chat: jid, pessoa, nome: nomeDe(msg) || msg.pushName || '', texto: question });
@@ -420,6 +427,9 @@ process.on('uncaughtException', (err) => {
   console.error('Erro grave, reiniciando:', err?.message || err);
   process.exit(1);
 });
+
+// Ponte com o painel Sexta-feira (iPad): só liga com PAINEL_TOKEN no .env
+require('./painel').iniciar();
 
 start().catch((err) => {
   console.error('Não consegui ligar o bot:', err?.message || err);

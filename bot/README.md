@@ -92,6 +92,15 @@ Abra a pasta `bot`, clique na barra de endereço, digite `cmd` e Enter. Na janel
 - **Carro Hyundai (Bluelink dos EUA):** ponha no `.env` o login do app Bluelink (`BLUELINK_USUARIO`, `BLUELINK_SENHA`) e o PIN de 4 dígitos (`BLUELINK_PIN`) e reabra o bot. Usa a biblioteca não oficial [bluelinky](https://github.com/Hacksore/bluelinky), o mesmo caminho do app; a Hyundai pode mudar e parar até atualizarmos. A temperatura vai em °C (o bot converte para °F); o motor desliga sozinho em 10 min.
 - `npm run casa` mostra o que já está configurado. As chaves ficam em `bot/casa.json` (fora do GitHub; não mande para ninguém).
 
+### Painel Sexta-feira (iPad)
+
+O bot conversa com o [painel Sexta-feira](https://github.com/wenderlui/sexta-feira), que roda no mesmo PC:
+
+- **Recados do celular para o iPad:** `!painel comprar leite`, `!painel https://link…`, uma **foto com a legenda `!painel`** (ou respondendo uma foto com `!painel`), ou escreva normal: _manda pro painel: dentista quinta 15h_. Aparece na hora no iPad. Só para os donos (`CASA_NUMEROS`).
+- **Dados para o painel:** o painel lê do bot o **carro** (último estado que o carro mandou, sem acordar o carro nem gastar a cota da Hyundai), as **câmeras Blink** (última foto de cada uma, foto nova quando você toca, armar e desarmar) e o **valor das coleções** de Pokémon e Lorcana do app (`fichario_state`).
+
+Configurar: no `.env` ponha `SEXTA_TOKEN` (o painel mostra em **Ajustes › RECADOS**), invente uma senha longa para `PAINEL_TOKEN` e ponha a mesma no painel em **Ajustes › CONEXÕES › Bot do WhatsApp**, e `PAINEL_USUARIO` com o seu usuário do app. Para Lorcana, `LORCANA_SUPABASE_URL` e `LORCANA_SUPABASE_SERVICE_ROLE_KEY` do projeto do Fichário Lorcana. A ponte só escuta em `127.0.0.1:8787` (nada sai do PC).
+
 ### Câmeras Blink sem plano ("vigia")
 
 Sem o plano pago, a Blink não guarda os vídeos na nuvem. Com um **Sync Module 2 com pen drive**, ela grava os vídeos de movimento no pen drive, e o bot:
