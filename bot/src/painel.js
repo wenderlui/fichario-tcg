@@ -222,6 +222,20 @@ async function rotas(req, res) {
       });
       return json(res, 200, { configurado: true, ...dados });
     }
+    const cmd = p.match(/^\/carro\/(travar|destravar|ligar|desligar)$/);
+    if (cmd && req.method === 'POST') {
+      // Comandos do painel. A confirmação de destravar e ligar é feita no próprio iPad
+      // (segundo toque), então aqui já confirmamos em nome do "painel".
+      const carro = deps.carro();
+      if (!carro.configurado()) return json(res, 400, { erro: 'carro não configurado no bot' });
+      const graus = Math.min(32, Math.max(16, Number(url.searchParams.get('c')) || 22));
+      const texto = { travar: 'travar', destravar: 'destravar', desligar: 'desligar', ligar: `ligar ${graus} graus` }[cmd[1]];
+      let r = await carro.mandar(texto, { pessoa: 'painel' });
+      if (cmd[1] === 'destravar' || cmd[1] === 'ligar') r = await carro.mandar('sim', { pessoa: 'painel' });
+      memoria.delete('carro');
+      const msg = (Array.isArray(r) ? r.map((x) => x.text).filter(Boolean).join(' ') : String(r)).replace(/\*/g, '');
+      return json(res, 200, { ok: true, acao: cmd[1], mensagem: msg });
+    }
     if (req.method === 'GET' && p === '/cameras') {
       const blink = deps.blink();
       if (!blink.configurado()) return json(res, 200, { configurado: false, cameras: [], sistemas: [] });

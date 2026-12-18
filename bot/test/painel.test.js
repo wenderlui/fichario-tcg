@@ -148,3 +148,30 @@ test('servidor local: exige token e responde carro, câmeras e coleções', asyn
     srv.close();
   }
 });
+
+test('servidor local: comandos do carro (destravar e ligar já confirmam, temperatura limitada)', async () => {
+  process.env.PAINEL_TOKEN = 'segredo-do-painel';
+  painel._limpar();
+  const pedidos = [];
+  painel.deps.carro = () => ({
+    configurado: () => true,
+    mandar: async (t, { pessoa }) => { pedidos.push([t, pessoa]); return t === 'sim' ? '🚗 ✅ *Feito*' : '🚗 ok'; },
+  });
+  const srv = http.createServer((req, res) => painel.rotas(req, res)).listen(0, '127.0.0.1');
+  await new Promise((r) => srv.once('listening', r));
+  const porta = srv.address().port;
+  const tk = 'segredo-do-painel';
+  try {
+    const r = (await pedir(porta, '/carro/ligar?c=40', { method: 'POST', token: tk })).json();
+    assert.deepStrictEqual(pedidos.splice(0), [['ligar 32 graus', 'painel'], ['sim', 'painel']]);
+    assert.strictEqual(r.mensagem, '🚗 ✅ Feito');
+    await pedir(porta, '/carro/travar', { method: 'POST', token: tk });
+    assert.deepStrictEqual(pedidos.splice(0), [['travar', 'painel']]);
+    await pedir(porta, '/carro/destravar', { method: 'POST', token: tk });
+    assert.deepStrictEqual(pedidos.splice(0), [['destravar', 'painel'], ['sim', 'painel']]);
+    assert.strictEqual((await pedir(porta, '/carro/explodir', { method: 'POST', token: tk })).status, 404);
+    assert.strictEqual((await pedir(porta, '/carro/travar', { method: 'POST', token: 'x' })).status, 401);
+  } finally {
+    srv.close();
+  }
+});
