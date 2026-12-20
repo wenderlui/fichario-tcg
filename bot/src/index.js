@@ -21,6 +21,7 @@ const seg = require('./seguranca');
 const casa = require('./casa');
 const menu = require('./menu'); // menu em enquete do WhatsApp
 const acesso = casa.criarAcesso(); // quem pode mandar na casa: CASA_NUMEROS no .env
+const sexta = require('./sexta'); // cérebro único com a Sexta-feira (IA local do PC)
 const { nomeDe, digitos, variantes, idsDe } = require('./casa/acesso'); // nome de quem fala: PESSOAS_NOMES no .env
 const recados = require('./recados'); // recados para a família: CONTATOS no .env
 const despertador = require('./despertador'); // despertador: só os donos (CASA_NUMEROS), no privado
@@ -486,10 +487,18 @@ async function onConversation(sock, msg, m, text, isGroup) {
   const daCasa = await pedidoDeCasa(msg, question, isGroup);
   if (daCasa && atrasado(msg)) return reply({ text: ATRASADO });
   if (daCasa) return casa.rodar(daCasa, reply, { pessoa: quem(msg), nome: nomeDe(msg) || msg.pushName || '' });
+  const daSexta = await falarComSexta(msg, question, isGroup);
+  if (daSexta) return reply({ text: daSexta });
   const pessoa = msg.key.participant || jid;
   const answer = await conversar({ chat: jid, pessoa, nome: nomeDe(msg) || msg.pushName || '', texto: question });
   if (answer.comando) return handleCommand(answer.comando, reply);
   return reply({ text: answer.texto });
+}
+
+/** Cérebro único: dono no privado conversa com a Sexta (mesma memória do iPad). null = segue com o Claude do bot. */
+async function falarComSexta(msg, texto, isGroup) {
+  if (!sexta.usarSexta({ isGroup, dono: acesso.podeCasa(msg), texto })) return null;
+  return sexta.conversar({ texto, pessoa: nomeDe(msg) || msg.pushName || '' });
 }
 
 /** Áudio: transcreve, responde como uma conversa normal (por escrito) e manda a resposta também em áudio. */
@@ -542,10 +551,14 @@ async function onAudio(sock, msg, m, isGroup) {
   if (daCasa) {
     await casa.rodar(daCasa, replyAudio, { pessoa: quem(msg), nome: nomeDe(msg) || msg.pushName || '' });
   } else {
-    const pessoa = msg.key.participant || jid;
-    const answer = await conversar({ chat: jid, pessoa, nome: nomeDe(msg) || msg.pushName || '', texto: question });
-    if (answer.comando) await handleCommand(answer.comando, replyAudio);
-    else await replyAudio({ text: answer.texto });
+    const daSexta = await falarComSexta(msg, question, isGroup);
+    if (daSexta) await replyAudio({ text: daSexta });
+    else {
+      const pessoa = msg.key.participant || jid;
+      const answer = await conversar({ chat: jid, pessoa, nome: nomeDe(msg) || msg.pushName || '', texto: question });
+      if (answer.comando) await handleCommand(answer.comando, replyAudio);
+      else await replyAudio({ text: answer.texto });
+    }
   }
 
   const audio = await voz.respostaEmAudio(escrito.join('\n'));
