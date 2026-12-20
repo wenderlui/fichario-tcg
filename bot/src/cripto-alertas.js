@@ -3,11 +3,16 @@
 //  • Preços do CoinGecko (grátis, sem chave), lidos a cada 5 minutos.
 //  • Um aviso por moeda quando passa de 10%; avisa de novo só se passar de 20%, 30%…, ou se virar
 //    para o outro lado. Quando a variação volta para menos de 7%, zera e pode avisar de novo.
-//  • WhatsApp: "!alertacripto", "!alertacripto 15", "!alertacripto desligar", "ligar", "padrão".
+//  • Alvos de preço com histerese: "!alertacripto btc acima 100000" avisa uma vez quando passar; só
+//    avisa de novo depois de o preço voltar 1% para o outro lado (CRIPTO_HISTERESE_PCT), para não
+//    repetir enquanto o preço fica rondando o alvo.
+//  • WhatsApp: "!alertacripto", "!alertacripto 15", "!alertacripto desligar", "ligar", "padrão",
+//    "!alertacripto eth abaixo 3000", "!alertacripto alvos", "!alertacripto apagar 2".
 // .env (tudo opcional):
 //   CRIPTO_ALERTAS=0          desliga
 //   CRIPTO_ALERTA_PCT=10      porcentagem em 24 h
 //   CRIPTO_MOEDAS=BTC:bitcoin,ETH:ethereum,...   (padrão: as do painel)
+//   CRIPTO_HISTERESE_PCT=1    quanto o preço precisa voltar para o alvo poder avisar de novo
 //   SEXTA_URL / SEXTA_TOKEN   para mostrar na tela da Sexta-feira
 const fs = require('fs');
 const path = require('path');
@@ -33,6 +38,7 @@ function config(env = process.env) {
     ligado: env.CRIPTO_ALERTAS !== '0',
     pct: Math.min(100, Math.max(1, num(env.CRIPTO_ALERTA_PCT, 10))),
     moedas: moedas(env.CRIPTO_MOEDAS),
+    histerese: Math.min(20, Math.max(0, num(env.CRIPTO_HISTERESE_PCT, 1))) / 100,
   };
 }
 
@@ -65,6 +71,44 @@ function decidir(estado, precos, limite) {
   return avisos;
 }
 
+/**
+ * Alvos de preço com histerese. estado.alvos = [{ id, simbolo, lado: 'acima'|'abaixo', valor, moeda: 'usd'|'brl', armado }]
+ * Um alvo armado avisa quando o preço chega nele e se desarma; volta a armar (sem avisar) só quando o
+ * preço recua `hist` (1%) para o outro lado: acima de 100.000 rearma abaixo de 99.000.
+ */
+function decidirAlvos(estado, precos, hist = 0.01) {
+  const avisos = [];
+  for (const a of estado.alvos || []) {
+    const p = precos[a.simbolo];
+    const v = p && Number(p[a.moeda || 'usd']);
+    if (!Number.isFinite(v)) continue;
+    const passou = a.lado === 'acima' ? v >= a.valor : v <= a.valor;
+    const voltou = a.lado === 'acima' ? v < a.valor * (1 - hist) : v > a.valor * (1 + hist);
+    if (a.armado !== false && passou) {
+      a.armado = false;
+      a.avisadoEm = new Date().toISOString();
+      const simb = a.moeda === 'brl' ? 'R$' : 'US$';
+      avisos.push({ simbolo: a.simbolo, alvo: a.id, usd: p.usd, brl: p.brl,
+        texto: `${a.lado === 'acima' ? '🚀' : '🔻'} *${a.simbolo}* passou ${a.lado === 'acima' ? 'de' : 'para baixo de'} ${dinheiro(a.valor, simb)}. Agora: ${dinheiro(v, simb)}.` });
+    } else if (a.armado === false && voltou) a.armado = true;
+  }
+  return avisos;
+}
+
+/** "100000", "100.000", "100 mil", "3,5k", "98.500,50" → número */
+function lerValor(txt) {
+  let t = String(txt || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  let mult = 1;
+  const m = /^(.*?)\s*(mil|k|milh(?:ao|oes)|mi|m)$/.exec(t);
+  if (m) { t = m[1]; mult = /^(mil|k)$/.test(m[2]) ? 1e3 : 1e6; }
+  t = t.replace(/[^\d.,]/g, '');
+  if (!t) return NaN;
+  if (/,\d{1,2}$/.test(t)) t = t.replace(/\./g, '').replace(',', '.');      // 98.500,50
+  else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');        // 100.000
+  else t = t.replace(/,/g, mult > 1 ? '.' : '');                            // 3,5 mil / 100,000
+  return Number(t) * mult;
+}
+
 /** Resposta do CoinGecko simple/price → { SIMBOLO: { usd, brl, chg } }. */
 function lerPrecos(dados, mapa) {
   const out = {};
@@ -87,7 +131,9 @@ const AJUDA = '📈 *Alertas de cripto*\n'
   + '• *!alertacripto*: ver como está\n'
   + '• *!alertacripto 15*: avisar quando subir ou cair mais de 15% em 24 h\n'
   + '• *!alertacripto desligar* / *ligar*\n'
-  + '• *!alertacripto padrão*: voltar ao do .env (10%)';
+  + '• *!alertacripto padrão*: voltar ao do .env (10%)\n'
+  + '• *!alertacripto btc acima 100000*: aviso quando passar de um preço (também *abaixo*, e *R$* para reais)\n'
+  + '• *!alertacripto alvos*: ver os alvos · *!alertacripto apagar 2*';
 
 function entender(texto) {
   const t = semAcento(texto).trim();
@@ -98,6 +144,17 @@ function entender(texto) {
   if (/^(desligar|desliga|off|parar|para|nao)$/.test(resto)) return { acao: 'ligar', ligado: false };
   if (/^(ligar|liga|on|sim|voltar)$/.test(resto)) return { acao: 'ligar', ligado: true };
   if (/^(padrao|reset|resetar)$/.test(resto)) return { acao: 'padrao' };
+  if (/^(alvos?|lista|precos?)$/.test(resto)) return { acao: 'alvos' };
+  const ap = /^(?:apagar|apaga|remover|remove|tirar|tira|cancelar)\s+(?:o\s+|alvo\s+)?#?(\d+|todos?)$/.exec(resto);
+  if (ap) return { acao: 'apagar', id: /^todos?$/.test(ap[1]) ? 'todos' : Number(ap[1]) };
+  const al = /^([a-z]{2,6})\s+(?:se\s+)?(?:passar\s+|for\s+)?(acima|abaixo|maior|menor|subir|cair|>|<)\s*(?:de|que|a|para)?\s*(r\$|us\$|\$)?\s*([\d.,]+\s*(?:mil|k|mi|m)?)\s*(reais|brl|dolares|usd)?$/.exec(resto);
+  if (al) {
+    const valor = lerValor(al[4]);
+    if (!(valor > 0)) return { acao: 'erro' };
+    const lado = /^(acima|maior|subir|>)$/.test(al[2]) ? 'acima' : 'abaixo';
+    const moeda = /r\$/.test(al[3] || '') || /reais|brl/.test(al[5] || '') ? 'brl' : 'usd';
+    return { acao: 'alvo', simbolo: al[1].toUpperCase(), lado, valor, moeda };
+  }
   const n = /(\d+(?:[.,]\d+)?)\s*%?/.exec(resto);
   if (n) {
     const v = Number(n[1].replace(',', '.'));
@@ -145,7 +202,7 @@ function criarVigia({ arquivo = ARQUIVO, env = process.env, agora = () => Date.n
     let precos;
     try { precos = await buscar(c.moedas); } catch (e) { console.error('Preços de cripto falharam:', e.message); return []; }
     ultimos = precos;
-    const avisos = decidir(estado, precos, c.pct);
+    const avisos = [...decidir(estado, precos, c.pct), ...decidirAlvos(estado, precos, c.histerese)];
     if (avisos.length) {
       const texto = avisos.map((a) => a.texto).join('\n');
       await acoes.enviar(avisos.length > 1 ? `🚨 Cripto mexendo forte:\n${texto}` : texto);
@@ -154,8 +211,28 @@ function criarVigia({ arquivo = ARQUIVO, env = process.env, agora = () => Date.n
     salvar(estado, arquivo);
     return avisos;
   }
-  function comando(p) {
+  const listaAlvos = () => (estado.alvos || []).map((a) => `#${a.id} ${a.simbolo} ${a.lado} de ${dinheiro(a.valor, a.moeda === 'brl' ? 'R$' : 'US$')}${a.armado === false ? ' (já avisado; rearma quando voltar 1%)' : ''}`).join('\n');
+  function comando(p, moedasValidas = cfg().moedas) {
     if (p.acao === 'ajuda') return AJUDA;
+    if (p.acao === 'alvo') {
+      if (!moedasValidas[p.simbolo]) return `📈 Não acompanho *${p.simbolo}*. Moedas: ${Object.keys(moedasValidas).join(', ')}.`;
+      estado.alvos = estado.alvos || [];
+      if (estado.alvos.length >= 30) return '📈 Já tem 30 alvos. Apague algum: *!alertacripto apagar 1*';
+      const id = estado.alvos.reduce((m, a) => Math.max(m, a.id), 0) + 1;
+      const atual = ultimos?.[p.simbolo]?.[p.moeda];
+      // se o preço já está do outro lado do alvo, começa desarmado (só avisa depois de voltar e passar de novo)
+      const jaPassou = Number.isFinite(atual) && (p.lado === 'acima' ? atual >= p.valor : atual <= p.valor);
+      estado.alvos.push({ id, simbolo: p.simbolo, lado: p.lado, valor: p.valor, moeda: p.moeda, armado: !jaPassou, criado: new Date().toISOString() });
+      salvar(estado, arquivo);
+      return `📈 Alvo #${id}: aviso quando *${p.simbolo}* ficar ${p.lado} de ${dinheiro(p.valor, p.moeda === 'brl' ? 'R$' : 'US$')}.${jaPassou ? ' (Ele já está lá agora: aviso na próxima vez que passar.)' : ''}`;
+    }
+    if (p.acao === 'alvos') return estado.alvos?.length ? `📈 *Alvos de preço*\n${listaAlvos()}\n\nApagar: *!alertacripto apagar 1*` : '📈 Nenhum alvo. Ex.: *!alertacripto btc acima 100000*';
+    if (p.acao === 'apagar') {
+      const antes = (estado.alvos || []).length;
+      estado.alvos = p.id === 'todos' ? [] : (estado.alvos || []).filter((a) => a.id !== p.id);
+      salvar(estado, arquivo);
+      return estado.alvos.length < antes ? (p.id === 'todos' ? '📈 Apaguei todos os alvos.' : `📈 Apaguei o alvo #${p.id}.`) : `📈 Não achei o alvo #${p.id}. Veja: *!alertacripto alvos*`;
+    }
     if (p.acao === 'erro') return '📈 Use de 1% a 100%. Ex.: *!alertacripto 15*';
     if (p.acao === 'ligar') { estado.ligado = p.ligado; salvar(estado, arquivo); return p.ligado ? `📈 Alertas de cripto ligados (${cfg().pct}% em 24 h).` : '📈 Alertas de cripto desligados. Para voltar: *!alertacripto ligar*'; }
     if (p.acao === 'padrao') { delete estado.ligado; delete estado.pct; salvar(estado, arquivo); return `📈 Voltei ao padrão: ${config(env).pct}% em 24 h.`; }
@@ -163,9 +240,9 @@ function criarVigia({ arquivo = ARQUIVO, env = process.env, agora = () => Date.n
     const c = cfg();
     const lista = ultimos ? Object.entries(ultimos).map(([s, v]) => `• ${s}: ${pct(v.chg)}`).join('\n') : '';
     return `📈 Alertas de cripto *${c.ligado ? 'ligados' : 'desligados'}*: aviso quando subir ou cair mais de ${c.pct}% em 24 h.\n`
-      + `Moedas: ${Object.keys(c.moedas).join(', ')}.${lista ? `\nÚltimas 24 h:\n${lista}` : ''}\n\nPara mudar: *!alertacripto 15*, *!alertacripto desligar*`;
+      + `Moedas: ${Object.keys(c.moedas).join(', ')}.${lista ? `\nÚltimas 24 h:\n${lista}` : ''}${estado.alvos?.length ? `\nAlvos:\n${listaAlvos()}` : ''}\n\nPara mudar: *!alertacripto 15*, *!alertacripto desligar*`;
   }
   return { passo, comando, config: cfg, estado };
 }
 
-module.exports = { config, moedas, decidir, lerPrecos, entender, criarVigia, buscarPrecos, mandarParaPainel, AJUDA, ARQUIVO };
+module.exports = { config, moedas, decidir, decidirAlvos, lerValor, lerPrecos, entender, criarVigia, buscarPrecos, mandarParaPainel, AJUDA, ARQUIVO };

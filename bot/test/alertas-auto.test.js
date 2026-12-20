@@ -286,3 +286,41 @@ test('cripto: vigia junta várias moedas numa mensagem e lê a cada 5 min', asyn
   assert.match(v.comando({ acao: 'pct', pct: 15 }), /15%/);
   assert.strictEqual(cripto.criarVigia({ arquivo, env: {} }).config().pct, 15);
 });
+
+// ---------------- cripto: alvos de preço com histerese ----------------
+test('cripto: entende alvos de preço', () => {
+  assert.deepStrictEqual(cripto.entender('!alertacripto btc acima 100000'), { acao: 'alvo', simbolo: 'BTC', lado: 'acima', valor: 100000, moeda: 'usd' });
+  assert.deepStrictEqual(cripto.entender('!alertacripto eth abaixo de 3.000'), { acao: 'alvo', simbolo: 'ETH', lado: 'abaixo', valor: 3000, moeda: 'usd' });
+  assert.deepStrictEqual(cripto.entender('alerta cripto btc acima de R$ 550 mil'), { acao: 'alvo', simbolo: 'BTC', lado: 'acima', valor: 550000, moeda: 'brl' });
+  assert.deepStrictEqual(cripto.entender('!alertacripto alvos'), { acao: 'alvos' });
+  assert.deepStrictEqual(cripto.entender('!alertacripto apagar 2'), { acao: 'apagar', id: 2 });
+  assert.deepStrictEqual(cripto.entender('!alertacripto 15'), { acao: 'pct', pct: 15 });
+  assert.strictEqual(cripto.lerValor('98.500,50'), 98500.5);
+  assert.strictEqual(cripto.lerValor('3,5k'), 3500);
+  assert.strictEqual(cripto.lerValor('100,000'), 100000);
+});
+
+test('cripto: alvo avisa uma vez e só rearma depois de voltar 1%', () => {
+  const est = { alvos: [{ id: 1, simbolo: 'BTC', lado: 'acima', valor: 100000, moeda: 'usd', armado: true }] };
+  assert.strictEqual(cripto.decidirAlvos(est, { BTC: { usd: 99900 } }, 0.01).length, 0);
+  assert.strictEqual(cripto.decidirAlvos(est, { BTC: { usd: 100100 } }, 0.01).length, 1);
+  // rondando o alvo: não repete
+  for (const v of [99950, 100050, 99500, 100200]) assert.strictEqual(cripto.decidirAlvos(est, { BTC: { usd: v } }, 0.01).length, 0);
+  cripto.decidirAlvos(est, { BTC: { usd: 98900 } }, 0.01); // voltou mais de 1%: rearma
+  assert.strictEqual(est.alvos[0].armado, true);
+  assert.strictEqual(cripto.decidirAlvos(est, { BTC: { usd: 100001 } }, 0.01).length, 1);
+  const baixo = { alvos: [{ id: 2, simbolo: 'ETH', lado: 'abaixo', valor: 3000, moeda: 'usd', armado: true }] };
+  assert.match(cripto.decidirAlvos(baixo, { ETH: { usd: 2990 } }, 0.01)[0].texto, /para baixo de US\$ 3\.000/);
+  assert.strictEqual(cripto.decidirAlvos(baixo, { ETH: { usd: 3020 } }, 0.01).length, 0); // 0,7% acima: ainda não rearma
+  assert.strictEqual(baixo.alvos[0].armado, false);
+});
+
+test('cripto: comando cria, lista e apaga alvos', () => {
+  const tmp = require('path').join(require('os').tmpdir(), `cripto-${process.pid}-${Date.now()}.json`);
+  const v = cripto.criarVigia({ arquivo: tmp, env: {} });
+  assert.match(v.comando(cripto.entender('!alertacripto btc acima 100000')), /Alvo #1/);
+  assert.match(v.comando(cripto.entender('!alertacripto xyz acima 1')), /Não acompanho/);
+  assert.match(v.comando({ acao: 'alvos' }), /#1 BTC acima/);
+  assert.match(v.comando({ acao: 'apagar', id: 1 }), /Apaguei o alvo #1/);
+  require('fs').rmSync(tmp, { force: true });
+});

@@ -196,12 +196,24 @@ function tokenOk(req) {
 const json = (res, status, obj) => { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(obj)); };
 const jpeg = (res, buf) => { res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'no-store' }); res.end(buf); };
 
-/** Peças trocáveis nos testes. */
+/** Peças trocáveis nos testes. `avisar` e `perguntar` são ligadas pelo index.js quando o WhatsApp conecta. */
 const deps = {
   carro: () => require('./casa/carro'),
   blink: () => require('./casa/blink'),
   colecoes,
+  avisar: null,     // async (texto, para) → quantos receberam
+  perguntar: null,  // async ({ id, texto, para, validadeMin }) → quantos receberam
 };
+
+/** Corpo JSON do pedido (até 64 KB). */
+function lerCorpo(req) {
+  return new Promise((resolve) => {
+    let dados = '';
+    req.on('data', (c) => { dados += c; if (dados.length > 65536) { req.destroy(); resolve(null); } });
+    req.on('end', () => { try { resolve(JSON.parse(dados || '{}')); } catch { resolve(null); } });
+    req.on('error', () => resolve(null));
+  });
+}
 
 async function rotas(req, res) {
   const url = new URL(req.url, 'http://local');
@@ -209,7 +221,7 @@ async function rotas(req, res) {
   if (!tokenOk(req)) return json(res, 401, { erro: 'token' });
   try {
     if (req.method === 'GET' && p === '/saude') {
-      return json(res, 200, { ok: true, carro: deps.carro().configurado(), blink: deps.blink().configurado(), colecoes: Boolean(env('PAINEL_USUARIO')) });
+      return json(res, 200, { ok: true, carro: deps.carro().configurado(), blink: deps.blink().configurado(), colecoes: Boolean(env('PAINEL_USUARIO')), whatsapp: Boolean(deps.avisar) });
     }
     if (req.method === 'GET' && p === '/carro') {
       const carro = deps.carro();
@@ -274,6 +286,21 @@ async function rotas(req, res) {
       const txt = await deps.blink().armar(p.endsWith('/armar'));
       memoria.delete('cameras');
       return json(res, 200, { ok: true, texto: txt });
+    }
+    if (req.method === 'POST' && (p === '/avisar' || p === '/perguntar')) {
+      // A Sexta-feira manda um aviso (ou uma pergunta sim/não) para o WhatsApp dos donos
+      const corpo = await lerCorpo(req);
+      const texto = String(corpo?.texto || '').trim().slice(0, 3000);
+      if (!texto) return json(res, 400, { erro: 'texto vazio' });
+      const para = String(corpo.para || 'donos').slice(0, 40);
+      if (p === '/avisar') {
+        if (!deps.avisar) return json(res, 503, { erro: 'WhatsApp ainda não conectou' });
+        return json(res, 200, { ok: true, enviados: await deps.avisar(texto, para) });
+      }
+      const id = String(corpo.id || '').slice(0, 80);
+      if (!id) return json(res, 400, { erro: 'falta o id da pergunta' });
+      if (!deps.perguntar) return json(res, 503, { erro: 'WhatsApp ainda não conectou' });
+      return json(res, 200, { ok: true, enviados: await deps.perguntar({ id, texto, para, validadeMin: Number(corpo.validade_min) || 60 }) });
     }
     if (req.method === 'GET' && p === '/colecoes') {
       return json(res, 200, await guardado('colecoes', 10 * 60000, deps.colecoes));

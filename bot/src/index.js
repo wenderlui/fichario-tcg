@@ -171,11 +171,14 @@ async function start() {
       iniciarAlertasAuto(sock);
       iniciarDiagnostico(sock);
       iniciarDespertador(sock);
+      ligarSexta(sock);
       // Aprende o id "@lid" dos donos e dos contatos, para reconhecer quem fala mesmo se o número não vier junto
       (async () => { for (const n of conhecidos()) await jidDe(sock, n); })().catch(() => {});
     }
     if (connection === 'close') {
       clearInterval(notifyTimer);
+      { const pn = require('./painel'); pn.deps.avisar = null; pn.deps.perguntar = null; } // a Sexta vê "WhatsApp desconectado"
+
       estado.quedas++;
       estado.conectadoDesde = null;
       const code = lastDisconnect?.error?.output?.statusCode;
@@ -251,6 +254,7 @@ async function onMessage(sock, msg) {
   const reply = (content) => sock.sendMessage(jid, content, { quoted: msg });
 
   if (await tratarRecado(sock, msg, text, isGroup, reply)) return;
+  if (await tratarPergunta(msg, text, isGroup, reply)) return;
   if (await tratarDespertador(sock, msg, text, isGroup, reply)) return;
   if (await tratarAlertasAuto(msg, text, reply)) return;
 
@@ -477,6 +481,7 @@ async function onConversation(sock, msg, m, text, isGroup) {
   // Só o nome do bot ("Visão"), "menu" ou "oi": abre o menu em enquete
   if (!question || /^(menu|opcoes|opções|inicio|início|oi|ola|olá)[!.?]*$/i.test(question)) return abrirMenu(sock, msg, isGroup);
   if (await tratarRecado(sock, msg, question, isGroup, reply)) return;
+  if (await tratarPergunta(msg, question, isGroup, reply)) return;
   if (await tratarDespertador(sock, msg, question, isGroup, reply)) return;
   const daCasa = await pedidoDeCasa(msg, question, isGroup);
   if (daCasa && atrasado(msg)) return reply({ text: ATRASADO });
@@ -530,6 +535,7 @@ async function onAudio(sock, msg, m, isGroup) {
   };
 
   if (await tratarRecado(sock, msg, question, isGroup, reply)) return;
+  if (await tratarPergunta(msg, question, isGroup, reply)) return;
   if (await tratarDespertador(sock, msg, question, isGroup, reply)) return;
   const daCasa = await pedidoDeCasa(msg, question, isGroup);
   if (daCasa && atrasado(msg)) return reply({ text: ATRASADO });
@@ -561,6 +567,52 @@ function iniciarAlertas(sock) {
     for (const n of acesso.numeros) await sock.sendMessage(await jidDe(sock, n), msg).catch((e) => console.error('Alerta falhou:', e.message));
   });
 }
+// ---------- Sexta-feira: avisos e perguntas sim/não que vêm do painel do PC ----------
+const perguntas = require('./perguntas');
+/** "donos" = todos de CASA_NUMEROS; um nome de PESSOAS_NOMES ("Rafaela") = só aquela pessoa. */
+function numerosPara(para) {
+  const p = String(para || 'donos').trim().toLowerCase();
+  if (!p || p === 'donos' || p === 'todos') return acesso.numeros;
+  const achou = donosComNome().filter((d) => d.nome.toLowerCase() === p);
+  return achou.length ? achou.map((d) => d.numero) : acesso.numeros;
+}
+function ligarSexta(sock) {
+  const painel = require('./painel');
+  painel.deps.avisar = async (texto, para) => {
+    let n = 0;
+    for (const num of numerosPara(para)) await sock.sendMessage(await jidDe(sock, num), { text: texto }).then(() => n++).catch((e) => console.error('Aviso da Sexta falhou:', e.message));
+    return n;
+  };
+  painel.deps.perguntar = async ({ id, texto, para, validadeMin }) => {
+    const nums = numerosPara(para);
+    perguntas.registrar({ id, texto, numeros: nums, validadeMin });
+    let n = 0;
+    for (const num of nums) await sock.sendMessage(await jidDe(sock, num), { text: `${texto}\n\n_Responda *sim* ou *não*._` }).then(() => n++).catch((e) => console.error('Pergunta da Sexta falhou:', e.message));
+    return n;
+  };
+}
+/** "sim"/"não" para uma pergunta da Sexta. A Sexta faz o combinado e diz o que responder. */
+async function tratarPergunta(msg, texto, isGroup, reply) {
+  if (isGroup || !acesso.podeCasa(msg)) return false;
+  const eu = donoDe(msg);
+  if (!perguntas.temAberta(eu)) return false;
+  const r = perguntas.responder(eu, texto);
+  if (!r) return false;
+  const base = String(process.env.SEXTA_URL || 'http://127.0.0.1:8000').replace(/\/+$/, '');
+  try {
+    const res = await fetch(`${base}/api/resposta`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Sexta-Token': String(process.env.SEXTA_TOKEN || '') },
+      body: JSON.stringify({ id: r.id, resposta: r.resposta, pessoa: nomeDe(msg) || msg.pushName || '' }),
+      signal: AbortSignal.timeout(20000),
+    });
+    const j = await res.json().catch(() => ({}));
+    await reply({ text: j.texto || (res.ok ? (r.resposta ? '👍 Combinado.' : '👌 Tudo bem, não faço.') : '😕 A Sexta não conseguiu agora. Tenta pelo painel.') });
+  } catch {
+    await reply({ text: '😕 A Sexta (painel do PC) não respondeu. Ela está ligada?' });
+  }
+  return true;
+}
+
 /** !alertaclima / !alertacripto: só os donos (CASA_NUMEROS). */
 async function tratarAlertasAuto(msg, texto, reply) {
   const pc = climaAlertas.entender(texto);
