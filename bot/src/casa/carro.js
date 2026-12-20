@@ -318,4 +318,7 @@ const esperando = (pessoa) => { const p = pendentes.get(pessoa); return Boolean(
 const odometroMilhas = () => obterCarro().then((c) => c.odometer()).then((o) => (o?.value != null ? Number(o.value) : null));
 const estadoGuardado = () => noCarro(async (carro) => (await ler(carro, '/ac/v2/rcs/rvs/vehicleStatus', { refresh: 'false' }, 25000))?.vehicleStatus || {});
 
-module.exports = { mandar, configurado, esperando, temperatura, formatarStatus, estadoGuardado, odometroMilhas, sim, NOMES, _trocarBiblioteca: (fn) => { criar = fn; carroCache = null; }, _trocarEnvio: (fn) => { enviar = fn; } };
+/** Sessão do Bluelink (para ver quando o acesso vence), se o bot já entrou. Não faz login. */
+const sessao = async () => { if (!carroCache) return null; try { return (await carroCache).controller?.session || null; } catch { return null; } };
+
+module.exports = { sessao, mandar, configurado, esperando, temperatura, formatarStatus, estadoGuardado, odometroMilhas, sim, NOMES, _trocarBiblioteca: (fn) => { criar = fn; carroCache = null; }, _trocarEnvio: (fn) => { enviar = fn; } };

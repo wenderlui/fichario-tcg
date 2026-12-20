@@ -3,6 +3,9 @@ const { searchCards, cardCaption, usd } = require('./cards');
 const { searchLorcana, captionLorcana } = require('./lorcana');
 const db = require('./db');
 const { comandoDesconhecido } = require('./seguranca');
+const { separarNota, codigoNota, nomeNota } = require('./graduacao');
+const { precosGraduadas, ORDEM } = require('./precosGraduadas');
+const { linkVendasNota } = require('./lojas');
 
 const INICIO = Date.now();
 
@@ -18,8 +21,9 @@ const PERSONALIZAR = `🎨 *Personalizar é no app*, cada um no seu: cor, fichá
 const AJUDA = `🃏 *Fichário TCG — comandos*
 
 *!carta charizard ex 199* — preço e raridade (Pokémon)
+*!carta charizard ex 199 pristine 10* — valor da carta graduada (PSA, CGC, BGS, SGC, TAG, ACE)
 *!lorcana elsa 207* — carta de Disney Lorcana (ou *!lor 1-207*)
-📷 Foto da carta com legenda *!carta* — identifica pela foto (Pokémon ou Lorcana)
+📷 Foto da carta com legenda *!carta* — identifica pela foto (Pokémon ou Lorcana) e lê a nota se ela for graduada
 ↩️ Ou responda uma foto com *!carta*
 🎤 *Mande um áudio* (no privado, ou respondendo uma mensagem do bot no grupo) que eu entendo e respondo também por áudio
 
@@ -34,13 +38,29 @@ const AJUDA = `🃏 *Fichário TCG — comandos*
 💬 *Ou só converse comigo:* comece com "bot" ou me marque com @. Ex.: _bot, quanto vale um charizard ex 199?_ ou _bot, alguém tem pikachu pra trocar?_
 No privado, é só mandar a mensagem ou a foto.`;
 
-async function sendCardResults(cards, reply, intro = '') {
+/** Bloco das cartas graduadas: a nota pedida em destaque e as outras numa linha. Sem preço real, diz isso e dá o link das vendas. */
+async function textoGraduada(c, nota) {
+  const precos = (await precosGraduadas(c)) || {};
+  const linhas = [];
+  if (nota) {
+    const p = precos[nota];
+    linhas.push(p
+      ? `🏅 *${nomeNota(nota)}: ${usd(p.usd)}* (${p.vendas} venda${p.vendas === 1 ? '' : 's'})`
+      : `🏅 *${nomeNota(nota)}*: ainda sem preço aqui. Vendas no eBay: ${linkVendasNota(c, nomeNota(nota))}`);
+  }
+  const outras = ORDEM.filter((n) => n !== nota && precos[n]).slice(0, 8);
+  if (outras.length) linhas.push(`🏅 ${nota ? 'Outras notas' : 'Graduada'}: ${outras.map((n) => `${nomeNota(n)} *${usd(precos[n].usd)}*`).join(' · ')}`);
+  if (Object.keys(precos).length) linhas.push('_Graduadas: vendas do eBay e Fanatics, via PokemonPriceTracker_');
+  return linhas.join('\n');
+}
+
+async function sendCardResults(cards, reply, intro = '', nota = null) {
   if (!cards.length) {
     return reply({ text: `${intro}Não achei essa carta 😕\nTente o nome em inglês e o número, ex: *!carta pikachu 25*` });
   }
   const [best, ...others] = cards;
   const lorcana = best.jogo === 'lorcana';
-  let caption = intro + (lorcana ? captionLorcana(best) : cardCaption(best));
+  let caption = intro + (lorcana ? captionLorcana(best) : cardCaption(best, { graduada: await textoGraduada(best, nota) }));
   if (others.length) {
     caption +=
       '\n\n_Outras versões:_\n' +
@@ -74,7 +94,7 @@ async function handleCommand(text, reply) {
     case 'preço': {
       if (!arg) return reply({ text: 'Manda o nome da carta, ex: *!carta charizard ex 199*\nOu uma foto com a legenda *!carta*' });
       const cards = await searchCards(arg);
-      return sendCardResults(cards, reply);
+      return sendCardResults(cards, reply, '', separarNota(arg).nota);
     }
 
     case 'lorcana':
@@ -169,6 +189,12 @@ async function statusText() {
   ].join('\n');
 }
 
+/** Nota lida na etiqueta da foto → código ("cgc10pristine"), ou null se a carta não é graduada. */
+function codigoDaFoto(id) {
+  if (!id.grade_company || !id.grade || ['nenhuma', 'outra'].includes(id.grade_company)) return null;
+  return codigoNota({ empresa: id.grade_company, nota: id.grade, rotulo: id.grade_label });
+}
+
 async function handlePhoto(buffer, mimetype, reply) {
   if (!require('./claude').hasClaude) {
     return reply({ text: '📷 Identificar pela foto precisa do Claude, que ainda não está ligado neste bot.\nMande o nome e o número da carta: *!carta charizard ex 199*' });
@@ -178,9 +204,11 @@ async function handlePhoto(buffer, mimetype, reply) {
   if (!id.found || !id.name) {
     return reply({ text: 'Não consegui ler a carta 😕 Tenta uma foto mais de perto, reta e com boa luz.' });
   }
+  const nota = codigoDaFoto(id);
+  const graduada = nota ? ` · 🏅 *${nomeNota(nota)}*` : id.grade_company === 'outra' ? ` · graduada${id.grade ? `, nota ${id.grade}` : ''} (não reconheci a empresa)` : '';
   if (id.game === 'lorcana') {
     const nome = [id.name, id.version].filter(Boolean).join(' - ');
-    const intro = `📷 Identifiquei (Lorcana): _${nome}${id.number ? ` #${id.number}` : ''}_\n\n`;
+    const intro = `📷 Identifiquei (Lorcana): _${nome}${id.number ? ` #${id.number}` : ''}_${graduada}\n\n`;
     // Primeiro pelo nome + número; se não achar, pelo nome + versão.
     let cards = id.number ? await searchLorcana(`${id.name} ${id.number}`) : [];
     if (!cards.length) cards = await searchLorcana([id.name, id.version].filter(Boolean).join(' '));
@@ -189,8 +217,11 @@ async function handlePhoto(buffer, mimetype, reply) {
   }
   const query = id.number ? `${id.name} ${id.number}` : id.name;
   const cards = await searchCards(query, { total: id.set_total });
-  const intro = `📷 Identifiquei: _${id.name}${id.number ? ` #${id.number}${id.set_total ? `/${id.set_total}` : ''}` : ''}_\n\n`;
-  return sendCardResults(cards, reply, intro);
+  const semZeros = (s) => String(s).replace(/^0+(?=\d)/, '').toLowerCase();
+  const aviso = !id.number ? '⚠️ Não consegui ler o número: confira se é esta versão.'
+    : cards.length && semZeros(cards[0].number) !== semZeros(id.number) ? `⚠️ Não achei a nº ${id.number} na base em inglês. A mais parecida é esta, então o preço pode ser outro.` : '';
+  const intro = `📷 Identifiquei: _${id.name}${id.number ? ` #${id.number}${id.set_total ? `/${id.set_total}` : ''}` : ''}_${graduada}\n${aviso ? `${aviso}\n` : ''}\n`;
+  return sendCardResults(cards, reply, intro, nota);
 }
 
-module.exports = { handleCommand, handlePhoto, PERSONALIZAR, APP_URL };
+module.exports = { codigoDaFoto, textoGraduada, handleCommand, handlePhoto, PERSONALIZAR, APP_URL };

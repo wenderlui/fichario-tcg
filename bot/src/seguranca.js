@@ -7,7 +7,9 @@ class ServicoFora extends Error {
     // "fetch failed" sozinho não diz nada: junta o motivo de verdade (ENOTFOUND = DNS, ECONNRESET,
     // UND_ERR_CONNECT_TIMEOUT, certificado bloqueado por antivírus...), que aparece no console do bot.
     const fundo = causa && causa.cause ? causa.cause.code || causa.cause.message : null;
-    super(`${servico} não respondeu${causa ? `: ${causa.message || causa}` : ''}${fundo ? ` (${fundo})` : ''}`);
+    // Às vezes o "motivo" é uma página de erro inteira em HTML: corta, para não encher a janela do bot.
+    const curto = causa ? String(causa.message || causa).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200) : '';
+    super(`${servico} não respondeu${curto ? `: ${curto}` : ''}${fundo ? ` (${fundo})` : ''}`);
     this.servico = servico;
     this.motivo = fundo || null;
   }
@@ -110,7 +112,20 @@ function mensagemAntiga(timestampSegundos, maxMinutos = 10, agora = Date.now()) 
 const MAX_TEXTO = 1000;
 const limitarTexto = (t) => (t.length > MAX_TEXTO ? t.slice(0, MAX_TEXTO) : t);
 
+/** Texto escrito por gente de fora que o bot vai repetir no grupo: sem links, sem formatação e curto. */
+function textoDeFora(t, max = 200) {
+  const s = String(t || '')
+    .replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2060-\u2069]+/g, ' ')
+    .replace(/(?:[a-z][a-z0-9+.-]*:\/\/|www\.)\S+/gi, '[link]')
+    .replace(/\b(?:[a-z0-9-]+\.)+[a-z]{2,}(?:[/:?#]\S*)?/gi, '[link]')
+    .replace(/[*_~`]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return s.length > max ? `${s.slice(0, max)}…` : s;
+}
+
 module.exports = {
+  textoDeFora,
   ServicoFora, Demorou, comTempoLimite, mensagemDeErro, COMANDOS, sugerir, comandoDesconhecido,
   criarLimitador, criarMemoriaDeIds, mensagemAntiga, limitarTexto, MAX_TEXTO,
 };

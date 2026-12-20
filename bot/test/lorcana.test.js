@@ -22,7 +22,7 @@ test('nome + número filtra pelo número; coleção mais nova primeiro', async (
     return Response.json({ results: [carta(1, 42, 'Snow Queen'), carta(1, 207, 'Spirit of Winter'), carta(9, 207, 'Outra')] });
   };
   const cards = await lorcana.searchLorcana('elsa 207');
-  assert.match(urls[0], /\/cards\/search\?q=elsa$/);
+  assert.match(urls[0], /\/cards\/search\?q=elsa&unique=prints$/);
   assert.deepStrictEqual(cards.map((c) => c.id), ['9-207', '1-207']);
   const c = cards[1];
   assert.strictEqual(c.name, 'Elsa - Spirit of Winter');

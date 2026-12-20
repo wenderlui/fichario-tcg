@@ -109,7 +109,8 @@ async function searchLorcana(q, { limit = 6, colecao = null, numero = null } = {
   if (parsed.nome.length < 2) return [];
 
   // Sem aspas a Lorcast procura as palavras no nome e na versão ("elsa spirit of winter" funciona).
-  const res = await getJson(`${BASE}/cards/search?q=${encodeURIComponent(parsed.nome)}`);
+  // Com número, pede todas as impressões: sem isso a Lorcast manda só uma parte e "elsa 207" virava outra Elsa.
+  const res = await getJson(`${BASE}/cards/search?q=${encodeURIComponent(parsed.nome)}${num ? '&unique=prints' : ''}`);
   let lista = (res && Array.isArray(res.results) ? res.results : []).map(converter);
   if (num) {
     const exatos = lista.filter((c) => semZero(c.number) === semZero(num));
