@@ -17,6 +17,7 @@ const COMANDOS = {
   casa: 'casa',
   bomdia: 'bomdia', alertas: 'bomdia', tempo: 'bomdia', dolar: 'bomdia',
   noite: 'noite', resumo: 'noite', noticias: 'noite',
+  painel: 'painel', sexta: 'painel', ipad: 'painel',
 };
 
 const AJUDA = `🏠 *Comandos da casa* (só para os donos)
@@ -28,6 +29,7 @@ const AJUDA = `🏠 *Comandos da casa* (só para os donos)
 🚗 *!carro* — status completo · *!carro atualizar* · *!carro ligar 20 graus* · *!carro desligar* · *!carro travar* · *!carro destravar* · *!carro buzina* · *!carro piscar* · *!carro onde* (ligar e destravar pedem confirmação: responda *sim*). Os donos também podem escrever normal, sem "!": "ligar o carro", "status do carro", "apaga a luz da sala"
 ⏰ *!bomdia* — tempo e dólar agora. Sozinho, o bot manda: bom dia às 6h, fotos das câmeras às 8h, 11h, 14h, 17h e 20h, aviso se o carro ficar aberto, com pouco combustível ou pneu baixo, lembrete de revisão e resumo da noite às 22h com notícias
 🌙 *!noite* — resumo da noite agora · *!carro revisão* · *revisão feita*
+📺 *!painel comprar leite* — aparece na hora no iPad (painel Sexta-feira). Foto com a legenda *!painel* também vai. Ou escreva: _manda pro painel: dentista quinta 15h_
 
 🎤 Também vale falar normal ou mandar áudio: _apaga a luz da sala_, _liga a tv_, _trava o pc_, _foto da câmera da garagem_, _liga o carro_.`;
 
@@ -44,6 +46,9 @@ const ACAO_CARRO = /\b(tranca|trancar|tranque|destranca|destrancar|fecha|fechar|
 
 /** Frase normal → comando de casa, sem gastar o Claude. Ex.: "apaga a luz da sala" → "!luz apaga a luz da sala". */
 function entenderCasa(texto, pessoa) {
+  // "manda pro painel: comprar leite" (mantém o texto original, com acento e maiúscula)
+  const recado = require('../painel').pedidoDePainel(texto);
+  if (recado) return `!painel ${recado}`;
   const t = semAcento(texto).replace(/[?!.,;:]+/g, ' ').replace(/\s+/g, ' ').trim();
   if (!t) return null;
   // "sim" / "não" logo depois de "!carro ligar" ou "!carro destravar"
@@ -120,15 +125,16 @@ async function estado() {
     `• PC: ${pc.WINDOWS ? '✅' : '⚪ só no Windows'}`,
     `• Câmeras Blink: ${ok(blink.configurado())}`,
     `• Carro (Bluelink): ${ok(carro.configurado())}`,
+    `• Painel Sexta-feira: ${ok(Boolean(process.env.SEXTA_TOKEN))}`,
     '',
     AJUDA,
   ].join('\n');
 }
 
 /** Roda um comando de casa e responde. Erros conhecidos viram mensagem simples. */
-async function rodar(texto, reply, { pessoa } = {}) {
+async function rodar(texto, reply, { pessoa, nome, imagem } = {}) {
   const qual = qualComando(texto);
-  const arg = String(texto).replace(/^!\s*\S+\s*/, '').slice(0, 120);
+  const arg = String(texto).replace(/^!\s*\S+\s*/, '').slice(0, qual === 'painel' ? 2000 : 120);
   try {
     let r;
     if (qual === 'luz') r = await hue.mandar(arg);
@@ -138,6 +144,7 @@ async function rodar(texto, reply, { pessoa } = {}) {
     else if (qual === 'carro') r = await carro.mandar(arg, { pessoa, reply });
     else if (qual === 'bomdia') r = await require('../alertas').bomDia();
     else if (qual === 'noite') r = await require('../alertas').resumoNoite();
+    else if (qual === 'painel') r = await require('../painel').enviarRecado({ texto: arg, de: nome || '', imagem });
     else r = await estado();
     for (const parte of Array.isArray(r) ? r : [r]) await reply(typeof parte === 'string' ? { text: parte } : parte);
     return;

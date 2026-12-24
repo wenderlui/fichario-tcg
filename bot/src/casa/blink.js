@@ -236,6 +236,14 @@ async function fotoDe(cam) {
   return { image: img, caption: `📷 ${cam.name} agora` };
 }
 
+/** Última foto que a câmera já tem na Blink (não acorda a câmera). Para o painel. */
+async function fotoGuardada(cam) {
+  const c = await conta();
+  const caminho = caminhoFoto(cam, c.contaId);
+  if (!caminho) return null;
+  return api(caminho.startsWith('http') ? caminho.replace(c.host, '') : caminho, { bruto: true });
+}
+
 /** Foto de uma ou de várias câmeras (sem nome = todas). */
 async function foto(nome) {
   const { cams } = await inicio();
@@ -325,4 +333,4 @@ const configurado = () => Boolean(config.ler().blink?.refresh);
 /** Nomes das câmeras (para o menu). */
 const nomesCameras = async () => (await inicio()).cams.map((c) => c.name);
 
-module.exports = { entrar, mandar, configurado, nomesCameras, acharCamera, acharCameras, apelidos, caminhoFoto, videosDoPenDrive, baixarVideo };
+module.exports = { entrar, mandar, configurado, inicio, fotoDe, fotoGuardada, armar, nomesCameras, acharCamera, acharCameras, apelidos, caminhoFoto, videosDoPenDrive, baixarVideo };
