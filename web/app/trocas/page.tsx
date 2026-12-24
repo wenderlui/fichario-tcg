@@ -7,15 +7,15 @@ import { formatUsd } from '@/lib/tcgdex';
 import type { Profile, TradeCard, TradeRequest } from '@/lib/types';
 
 type Full = TradeRequest & {
-  from: Pick<Profile, 'username' | 'display_name' | 'whatsapp'>;
-  to: Pick<Profile, 'username' | 'display_name' | 'whatsapp'>;
+  from: Pick<Profile, 'id' | 'username' | 'display_name' | 'whatsapp'>;
+  to: Pick<Profile, 'id' | 'username' | 'display_name' | 'whatsapp'>;
   wanted: TradeCard | null;
   offered: TradeCard | null;
 };
 
 const SELECT = `*,
-  from:profiles!trade_requests_from_user_fkey(username, display_name, whatsapp),
-  to:profiles!trade_requests_to_user_fkey(username, display_name, whatsapp),
+  from:profiles!trade_requests_from_user_fkey(id, username, display_name),
+  to:profiles!trade_requests_to_user_fkey(id, username, display_name),
   wanted:trade_cards!trade_requests_wanted_card_id_fkey(*),
   offered:trade_cards!trade_requests_offered_card_id_fkey(*)`;
 
@@ -25,8 +25,14 @@ export default function Trocas() {
   const [list, setList] = useState<Full[] | null>(null);
 
   async function load() {
-    const { data } = await supabase.from('trade_requests').select(SELECT).order('created_at', { ascending: false });
-    setList((data as any) ?? []);
+    // O WhatsApp só vem para quem tem troca aceita (função contatos_das_trocas no banco).
+    const [{ data }, { data: contatos }] = await Promise.all([
+      supabase.from('trade_requests').select(SELECT).order('created_at', { ascending: false }),
+      supabase.rpc('contatos_das_trocas'),
+    ]);
+    const wa = new Map<string, string>(((contatos ?? []) as { user_id: string; whatsapp: string }[]).map((c) => [c.user_id, c.whatsapp]));
+    const comNumero = (p: any) => (p ? { ...p, whatsapp: wa.get(p.id) ?? null } : p);
+    setList(((data as any[]) ?? []).map((r) => ({ ...r, from: comNumero(r.from), to: comNumero(r.to) })));
   }
 
   useEffect(() => {
