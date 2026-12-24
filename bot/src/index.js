@@ -22,6 +22,8 @@ const casa = require('./casa');
 const menu = require('./menu'); // menu em enquete do WhatsApp
 const acesso = casa.criarAcesso(); // quem pode mandar na casa: CASA_NUMEROS no .env
 const { nomeDe } = require('./casa/acesso'); // nome de quem fala: PESSOAS_NOMES no .env
+const diagnostico = require('./diagnostico'); // !diagnostico: só DIAGNOSTICO_NUMEROS, no privado
+const estado = { versao: null, conectadoDesde: null, quedas: 0 }; // para o !diagnostico
 
 const TEMPO_LIMITE_MS = 60000; // nenhuma resposta passa de 1 minuto
 const TEMPO_LIMITE_AUDIO_MS = 100000; // áudio: ouvir + responder + falar
@@ -40,6 +42,26 @@ const NOTIFY_GROUP_ID = (process.env.NOTIFY_GROUP_ID || '').trim();
 const { APP_URL } = require('./commands');
 const AUTH_DIR = process.env.AUTH_DIR || path.join(__dirname, '..', 'auth');
 const CONVERSA_PRIVADO = process.env.CONVERSA_PRIVADO !== '0'; // conversa no privado com o bot
+
+// Mensagens que o bot mandou (as últimas 500). Quando o celular de alguém não consegue abrir uma mensagem
+// ("Aguardando mensagem…"), ele pede de novo; sem isto o bot não tinha o que reenviar e a mensagem ficava presa.
+const enviadas = new Map();
+function guardarEnviada(msg) {
+  if (!msg?.key?.id || !msg.message) return;
+  enviadas.set(msg.key.id, msg.message);
+  if (enviadas.size > 500) enviadas.delete(enviadas.keys().next().value);
+}
+/** Cache simples no formato que o Baileys pede (contador de tentativas de reenvio). */
+function cacheSimples(max = 1000) {
+  const m = new Map();
+  return {
+    get: (k) => m.get(k),
+    set: (k, v) => { m.set(k, v); if (m.size > max) m.delete(m.keys().next().value); },
+    del: (k) => { m.delete(k); },
+    flushAll: () => m.clear(),
+  };
+}
+const tentativas = cacheSimples();
 
 let notifyTimer = null;
 const avisados = new Set(); // avisos já mandados nesta execução (evita aviso repetido)
@@ -82,6 +104,7 @@ async function versaoDoWhatsApp() {
 async function start() {
   const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
   const version = await versaoDoWhatsApp();
+  estado.versao = version;
 
   const sock = makeWASocket({
     auth: state,
@@ -96,7 +119,17 @@ async function start() {
     defaultQueryTimeoutMs: undefined,
     // Não aparece "online" o tempo todo, para o celular do bot continuar recebendo notificações.
     markOnlineOnConnect: false,
+    // Reenvio quando o celular não conseguiu abrir a mensagem do bot ("Aguardando mensagem")
+    getMessage: async (key) => enviadas.get(key.id),
+    msgRetryCounterCache: tentativas,
   });
+  // Guarda tudo o que o bot manda, para poder reenviar se pedirem
+  const enviar = sock.sendMessage.bind(sock);
+  sock.sendMessage = async (...args) => {
+    const r = await enviar(...args);
+    guardarEnviada(r);
+    return r;
+  };
   sock.ev.on('creds.update', saveCreds);
 
   // Conectar por código (útil em servidor, sem tela para o QR)
@@ -114,13 +147,17 @@ async function start() {
     }
     if (connection === 'open') {
       reconexoes = 0;
+      estado.conectadoDesde = Date.now();
       console.log('✅ Bot conectado ao WhatsApp');
       startNotifier(sock);
       iniciarVigia(sock);
       iniciarAlertas(sock);
+      iniciarDiagnostico(sock);
     }
     if (connection === 'close') {
       clearInterval(notifyTimer);
+      estado.quedas++;
+      estado.conectadoDesde = null;
       const code = lastDisconnect?.error?.output?.statusCode;
       if (code === DisconnectReason.loggedOut) {
         // A sessão salva não vale mais: guarda a pasta antiga e sai. O iniciar-bot.bat liga de novo e mostra um QR novo.
@@ -140,6 +177,7 @@ async function start() {
   });
 
   sock.ev.on('messages.upsert', async ({ messages, type }) => {
+    for (const m of messages) if (m.key?.fromMe) guardarEnviada(m);
     if (type !== 'notify') return;
     for (const msg of messages) {
       try {
@@ -181,6 +219,11 @@ async function onMessage(sock, msg) {
   }
   if (cmd.toLowerCase() === 'meuid') return sock.sendMessage(jid, { text: casa.meuId(msg) }, { quoted: msg });
   if (/^(menu|opcoes|opções|inicio|início)$/i.test(cmd)) return abrirMenu(sock, msg, isGroup);
+  if (/^(diagnostico|diagnóstico|diag)$/i.test(cmd) && diagnostico.podeDiagnostico(msg)) {
+    await sock.sendMessage(jid, { text: '🩺 Testando os serviços, leva até 30 s…' }, { quoted: msg });
+    const ctx = { sock, ...estado, numerosAlerta: acesso.numeros.length };
+    return sock.sendMessage(jid, { text: await diagnostico.diagnosticar(ctx, text.slice(1).split(/\s+/).slice(1).join(' ')) }, { quoted: msg });
+  }
 
   const reply = (content) => sock.sendMessage(jid, content, { quoted: msg });
 
@@ -359,6 +402,16 @@ function iniciarAlertas(sock) {
     const msg = typeof conteudo === 'string' ? { text: conteudo } : conteudo;
     for (const n of acesso.numeros) await sock.sendMessage(await jidDe(sock, n), msg).catch((e) => console.error('Alerta falhou:', e.message));
   });
+}
+// Diagnóstico da manhã e aviso de login (Blink/Bluelink): só para DIAGNOSTICO_NUMEROS
+let diagTimer = null;
+function iniciarDiagnostico(sock) {
+  clearInterval(diagTimer);
+  const numeros = String(process.env.DIAGNOSTICO_NUMEROS || '').split(/[,;\s]+/).map((n) => n.replace(/\D/g, '')).filter((n) => n.length >= 10);
+  if (!numeros.length) return;
+  diagTimer = diagnostico.iniciar(async (texto) => {
+    for (const n of numeros) await sock.sendMessage(await jidDe(sock, n), { text: texto }).catch((e) => console.error('Aviso do diagnóstico falhou:', e.message));
+  }, () => ({ sock, ...estado, numerosAlerta: acesso.numeros.length }));
 }
 // O WhatsApp diz o id certo do número (no Brasil, às vezes com ou sem o 9 da frente)
 const jids = new Map();
