@@ -95,4 +95,11 @@ function linksTexto(c, opts = {}) {
   return out.join('\n');
 }
 
-module.exports = { storeLinks, linksTexto };
+/** Vendas concluídas no eBay desta carta nesta nota ("Charizard ex 199/165 CGC Pristine 10"). */
+function linkVendasNota(c, nomeDaNota) {
+  const numero = c.setTotal && /^\d+$/.test(c.number) ? `${c.number}/${c.setTotal}` : c.number;
+  const busca = [c.name, numero, nomeDaNota].filter(Boolean).join(' ');
+  return `https://www.ebay.com/sch/i.html?LH_Sold=1&LH_Complete=1&_nkw=${encodeURIComponent(busca).replace(/%20/g, '+')}`;
+}
+
+module.exports = { linkVendasNota, storeLinks, linksTexto };

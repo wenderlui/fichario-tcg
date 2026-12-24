@@ -9,7 +9,8 @@ Lê o mesmo banco (veja [`../supabase`](../supabase)) com a chave `service_role`
 |---|---|
 | `!carta charizard ex 199` | Preço (com a fonte e a data), raridade, foto e links de compra: TCGplayer, Cardmarket, Liga Pokémon e Mercado Livre |
 | `!lorcana elsa 207` (ou `!lor 1-207`) | Carta de Disney Lorcana (Lorcast): preço Normal e Foil no TCGplayer, raridade, tinta, foto e links (TCGplayer, Cardmarket, Mercado Livre) |
-| Foto com legenda `!carta` | Identifica a carta pela foto (Claude), Pokémon ou Lorcana, e mostra o preço |
+| `!carta charizard ex 199 pristine 10` | Valor da carta graduada (PSA, CGC, BGS, SGC, TAG, ACE). O preço real precisa da chave grátis `PRECO_GRADUADAS_KEY` (pokemonpricetracker.com); sem ela vai o link das vendas no eBay |
+| Foto com legenda `!carta` | Identifica a carta pela foto (Claude), Pokémon ou Lorcana, lê a nota se ela for graduada, e mostra o preço |
 | 🎤 Mensagem de voz | No privado, ou respondendo uma mensagem do bot no grupo: o bot transcreve, responde por escrito e também em áudio |
 | Responder uma foto com `!carta` | Mesma coisa, para fotos já enviadas |
 | `!troca wender` | Lista as cartas de troca de alguém |
@@ -33,6 +34,9 @@ Comando errado não fica sem resposta: o bot avisa e sugere o mais parecido (ex.
 - **Aviso de troca:** nunca sai duas vezes, mesmo se o banco falhar na hora de marcar.
 - **Conexão caiu:** reconecta sozinho, esperando cada vez mais entre as tentativas. Se o WhatsApp desconectar o aparelho, o bot guarda a sessão antiga e mostra um QR novo.
 - **Erro inesperado:** o bot sai e o `iniciar-bot.bat` liga de novo em 10 segundos.
+- **Pedido da casa atrasado** (mais de 3 min, por exemplo "destravar" mandado com a internet caída): o bot avisa e não faz.
+- **Fotos e áudios de quem não é dono:** até 30 por hora por pessoa e 200 por dia no total (`MIDIA_LIMITE_HORA`, `MIDIA_LIMITE_DIA`), e arquivos de até 8 MB.
+- **Links escritos por gente de fora:** saem dos avisos de troca no grupo, e o bot não abre link nenhum para montar prévia.
 - **Claude sem crédito ou fora do ar:** a conversa volta para o modo grátis.
 
 Os comandos também aparecem no app, na tela "Bot do WhatsApp" (`app/src/app/bot.tsx`). Mudou um comando aqui? Mude lá também.
@@ -72,10 +76,12 @@ Comandos que mexem na casa. **Só os números de `CASA_NUMEROS`** (no `.env`) co
 | `!luz` · `!luz sala liga` · `!luz quarto 30%` · `!luz tv azul` · `!luz desliga tudo` | Philips Hue (cômodos e lâmpadas com os nomes do app Hue) e Govee |
 | `!tv liga` · `!tv desliga` · `!tv volume +5` · `!tv mudo` · `!tv canal 5` · `!tv netflix` · `!tv pausa` | TV Samsung |
 | `!pc` · `!pc travar` · `!pc desligar` · `!pc reiniciar` · `!pc cancelar` · `!pc volume +10` · `!pc tela` | O PC onde o bot roda (Windows). Desligar e reiniciar esperam 1 minuto: dá para cancelar |
-| `!cam` · `!cam foto garagem` · `!cam armar` · `!cam desarmar` | Câmeras Blink. Entende apelidos em português para os nomes em inglês (sala = Living Room, garagem = Garage…; outros em `CAMERA_APELIDOS` no .env). Os donos podem escrever ou falar normal: "foto da sala", "câmeras" (foto de todas), "janelas" (todas as câmeras de janela) |
+| `!cam` · `!cam foto garagem` · `!cam armar` · `!cam desarmar` | Câmeras Blink. Entende apelidos em português para os nomes em inglês (sala = Living Room, garagem = Garage…; outros em `CAMERA_APELIDOS` no .env). Os donos podem escrever ou falar normal: "foto da sala", "câmeras" (foto de todas), "janelas" (todas as câmeras de janela). Fotos antigas: "foto da sala de ontem às 14h", "fotos de 10/12". O bot guarda as fotos automáticas por 15 dias (`CAMERA_FOTOS_DIAS`) e depois apaga sozinho |
 | `!carro` · `!carro atualizar` · `!carro ligar 20 graus` · `!carro desligar` · `!carro travar` · `!carro destravar` · `!carro buzina` · `!carro piscar` · `!carro onde` | Hyundai com Bluelink dos EUA. `!carro` mostra o status completo (motor, travas, ar, portas, janelas, combustível, autonomia, hodômetro, bateria 12 V, pneus) do último envio do carro; `!carro atualizar` pede ao carro agora (gasta um pouco a bateria e a Hyundai limita quantas vezes por dia). `!carro onde` manda a localização do WhatsApp. O Bluelink não informa a temperatura de dentro do carro, só a do ar ligado. **Ligar e destravar pedem confirmação**: o bot pergunta e só faz se a mesma pessoa responder `sim` em até 1 minuto. Os donos também podem escrever normal, sem `!`: "ligar o carro", "desligar o carro", "status do carro", "o carro tá ligado?", "tranca o carro" |
 | `!menu` (ou só o nome do bot, ou "oi") | Menu em **enquete** do WhatsApp: toque na opção em vez de digitar. Os donos veem carro, câmeras, luzes, TV, PC, cartas e alertas; os outros, só cartas e trocas. Os comandos por texto e voz continuam valendo |
 | `!bomdia` | Previsão do tempo e dólar na hora. **Alertas automáticos** (só no privado dos donos, sem Claude): bom dia às 6h com tempo e dólar, fotos das câmeras às 8h, 11h, 14h, 17h e 20h, aviso quando o carro fica destravado/aberto, com combustível abaixo de 33% ou pneu baixo, lembrete de revisão (`!carro revisão`, `revisão feita`), resumo da noite às 22h com carro, luzes, TV e notícias (`!noite`), e aviso de quando o bot ficou fora do ar. Horários e limites no `.env` (`ALERTA_*`) |
+| `!diagnostico` | Só no privado e só para os números de `DIAGNOSTICO_NUMEROS`: testa WhatsApp, PC, Claude, voz, bases de cartas, banco, luzes, TV, câmeras, carro, tempo, dólar, notícias e a agenda dos alertas, e responde ✅ funciona, ❌ falhou (com o motivo) ou ⚪ não configurado. Também mostra o gasto estimado do Claude no dia e no mês, o espaço do disco, as fotos guardadas, um teste de voz completo (o bot fala e ele mesmo ouve) e quando cada chave vence. Não gasta crédito do Claude nem acorda o carro. `!diagnostico dolar` (ou `carro`, `casa`, `voz`…) testa só aquilo. Sozinho, ele roda toda manhã às 5h45 e só avisa se algo falhou, e avisa quando a Blink ou o Bluelink pedirem login de novo |
+| `manda pra mãe: já cheguei` (ou `!recado mãe já cheguei`) | Recado para alguém da família da lista `CONTATOS` (`CONTATOS=mae=5511999998888; pai=...`). Só os donos, no privado, por texto ou áudio, e o bot só manda depois do `sim` (até 2 minutos). O que a pessoa responder é encaminhado para quem mandou o último recado; ela não usa os outros comandos no privado. Com o bot desligado, as respostas ficam só no celular do bot |
 | `!meuid` | Mostra o seu id no WhatsApp (se o número não for reconhecido, ponha esse id em `CASA_NUMEROS`) |
 
 Também dá para **falar normal ou mandar áudio**: _apaga a luz da sala_, _liga a tv_, _coloca netflix na tv_, _trava o pc_, _foto da câmera da garagem_. Isso é entendido por palavras-chave, **sem gastar o Claude**.

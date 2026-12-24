@@ -3,7 +3,7 @@ chcp 65001 >nul
 title Bot do Fichario TCG
 cd /d "%~dp0"
 
-where node >/dev/null 2>nul
+where node >nul 2>nul
 if errorlevel 1 (
   echo.
   echo O Node.js nao esta instalado. Baixe a versao LTS em https://nodejs.org e rode este arquivo de novo.
@@ -35,6 +35,10 @@ if not exist "node_modules\.instalado-0.3.2" (
 echo.
 echo Ligando o bot... (para desligar, feche esta janela)
 node src\index.js
+if %errorlevel%==3 (
+  timeout /t 8 /nobreak >nul
+  exit /b 0
+)
 echo.
 echo O bot parou. Ligo de novo em 10 segundos...
 timeout /t 10 /nobreak >nul

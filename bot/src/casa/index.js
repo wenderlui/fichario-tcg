@@ -5,6 +5,7 @@ const tv = require('./tv');
 const pc = require('./pc');
 const blink = require('./blink');
 const carro = require('./carro');
+const fotos = require('./fotos');
 const { semAcento, CasaErro } = require('./util');
 const { criarAcesso, idsDe } = require('./acesso');
 
@@ -17,6 +18,7 @@ const COMANDOS = {
   casa: 'casa',
   bomdia: 'bomdia', alertas: 'bomdia', tempo: 'bomdia', dolar: 'bomdia',
   noite: 'noite', resumo: 'noite', noticias: 'noite',
+  painel: 'painel', sexta: 'painel', ipad: 'painel',
 };
 
 const AJUDA = `🏠 *Comandos da casa* (só para os donos)
@@ -24,10 +26,12 @@ const AJUDA = `🏠 *Comandos da casa* (só para os donos)
 💡 *!luz* — ver as luzes · *!luz sala liga* · *!luz quarto 30%* · *!luz tv azul* (Govee) · *!luz desliga tudo*
 📺 *!tv liga* · *!tv desliga* · *!tv volume +5* · *!tv mudo* · *!tv canal 5* · *!tv netflix* · *!tv pausa*
 🖥️ *!pc* — status · *!pc travar* · *!pc desligar* · *!pc cancelar* · *!pc volume +10* · *!pc tela*
-📷 *!cam* — câmeras · *!cam foto sala* · *!cam armar* · *!cam desarmar*
+📷 *!cam* — câmeras · *!cam foto sala* · *foto da sala de ontem às 14h* (guardo 15 dias) · *!cam armar* · *!cam desarmar*
 🚗 *!carro* — status completo · *!carro atualizar* · *!carro ligar 20 graus* · *!carro desligar* · *!carro travar* · *!carro destravar* · *!carro buzina* · *!carro piscar* · *!carro onde* (ligar e destravar pedem confirmação: responda *sim*). Os donos também podem escrever normal, sem "!": "ligar o carro", "status do carro", "apaga a luz da sala"
 ⏰ *!bomdia* — tempo e dólar agora. Sozinho, o bot manda: bom dia às 6h, fotos das câmeras às 8h, 11h, 14h, 17h e 20h, aviso se o carro ficar aberto, com pouco combustível ou pneu baixo, lembrete de revisão e resumo da noite às 22h com notícias
+💌 *manda pra mãe: já cheguei* — recado para um contato da família (lista CONTATOS no .env; pede *sim* antes)
 🌙 *!noite* — resumo da noite agora · *!carro revisão* · *revisão feita*
+📺 *!painel comprar leite* — aparece na hora no iPad (painel Sexta-feira). Foto com a legenda *!painel* também vai. Ou escreva: _manda pro painel: dentista quinta 15h_
 
 🎤 Também vale falar normal ou mandar áudio: _apaga a luz da sala_, _liga a tv_, _trava o pc_, _foto da câmera da garagem_, _liga o carro_.`;
 
@@ -44,6 +48,9 @@ const ACAO_CARRO = /\b(tranca|trancar|tranque|destranca|destrancar|fecha|fechar|
 
 /** Frase normal → comando de casa, sem gastar o Claude. Ex.: "apaga a luz da sala" → "!luz apaga a luz da sala". */
 function entenderCasa(texto, pessoa) {
+  // "manda pro painel: comprar leite" (mantém o texto original, com acento e maiúscula)
+  const recado = require('../painel').pedidoDePainel(texto);
+  if (recado) return `!painel ${recado}`;
   const t = semAcento(texto).replace(/[?!.,;:]+/g, ' ').replace(/\s+/g, ' ').trim();
   if (!t) return null;
   // "sim" / "não" logo depois de "!carro ligar" ou "!carro destravar"
@@ -60,6 +67,10 @@ function entenderCasa(texto, pessoa) {
     if (!resto || INFO_CARRO.test(resto)) return '!carro status';
     return null;
   }
+  // Resposta ao aviso de carro aberto: só "trava" já basta (travar não pede confirmação)
+  if (/^(sim |pode |ok )?(trava|travar|tranca|trancar|tranque|trave)( ele| tudo| agora| por favor| pfv)*$/.test(t)) return '!carro trava';
+  // Fotos antigas: "fotos de ontem", "imagens de 10/12"
+  if (/\b(fotos?|imagem|imagens)\b/.test(t) && !/\bcartas?\b/.test(t) && fotos.entenderData(t)) return `!cam ${t}`;
   // Câmeras: não precisa de verbo. "câmeras" (todas), "câmeras da janela", "janelas", "foto da sala".
   const lugares = Object.keys(blink.apelidos());
   const ehLugar = (x) => lugares.some((l) => new RegExp(`\\b${l}s?\\b`).test(x));
@@ -83,7 +94,7 @@ const FALA_DE_CASA = /\b(carro|santa fe|hyundai|cameras?|cam|blink|janelas?|sala
 const PROMPT_IA = `Converta o pedido (em português, às vezes transcrito de áudio) num comando do bot da casa. Responda só o comando, ou "" se não for pedido de casa.
 Comandos:
 !carro (status) | !carro atualizar | !carro ligar [N graus] | !carro desligar | !carro travar | !carro destravar | !carro buzina | !carro piscar | !carro onde
-!cam foto <lugares separados por " e ", ou vazio para todas> | !cam armar | !cam desarmar | !cam (lista)
+!cam foto <lugares separados por " e ", ou vazio para todas> [de ontem|de DD/MM] [às Nh] | !cam armar | !cam desarmar | !cam (lista)
 !luz <liga|apaga|N%|cor> <lugar ou tudo> | !tv <liga|desliga|volume +N|mudo|netflix|youtube|pausa> | !pc <travar|desligar|reiniciar|cancelar|volume +N|tela>
 Exemplos: "quero imagens das câmeras do quarto e sala" → "!cam foto quarto e sala"; "como tá o carro" → "!carro"; "deixa a sala mais escura" → "!luz 30% sala"; "qual o preço do charizard" → "".`;
 
@@ -120,24 +131,26 @@ async function estado() {
     `• PC: ${pc.WINDOWS ? '✅' : '⚪ só no Windows'}`,
     `• Câmeras Blink: ${ok(blink.configurado())}`,
     `• Carro (Bluelink): ${ok(carro.configurado())}`,
+    `• Painel Sexta-feira: ${ok(Boolean(process.env.SEXTA_TOKEN))}`,
     '',
     AJUDA,
   ].join('\n');
 }
 
 /** Roda um comando de casa e responde. Erros conhecidos viram mensagem simples. */
-async function rodar(texto, reply, { pessoa } = {}) {
+async function rodar(texto, reply, { pessoa, nome, imagem } = {}) {
   const qual = qualComando(texto);
-  const arg = String(texto).replace(/^!\s*\S+\s*/, '').slice(0, 120);
+  const arg = String(texto).replace(/^!\s*\S+\s*/, '').slice(0, qual === 'painel' ? 2000 : 120);
   try {
     let r;
     if (qual === 'luz') r = await hue.mandar(arg);
     else if (qual === 'tv') r = await tv.mandar(arg);
     else if (qual === 'pc') r = await pc.mandar(arg);
-    else if (qual === 'cam') r = await blink.mandar(arg);
+    else if (qual === 'cam') r = fotos.buscar(arg) || (await blink.mandar(arg));
     else if (qual === 'carro') r = await carro.mandar(arg, { pessoa, reply });
     else if (qual === 'bomdia') r = await require('../alertas').bomDia();
     else if (qual === 'noite') r = await require('../alertas').resumoNoite();
+    else if (qual === 'painel') r = await require('../painel').enviarRecado({ texto: arg, de: nome || '', imagem });
     else r = await estado();
     for (const parte of Array.isArray(r) ? r : [r]) await reply(typeof parte === 'string' ? { text: parte } : parte);
     return;

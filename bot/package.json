@@ -10,7 +10,7 @@
   "scripts": {
     "start": "node src/index.js",
     "teste": "node src/teste.js",
-    "test": "node --test",
+    "test": "node --test test/*.test.js",
     "casa": "node src/casa/configurar.js"
   },
   "dependencies": {
@@ -19,7 +19,6 @@
     "@whiskeysockets/baileys": "^6.7.18",
     "bluelinky": "^10.0.0",
     "dotenv": "^16.4.7",
-    "link-preview-js": "^3.2.0",
     "msedge-tts": "^2.1.1",
     "pino": "^9.5.0",
     "qrcode-terminal": "^0.12.0",

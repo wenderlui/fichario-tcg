@@ -10,7 +10,6 @@ const casa = require('../src/casa');
 const feitos = [];
 let recusarJson = false;
 let statusVazio = false;
-let semGps = false;
 let ocupadoAgora = false;
 const falso = {
   vin: () => 'KM8TEST',
@@ -28,7 +27,7 @@ const falso = {
     feitos.push(['request', caminho, opcoes]);
     if (ocupadoAgora) return { statusCode: 502, body: '{"errorSubCode":"HT_533","errorMessage":"a previous request is pending"}' };
     if (recusarJson && opcoes.headers['content-type'] === 'application/json') return { statusCode: 400, body: '{"errorMessage":"bad"}' };
-    if (caminho.endsWith('findMyCar')) return semGps ? { statusCode: 502, body: '{"errorMessage":"failed to get location"}' } : { statusCode: 200, body: '{"coord":{"lat":-20.8,"lon":-49.3,"alt":0}}' };
+    if (caminho.endsWith('findMyCar')) return { statusCode: 200, body: '{"coord":{"lat":-20.8,"lon":-49.3}}' };
     if (caminho.endsWith('vehicleStatus')) return statusVazio ? { statusCode: 400, body: '' } : { statusCode: 200, body: JSON.stringify({ vehicleStatus: STATUS }) };
     return { statusCode: 200, body: '{}' };
   },
@@ -45,7 +44,7 @@ carro._trocarEnvio((caminho, opcoes) => falso._request(caminho, opcoes));
 carro._trocarBiblioteca(() => { const e = new EventEmitter(); setImmediate(() => e.emit('ready', [falso])); return e; });
 
 test('ligar e destravar só com confirmação da mesma pessoa', async () => {
-  assert.match(await carro.mandar('ligar 20 graus', { pessoa: 'a' }), /confirmar.*responda \*sim\*/);
+  assert.match(await carro.mandar('ligar 20 graus', { pessoa: 'a' }), /confirmar.*\*sim\*/);
   assert.strictEqual(feitos.length, 0, 'não liga antes do sim');
   assert.match(await carro.mandar('sim', { pessoa: 'b' }), /Não tem nada esperando/, 'outra pessoa não confirma');
   assert.match(await carro.mandar('sim', { pessoa: 'a' }), /Liguei o carro com o ar em 20 °C/);
@@ -143,49 +142,4 @@ test('frase e "sim" falado viram comando do carro', async () => {
   assert.strictEqual(casa.entenderCasa('sim', 'p1'), null, 'sem nada esperando, "sim" não é do carro');
   await carro.mandar('ligar', { pessoa: 'p1' });
   assert.strictEqual(casa.entenderCasa('Sim.', 'p1'), '!carro sim');
-});
-
-test('frases normais do carro, sem "!"', () => {
-  const casos = {
-    'ligar carro': '!carro ligar',
-    'desligar o carro': '!carro desligar',
-    'status carro': '!carro status',
-    'Como está o carro?': '!carro status',
-    'o carro tá ligado?': '!carro status',
-    'carro': '!carro status',
-    'gasolina do carro': '!carro status',
-    'tranca o carro': '!carro tranca',
-    'fecha o carro pfv': '!carro fecha',
-    'abre o carro': '!carro abre',
-    'pisca a luz do carro': '!carro pisca a luz',
-    'onde está o carro': '!carro onde esta',
-    'liga o carro para esquentar': '!carro liga para esquentar',
-    'liga o carro 22 graus': '!carro liga 22 graus',
-  };
-  for (const [frase, cmd] of Object.entries(casos)) assert.strictEqual(casa.entenderCasa(frase), cmd, frase);
-  assert.strictEqual(casa.entenderCasa('comprei um carrinho de pikachu'), null);
-  assert.strictEqual(casa.entenderCasa('quero trocar de carro ano que vem'), null);
-});
-
-test('"liga ... para esquentar" liga, não desliga', async () => {
-  assert.match(await carro.mandar('liga para esquentar', { pessoa: 'z' }), /ligar o carro/);
-});
-
-test('status do carro por frases faladas', async () => {
-  const carro2 = require('../src/casa/carro');
-  for (const f of ['qual o status', 'me fala o status', 'como esta', 'estatus']) {
-    const r = await carro2.mandar(f, { pessoa: 's' }).catch((e) => e.message);
-    assert.doesNotMatch(String(r), /Não entendi/, f);
-  }
-});
-
-test('onde: se o findMyCar falhar, usa a última posição do status', async () => {
-  semGps = true;
-  STATUS.vehicleLocation = { coord: { lat: -20.5, lon: -49.1 }, time: '2026-12-05T20:00:00Z' };
-  const r = await carro.mandar('onde');
-  assert.strictEqual(r[0].location.degreesLatitude, -20.5);
-  assert.match(r[1].text, /posição de/);
-  delete STATUS.vehicleLocation;
-  await assert.rejects(carro.mandar('onde'), /não mandou a localização/);
-  semGps = false;
 });

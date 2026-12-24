@@ -7,7 +7,7 @@ const semAcento = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '');
 /** Tira artigos, "pra trocar", pontuação e palavras de enchimento do nome da carta. */
 function limparNome(s) {
   return s
-    .replace(/[?!.,;:]+/g, ' ')
+    .replace(/[?!;:]+|[.,]+(?!\d)/g, ' ') // "cgc 9.5" continua com o ponto
     .replace(/\b(pra|para|p\/)\s+(troca|trocar)\b.*$/i, ' ')
     .replace(/\b(ai|aqui|hoje|agora|por favor|pf|pfv|mano|galera|gente)\b/gi, ' ')
     .replace(/^\s*(o|a|os|as|um|uma|uns|umas|do|da|dos|das|de)\s+/i, '')

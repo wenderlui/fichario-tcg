@@ -7,6 +7,8 @@ const { entender, NAO_ENTENDI } = require('./conversaLivre');
 const { searchCards, usd } = require('./cards');
 const { searchLorcana } = require('./lorcana');
 const { storeLinks } = require('./lojas');
+const { precosGraduadas } = require('./precosGraduadas');
+const { nomeNota, separarNota } = require('./graduacao');
 const db = require('./db');
 
 const APP_URL = (process.env.APP_URL || 'https://wenderlui.github.io/fichario-tcg/app').replace(/\/$/, '');
@@ -18,7 +20,8 @@ const MEMORIA_TROCAS = 8;
 const BOT_NOME = process.env.BOT_NOME || 'Visão';
 const SYSTEM = `Você é o ${BOT_NOME}, o assistente do Fichário TCG (também atende por Jarvis, Sexta-feira, Karen e Edith): calmo, educado e prestativo. Cada mensagem chega como "Nome: texto": chame a pessoa pelo nome quando fizer sentido. Está num grupo de WhatsApp de amigos que colecionam e trocam cartas de Pokémon TCG e de Disney Lorcana.
 Responda em português do Brasil, curto e simpático, como num chat (no máximo uns 6 parágrafos curtos). Use a formatação do WhatsApp: *negrito* e listas com •. Nada de Markdown com # ou **.
-Para preço, raridade e coleção, use buscar_carta: nunca invente preço. Os preços são do TCGplayer (US$) e Cardmarket (€), pela TCGdex.
+Para preço, raridade e coleção, use buscar_carta: nunca invente preço. Os preços são do TCGplayer (US$) e Cardmarket (€), pela TCGdex, da carta sem graduação.
+Cartas graduadas (PSA, CGC, BGS, SGC, TAG, ACE): passe a nota na consulta (ex.: "charizard ex 199 cgc pristine 10") e use precos_graduadas. Se a nota não estiver lá, diga que não tem o preço dela e não estime.
 Para cartas de Disney Lorcana (personagens da Disney como Elsa, Mickey, Stitch), use buscar_carta_lorcana; os preços vêm do TCGplayer (US$), pela Lorcast. Se não der para saber se é Pokémon ou Lorcana, pergunte, ou procure nos dois.
 Para trocas use quem_tem, cartas_de e galera. Elas mostram o que a galera cadastrou para troca no app ou no site.
 Nomes de carta na busca vão em inglês, como na TCGdex (ex.: "Pikachu", "Charizard ex"). Traduza se a pessoa escrever em português.
@@ -43,7 +46,10 @@ const tools = [
     inputSchema: { type: 'object', properties: { consulta: { type: 'string' } }, required: ['consulta'], additionalProperties: false },
     run: async ({ consulta }) => {
       const cards = await searchCards(consulta, { limit: 5 });
-      return JSON.stringify(cards.length ? cards.map(cardLine) : { resultado: 'nenhuma carta encontrada' });
+      // Só consulta as graduadas quando a pergunta fala de nota: cada consulta gasta crédito grátis do dia.
+      const notas = cards.length && separarNota(consulta).nota ? await precosGraduadas(cards[0]) : null;
+      const graduadas = notas && Object.fromEntries(Object.entries(notas).map(([n, p]) => [nomeNota(n), `${usd(p.usd)} (${p.vendas} vendas)`]));
+      return JSON.stringify(cards.length ? cards.map((c, i) => ({ ...cardLine(c, i), ...(i === 0 && graduadas ? { precos_graduadas: graduadas } : {}) })) : { resultado: 'nenhuma carta encontrada' });
     },
   }),
   betaTool({

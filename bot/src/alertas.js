@@ -1,11 +1,11 @@
 // Alertas automáticos, só no privado dos donos (CASA_NUMEROS). Nada aqui usa o Claude.
-//  • Bom dia (ALERTA_BOM_DIA, padrão 06:00): previsão do tempo (Open-Meteo, grátis) e dólar (AwesomeAPI, grátis).
+//  • Bom dia (ALERTA_BOM_DIA, padrão 06:00): previsão do tempo (Open-Meteo, grátis) e dólar (AwesomeAPI, com reservas grátis).
 //  • Fotos das câmeras nas horas de ALERTA_FOTOS_HORAS (padrão 8,11,14,17,20).
 //  • Carro: aviso quando ficar destravado/aberto ou o combustível cair abaixo de ALERTA_COMBUSTIVEL (padrão 33%).
 //    Usa o último estado que o carro mandou (não acorda o carro). Confere a cada ALERTA_CARRO_MIN minutos (padrão 15).
 //  • Pneu com pressão baixa (luz de aviso do carro).
 //  • Revisão: lembra quando faltar pouco para ALERTA_REVISAO_MILHAS (padrão 7500 mi) desde a última (!carro revisão feita).
-//  • Resumo da noite (ALERTA_NOITE, padrão 22:00): carro, luzes, TV e notícias (RSS grátis: Boston, comunidade brasileira e Brasil).
+//  • Resumo da noite (ALERTA_NOITE, padrão 22:00): carro, luzes, TV e notícias (RSS grátis: Boston traduzido, comunidade brasileira, Bebedouro-SP e região, Brasil).
 //  • Bot fora do ar: quando volta, avisa de quando até quando ficou fora. Com ALERTA_PING_URL (ex.: healthchecks.io, grátis),
 //    esse site avisa por e-mail se o bot parar de dar sinal.
 // ALERTAS=0 desliga tudo. Cada parte desliga sozinha com o valor vazio ou 0.
@@ -66,16 +66,73 @@ async function tempo() {
 }
 
 // ---------- Dólar ----------
+// Várias fontes grátis: se uma falhar (fora do ar, limite, mudou), tenta a próxima.
+// AWESOMEAPI_TOKEN (opcional, grátis em awesomeapi.com.br) tira o cache e o limite da AwesomeAPI.
+const FONTES_DOLAR = [
+  {
+    nome: 'AwesomeAPI',
+    url: 'https://economia.awesomeapi.com.br/json/last/USD-BRL',
+    headers: () => (env('AWESOMEAPI_TOKEN', '') ? { 'x-api-key': env('AWESOMEAPI_TOKEN', '') } : {}),
+    ler: (j) => (j?.USDBRL?.bid ? { valor: Number(j.USDBRL.bid), pct: Number(j.USDBRL.pctChange) } : null),
+  },
+  {
+    nome: 'ExchangeRate-API',
+    url: 'https://open.er-api.com/v6/latest/USD',
+    ler: (j) => (j?.rates?.BRL ? { valor: Number(j.rates.BRL) } : null),
+  },
+  {
+    nome: 'Frankfurter',
+    url: 'https://api.frankfurter.app/latest?from=USD&to=BRL',
+    ler: (j) => (j?.rates?.BRL ? { valor: Number(j.rates.BRL) } : null),
+  },
+];
+
 function textoDolar(j) {
-  const u = j?.USDBRL;
-  if (!u) return null;
-  const v = Number(u.bid);
-  const pct = Number(u.pctChange);
-  const seta = pct > 0 ? '📈' : pct < 0 ? '📉' : '➖';
-  return `💵 *Dólar:* R$ ${v.toFixed(2).replace('.', ',')} ${seta} ${pct > 0 ? '+' : ''}${pct.toFixed(2).replace('.', ',')}% (ontem)`;
+  const c = j?.USDBRL ? FONTES_DOLAR[0].ler(j) : j;
+  if (!c || !Number.isFinite(c.valor)) return null;
+  const v = `💵 *Dólar:* R$ ${c.valor.toFixed(2).replace('.', ',')}`;
+  if (!Number.isFinite(c.pct)) return v;
+  const seta = c.pct > 0 ? '📈' : c.pct < 0 ? '📉' : '➖';
+  return `${v} ${seta} ${c.pct > 0 ? '+' : ''}${c.pct.toFixed(2).replace('.', ',')}% (ontem)`;
 }
+
+/** Pede a cotação a uma fonte. Devolve { valor, pct? } ou lança o erro (com o código HTTP). */
+async function cotacaoDe(f, ms = 10000) {
+  const r = await fetch(f.url, { signal: AbortSignal.timeout(ms), headers: { 'user-agent': 'FicharioBot/1.0', accept: 'application/json', ...(f.headers ? f.headers() : {}) } });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  const c = f.ler(await r.json());
+  if (!c || !Number.isFinite(c.valor)) throw new Error('resposta sem a cotação');
+  return c;
+}
+
 async function dolar() {
-  return textoDolar(await buscar('https://economia.awesomeapi.com.br/json/last/USD-BRL')) || '💵 A cotação do dólar não veio agora.';
+  const erros = [];
+  for (const f of FONTES_DOLAR) {
+    try {
+      return textoDolar(await cotacaoDe(f));
+    } catch (err) {
+      erros.push(`${f.nome}: ${motivo(err)}`);
+    }
+  }
+  console.error('Dólar falhou em todas as fontes:', erros.join(' | '));
+  return '💵 A cotação do dólar não veio agora.';
+}
+
+/** Motivo curto de um erro de rede (o fetch esconde o motivo real em err.cause). */
+const CODIGOS = {
+  ENOTFOUND: 'sem internet ou site não encontrado',
+  EAI_AGAIN: 'sem internet (DNS)',
+  ECONNREFUSED: 'conexão recusada',
+  ECONNRESET: 'conexão cortada',
+  ETIMEDOUT: 'não respondeu a tempo',
+  UND_ERR_CONNECT_TIMEOUT: 'não respondeu a tempo',
+  CERT_HAS_EXPIRED: 'certificado do site vencido',
+};
+function motivo(err) {
+  const c = err?.cause;
+  if (err?.name === 'TimeoutError') return 'não respondeu a tempo';
+  const t = String(c?.code || c?.message || err?.message || err).slice(0, 100);
+  return CODIGOS[t] ? `${CODIGOS[t]} (${t})` : t;
 }
 
 async function bomDia() {
@@ -103,7 +160,7 @@ function avisosDoCarro(v, antes, { limite, sim, NOMES }) {
   const pneu = Object.values(lampada).some((x) => sim(x));
   const agora = { aberto: carroAberto(v, { sim, NOMES }).join(', '), fuel: v.fuelLevel != null ? Number(v.fuelLevel) : null, pneu };
   const avisos = [];
-  if (agora.aberto && agora.aberto !== antes.aberto) avisos.push(`🚗 ⚠️ *Carro aberto:* ${agora.aberto}.\nPara travar, responda *trava o carro*.`);
+  if (agora.aberto && agora.aberto !== antes.aberto) avisos.push(`🚗 ⚠️ *Carro aberto:* ${agora.aberto}.\nPara travar, responda *trava*.`);
   const baixo = agora.fuel != null && agora.fuel < limite;
   const antesBaixo = antes.fuel != null && antes.fuel < limite;
   if (baixo && !antesBaixo) avisos.push(`🚗 ⛽ *Combustível baixo:* ${agora.fuel}%. Hora de abastecer.`);
@@ -116,34 +173,9 @@ function avisosDoCarro(v, antes, { limite, sim, NOMES }) {
 }
 
 // ---------- Notícias (RSS, grátis) ----------
-const FEEDS_PADRAO = [
-  ['🇧🇷🇺🇸 Comunidade brasileira', 'https://news.google.com/rss/search?q=(brasileiros+OR+brasileira)+(Boston+OR+Massachusetts)+when:2d&hl=pt-BR&gl=BR&ceid=BR:pt-419'],
-  ['🏙️ Boston e região', 'https://news.google.com/rss/search?q=Boston+Massachusetts+when:1d&hl=en-US&gl=US&ceid=US:en'],
-  ['🇧🇷 Brasil', 'https://g1.globo.com/rss/g1/'],
-];
-const desfazer = (t) => String(t || '').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/<[^>]+>/g, '')
-  .replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim();
-/** Títulos de um RSS (sem biblioteca). */
-function titulosRss(xml, max = 3) {
-  const itens = String(xml).match(/<item[\s>][\s\S]*?<\/item>/g) || [];
-  return itens.map((i) => desfazer((i.match(/<title[^>]*>([\s\S]*?)<\/title>/) || [])[1])).filter(Boolean).slice(0, max);
-}
-function feeds() {
-  const s = env('ALERTA_NOTICIAS', '');
-  if (!s) return FEEDS_PADRAO;
-  return s.split(';').map((x) => x.split('|').map((y) => y.trim())).filter(([n, u]) => n && u);
-}
-async function noticias() {
-  const partes = await Promise.all(feeds().map(async ([nome, url]) => {
-    try {
-      const r = await fetch(url, { signal: AbortSignal.timeout(10000), headers: { 'user-agent': 'Mozilla/5.0' } });
-      const t = titulosRss(await r.text());
-      return t.length ? `*${nome}*\n${t.map((x) => `• ${x}`).join('\n')}` : null;
-    } catch { return null; }
-  }));
-  const ok = partes.filter(Boolean);
-  return ok.length ? `📰 *Notícias*\n\n${ok.join('\n\n')}` : '📰 As notícias não vieram agora.';
-}
+// Fontes, tradução do inglês e notícias de Bebedouro-SP ficam em ./noticias.js
+const { feeds, titulosRss } = require('./noticias');
+const noticias = () => require('./noticias').noticias({ log: (m) => console.log(`[notícias] ${m}`) });
 
 // ---------- Resumo da noite ----------
 async function resumoNoite() {
@@ -153,7 +185,7 @@ async function resumoNoite() {
     if (carro.configurado()) {
       const v = await carro.estadoGuardado();
       const aberto = carroAberto(v, carro);
-      linhas.push(aberto.length ? `🚗 ⚠️ Carro: ${aberto.join(', ')}. Responda *trava o carro*.` : '🚗 Carro travado e fechado ✅');
+      linhas.push(aberto.length ? `🚗 ⚠️ Carro: ${aberto.join(', ')}. Para travar, responda *trava*.` : '🚗 Carro travado e fechado ✅');
       if (v.fuelLevel != null) linhas.push(`⛽ Combustível: ${v.fuelLevel}%`);
     }
   } catch { linhas.push('🚗 Não consegui ver o carro agora.'); }
@@ -230,8 +262,46 @@ const naHora = (lista, d) => lista.find((hm) => { const x = d.getHours() * 60 + 
 const hhmm = (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 const lerHoras = (s) => String(s || '').split(/[,;\s]+/).filter(Boolean).map((h) => (h.includes(':') ? h.padStart(5, '0') : `${String(Number(h)).padStart(2, '0')}:00`));
 
+// ---------- Fotos guardadas no PC ----------
+// As fotos automáticas das câmeras ficam também no PC: cameras/fotos/AAAA-MM-DD/14h00-Living Room.jpg.
+// CAMERA_FOTOS_DIAS (padrão 15) apaga as mais velhas; 0 = não guarda.
+const pastaCameras = () => process.env.CAMERA_PASTA || path.join(__dirname, '..', 'cameras');
+function guardarFoto(p, d = new Date(), base = pastaCameras()) {
+  if (Number(env('CAMERA_FOTOS_DIAS', '15')) <= 0 || !p?.image) return null;
+  const dia = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const nome = String(p.caption || 'camera').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^📷\s*/, '').replace(/\s*agora$/, '').replace(/[^\w\- ]+/g, '').trim() || 'camera';
+  const pasta = path.join(base, 'fotos', dia);
+  try {
+    fs.mkdirSync(pasta, { recursive: true });
+    const arq = path.join(pasta, `${String(d.getHours()).padStart(2, '0')}h${String(d.getMinutes()).padStart(2, '0')}-${nome}.jpg`);
+    fs.writeFileSync(arq, p.image);
+    return arq;
+  } catch { return null; }
+}
+/** Apaga as pastas de dias mais velhas que CAMERA_FOTOS_DIAS. */
+function limparFotos(agora = Date.now(), base = pastaCameras()) {
+  const dias = Number(env('CAMERA_FOTOS_DIAS', '15'));
+  if (dias <= 0) return 0;
+  let n = 0;
+  try {
+    for (const d of fs.readdirSync(path.join(base, 'fotos'))) {
+      const t = Date.parse(`${d}T00:00:00`);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(d) && agora - t > (dias + 1) * 86400000) {
+        fs.rmSync(path.join(base, 'fotos', d), { recursive: true, force: true });
+        n++;
+      }
+    }
+  } catch {}
+  return n;
+}
+
+/** Quando cada alerta rodou pela última vez (para o !diagnostico). */
+const historico = {};
+const marcar = (k, ok = true) => { historico[k] = { quando: Date.now(), ok }; };
+
 function iniciar(avisar) {
   if (env('ALERTAS', '1') === '0') return null;
+  historico.ligado = Date.now();
   const BOM_DIA = lerHoras(env('ALERTA_BOM_DIA', '06:00'));
   const FOTOS = lerHoras(env('ALERTA_FOTOS_HORAS', '8,11,14,17,20'));
   const CARRO_MIN = Number(env('ALERTA_CARRO_MIN', '15'));
@@ -249,10 +319,12 @@ function iniciar(avisar) {
     const chave = (h) => `${h} ${d.toDateString()}`;
     const h = hhmm(d);
     try {
+      if (!feitos.has(chave('limpeza'))) { feitos.add(chave('limpeza')); limparFotos(); } // todo dia, mesmo sem foto nova
       const bd = naHora(BOM_DIA, d);
       if (bd && !feitos.has(chave(bd + 'b'))) {
         feitos.add(chave(bd + 'b'));
         await avisar(await bomDia());
+        marcar('bomDia');
       }
       const ft = naHora(FOTOS, d);
       if (ft && !feitos.has(chave(ft + 'f'))) {
@@ -260,13 +332,18 @@ function iniciar(avisar) {
         const blink = require('./casa/blink');
         if (blink.configurado()) {
           const r = await blink.mandar('foto todas').catch((e) => `📷 As câmeras não mandaram foto agora (${e.message}).`);
-          for (const p of Array.isArray(r) ? r : [r]) await avisar(typeof p === 'string' ? p : { ...p, caption: `🕒 ${h} · ${p.caption || ''}` });
+          for (const p of Array.isArray(r) ? r : [r]) {
+            if (typeof p !== 'string') guardarFoto(p, d);
+            await avisar(typeof p === 'string' ? p : { ...p, caption: `🕒 ${h} · ${p.caption || ''}` });
+          }
+          marcar('fotos', Array.isArray(r) || typeof r !== 'string');
         }
       }
       const nt = naHora(NOITE, d);
       if (nt && !feitos.has(chave(nt + 'n'))) {
         feitos.add(chave(nt + 'n'));
         await avisar(await resumoNoite());
+        marcar('noite');
       }
       if (Date.now() - ultimoSinal >= 5 * 60000) { ultimoSinal = Date.now(); darSinal(); }
       if (CARRO_MIN > 0 && Date.now() - ultimoCarro >= CARRO_MIN * 60000) {
@@ -274,6 +351,7 @@ function iniciar(avisar) {
         const carro = require('./casa/carro');
         if (carro.configurado()) {
           const v = await carro.estadoGuardado().catch(() => null);
+          marcar('carro', Boolean(v && Object.keys(v).length));
           if (v && Object.keys(v).length) {
             // Na primeira vez só guarda o estado (não avisa o que já estava assim quando o bot ligou)…
             // …a não ser que já esteja aberto ou com pouco combustível: aí avisa uma vez.
@@ -294,4 +372,4 @@ function iniciar(avisar) {
   return setInterval(vez, 60000);
 }
 
-module.exports = { iniciar, bomDia, resumoNoite, noticias, titulosRss, revisao, voltouDepoisDe, darSinal, tempo, dolar, textoTempo, textoDolar, carroAberto, avisosDoCarro, lerHoras, naHora };
+module.exports = { pastaCameras, guardarFoto, limparFotos, historico, FONTES_DOLAR, cotacaoDe, motivo, feeds, lugar, iniciar, bomDia, resumoNoite, noticias, titulosRss, revisao, voltouDepoisDe, darSinal, tempo, dolar, textoTempo, textoDolar, carroAberto, avisosDoCarro, lerHoras, naHora };

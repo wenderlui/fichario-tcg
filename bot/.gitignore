@@ -1,0 +1,13 @@
+
+# chaves da casa
+casa.json
+cameras/
+
+# cópias de segurança e sessões antigas (têm chaves dentro)
+backup-*/
+src-backup-*/
+auth-antiga-*/
+env*.txt
+uso-claude.json
+sinal-do-bot.json
+voz-teste/
