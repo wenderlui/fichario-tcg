@@ -1,5 +1,6 @@
 // Supabase falso para os testes do app (e2e/trocas.js): auth por senha e REST (PostgREST) em memória,
-// com as mesmas regras do RLS do schema para pedidos (só quem participa vê).
+// com as mesmas regras do RLS do schema para pedidos (só quem participa vê) e para o WhatsApp
+// (nunca sai nos perfis; só pelas funções meu_whatsapp, salvar_whatsapp e contatos_das_trocas).
 const http = require('http');
 
 const ME = '11111111-1111-1111-1111-111111111111';
@@ -30,7 +31,9 @@ let nextId = { trade_cards: 10, trade_requests: 10 };
 const falhas = { fichario_state_get: 0 }; // quantas leituras da coleção devem falhar (simula nuvem fora do ar)
 const log = [];
 
-const prof = (id) => db.profiles.find((p) => p.id === id) ?? null;
+// db.profiles[].whatsapp faz o papel da tabela profile_contacts: fica guardado, mas o perfil sai sem ele.
+const semNumero = (p) => (p ? { ...p, whatsapp: null } : null);
+const prof = (id) => semNumero(db.profiles.find((p) => p.id === id) ?? null);
 const card = (id) => db.trade_cards.find((c) => c.id === id) ?? null;
 function embed(table, row, select) {
   const r = { ...row };
@@ -67,6 +70,18 @@ const server = http.createServer((req, res) => {
     }
     if (u.pathname === '/auth/v1/user') return send(200, user);
     if (u.pathname === '/auth/v1/logout') return send(204);
+    const rpc = u.pathname.match(/^\/rest\/v1\/rpc\/(\w+)$/);
+    if (rpc) {
+      const eu = db.profiles.find((p) => p.id === ME);
+      if (rpc[1] === 'meu_whatsapp') return send(200, eu.whatsapp ?? null);
+      if (rpc[1] === 'salvar_whatsapp') { const n = String(JSON.parse(body || '{}').numero || '').replace(/\D/g, ''); eu.whatsapp = n || null; return send(204); }
+      if (rpc[1] === 'contatos_das_trocas') {
+        const outros = new Set(db.trade_requests.filter((r) => r.status === 'aceita' && (r.from_user === ME || r.to_user === ME))
+          .map((r) => (r.from_user === ME ? r.to_user : r.from_user)));
+        return send(200, db.profiles.filter((p) => outros.has(p.id) && p.whatsapp).map((p) => ({ user_id: p.id, whatsapp: p.whatsapp })));
+      }
+      return send(404, { message: 'função não existe' });
+    }
     const m = u.pathname.match(/^\/rest\/v1\/(\w+)$/);
     if (!m || !db[m[1]]) return send(404, { message: 'not found' });
     const table = m[1];
@@ -87,6 +102,7 @@ const server = http.createServer((req, res) => {
     if (req.method === 'GET') {
       let out = filter(rows, params);
       if (/price_usd\.desc/.test(u.searchParams.get('order') || '')) out = [...out].sort((a, b) => (b.price_usd ?? -1) - (a.price_usd ?? -1));
+      if (table === 'profiles') out = out.map(semNumero);
       return send(200, out.map((r) => embed(table, r, select)));
     }
     const input = body ? JSON.parse(body) : {};

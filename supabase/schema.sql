@@ -218,23 +218,34 @@ drop policy if exists "apaga o proprio fichario" on public.fichario_state;
 create policy "apaga o proprio fichario" on public.fichario_state
   for delete to authenticated using (auth.uid() = user_id);
 
--- Perfis e cartas de troca: qualquer pessoa logada vê; cada um edita só o seu
+-- Só conta com e-mail confirmado vê e mexe nas trocas. Quem entra com Google já vem confirmado.
+-- (No painel do Supabase: Authentication > Sign In / Providers > Email > "Confirm email" ligado;
+-- sem isso o Supabase confirma qualquer e-mail sozinho e esta trava não segura ninguém.)
+create or replace function public.email_confirmado()
+returns boolean language sql stable security definer set search_path = '' as $$
+  select coalesce((select u.email_confirmed_at is not null from auth.users u where u.id = auth.uid()), false)
+$$;
+revoke execute on function public.email_confirmado() from public, anon;
+grant execute on function public.email_confirmado() to authenticated;
+
+-- Perfis e cartas de troca: quem está logado (com e-mail confirmado) vê; cada um edita só o seu.
+-- O WhatsApp NÃO fica nos perfis: veja "CONTATOS" abaixo.
 drop policy if exists "perfis visiveis" on public.profiles;
 create policy "perfis visiveis" on public.profiles
-  for select to authenticated using (true);
+  for select to authenticated using ((select public.email_confirmado()));
 drop policy if exists "edita o proprio perfil" on public.profiles;
 create policy "edita o proprio perfil" on public.profiles
-  for update to authenticated using (auth.uid() = id);
+  for update to authenticated using (auth.uid() = id) with check (auth.uid() = id);
 
 drop policy if exists "cartas visiveis" on public.trade_cards;
 create policy "cartas visiveis" on public.trade_cards
-  for select to authenticated using (true);
+  for select to authenticated using ((select public.email_confirmado()));
 drop policy if exists "adiciona as proprias cartas" on public.trade_cards;
 create policy "adiciona as proprias cartas" on public.trade_cards
-  for insert to authenticated with check (auth.uid() = owner_id);
+  for insert to authenticated with check (auth.uid() = owner_id and (select public.email_confirmado()));
 drop policy if exists "edita as proprias cartas" on public.trade_cards;
 create policy "edita as proprias cartas" on public.trade_cards
-  for update to authenticated using (auth.uid() = owner_id);
+  for update to authenticated using (auth.uid() = owner_id) with check (auth.uid() = owner_id);
 drop policy if exists "remove as proprias cartas" on public.trade_cards;
 create policy "remove as proprias cartas" on public.trade_cards
   for delete to authenticated using (auth.uid() = owner_id);
@@ -242,12 +253,93 @@ create policy "remove as proprias cartas" on public.trade_cards
 -- Pedidos: só quem participa vê; quem pede cria; os dois podem mudar o status
 drop policy if exists "ve os proprios pedidos" on public.trade_requests;
 create policy "ve os proprios pedidos" on public.trade_requests
-  for select to authenticated using (auth.uid() in (from_user, to_user));
+  for select to authenticated using (auth.uid() in (from_user, to_user) and (select public.email_confirmado()));
 drop policy if exists "cria pedido" on public.trade_requests;
 create policy "cria pedido" on public.trade_requests
-  for insert to authenticated with check (auth.uid() = from_user and status = 'pendente');
+  for insert to authenticated with check (auth.uid() = from_user and status = 'pendente' and (select public.email_confirmado()));
 drop policy if exists "atualiza pedido" on public.trade_requests;
 create policy "atualiza pedido" on public.trade_requests
-  for update to authenticated using (auth.uid() in (from_user, to_user));
+  for update to authenticated using (auth.uid() in (from_user, to_user) and (select public.email_confirmado()));
+
+-- ============ CONTATOS (WhatsApp) ============
+-- O número de cada pessoa fica numa tabela à parte, que só o dono lê. Os outros só recebem o
+-- número de quem tem uma troca ACEITA com eles, pela função contatos_das_trocas(). Antes o número
+-- ficava em profiles e qualquer conta nova conseguia baixar o de todo mundo.
+-- (A chave aponta para auth.users para o cadastro poder gravar o número antes do perfil existir.)
+create table if not exists public.profile_contacts (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  whatsapp text not null check (whatsapp ~ '^[0-9]{8,15}$'),
+  updated_at timestamptz not null default now()
+);
+alter table public.profile_contacts enable row level security;
+drop policy if exists "ve o proprio contato" on public.profile_contacts;
+create policy "ve o proprio contato" on public.profile_contacts
+  for select to authenticated using (auth.uid() = user_id);
+-- Gravar só pelas funções abaixo (ou pelo cadastro).
+revoke insert, update, delete, truncate on public.profile_contacts from anon, authenticated;
+
+-- Quem ainda grava o WhatsApp em profiles (cadastro, versões antigas do app e do site): o número
+-- vai para profile_contacts e a coluna de profiles fica sempre vazia.
+create or replace function public.guarda_whatsapp()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if new.whatsapp is not null then
+    insert into public.profile_contacts (user_id, whatsapp) values (new.id, new.whatsapp)
+      on conflict (user_id) do update set whatsapp = excluded.whatsapp, updated_at = now();
+    new.whatsapp := null;
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists profiles_guarda_whatsapp on public.profiles;
+create trigger profiles_guarda_whatsapp
+  before insert or update of whatsapp on public.profiles
+  for each row execute function public.guarda_whatsapp();
+
+-- Números que já estavam em profiles passam para a tabela nova (rodar de novo não faz nada).
+update public.profiles set whatsapp = whatsapp where whatsapp is not null;
+
+-- O próprio número (tela de Perfil do app).
+create or replace function public.meu_whatsapp()
+returns text language sql stable security definer set search_path = '' as $$
+  select whatsapp from public.profile_contacts where user_id = auth.uid()
+$$;
+
+-- Salvar ou apagar (vazio) o próprio número.
+create or replace function public.salvar_whatsapp(numero text)
+returns void language plpgsql security definer set search_path = '' as $$
+declare n text := nullif(regexp_replace(coalesce(numero, ''), '\D', '', 'g'), '');
+begin
+  if auth.uid() is null then
+    raise exception 'Entre na sua conta.' using errcode = '42501';
+  end if;
+  if n is null then
+    delete from public.profile_contacts where user_id = auth.uid();
+  else
+    insert into public.profile_contacts (user_id, whatsapp) values (auth.uid(), n)
+      on conflict (user_id) do update set whatsapp = excluded.whatsapp, updated_at = now();
+  end if;
+end;
+$$;
+
+-- Números das pessoas com quem eu tenho troca aceita (para o botão "Combinar no WhatsApp").
+create or replace function public.contatos_das_trocas()
+returns table (user_id uuid, whatsapp text) language sql stable security definer set search_path = '' as $$
+  select c.user_id, c.whatsapp
+  from public.profile_contacts c
+  where public.email_confirmado()
+    and exists (
+      select 1 from public.trade_requests r
+      where r.status = 'aceita'
+        and ((r.from_user = auth.uid() and r.to_user = c.user_id) or (r.to_user = auth.uid() and r.from_user = c.user_id)))
+$$;
+
+revoke execute on function public.meu_whatsapp() from public, anon;
+revoke execute on function public.salvar_whatsapp(text) from public, anon;
+revoke execute on function public.contatos_das_trocas() from public, anon;
+revoke execute on function public.guarda_whatsapp() from public, anon, authenticated;
+grant execute on function public.meu_whatsapp() to authenticated;
+grant execute on function public.salvar_whatsapp(text) to authenticated;
+grant execute on function public.contatos_das_trocas() to authenticated;
 
 -- O bot usa a chave "service_role", que ignora o RLS — guarde essa chave só no servidor do bot.

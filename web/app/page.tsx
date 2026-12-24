@@ -11,7 +11,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ q
 
   const { data: profiles } = await supabase
     .from('profiles')
-    .select('id, username, display_name, whatsapp')
+    .select('id, username, display_name')
     .order('display_name');
 
   const { data: counts } = await supabase.from('trade_cards').select('owner_id, quantity');

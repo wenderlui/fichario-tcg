@@ -16,7 +16,7 @@ export default async function Perfil({ params }: { params: Promise<{ username: s
 
   const { data: profile } = await supabase
     .from('profiles')
-    .select('id, username, display_name, whatsapp')
+    .select('id, username, display_name')
     .eq('username', username.toLowerCase())
     .single();
   if (!profile) notFound();
@@ -36,14 +36,6 @@ export default async function Perfil({ params }: { params: Promise<{ username: s
       <h1>{profile.display_name}</h1>
       <p className="muted">
         @{profile.username} · {list.length} carta(s) para troca · total aprox. {formatUsd(total)}
-        {profile.whatsapp && !isMe && (
-          <>
-            {' · '}
-            <a href={`https://wa.me/${profile.whatsapp}`} target="_blank" rel="noreferrer">
-              chamar no WhatsApp
-            </a>
-          </>
-        )}
       </p>
 
       {isMe && (

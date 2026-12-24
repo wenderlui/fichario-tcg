@@ -6,12 +6,14 @@ create schema if not exists auth;
 create table if not exists auth.users (
   id uuid primary key default gen_random_uuid(),
   email text,
-  raw_user_meta_data jsonb not null default '{}'
+  raw_user_meta_data jsonb not null default '{}',
+  email_confirmed_at timestamptz default now()
 );
 create or replace function auth.uid() returns uuid language sql stable as
   $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 do $$ begin
   if not exists (select 1 from pg_roles where rolname = 'authenticated') then create role authenticated; end if;
+  if not exists (select 1 from pg_roles where rolname = 'anon') then create role anon; end if;
 end $$;
 grant usage on schema public, auth to authenticated;
 
@@ -257,6 +259,69 @@ begin
     end;
   end loop;
   assert false, 'passou do limite de 30 pedidos pendentes';
+end $$;
+reset role;
+-- WhatsApp: ninguém baixa o número dos outros; só quem tem troca aceita recebe o contato.
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('55555555-5555-5555-5555-555555555555', 'eva@exemplo.com', '{"username":"eva","whatsapp":"+1 978 555 0101"}');
+insert into auth.users (id, email, raw_user_meta_data, email_confirmed_at) values
+  ('66666666-6666-6666-6666-666666666666', 'falso@exemplo.com', '{"username":"falso"}', null);
+do $$
+begin
+  assert (select count(*) from public.profiles where whatsapp is not null) = 0, 'profiles não guarda mais WhatsApp';
+  assert (select whatsapp from public.profile_contacts where user_id = '55555555-5555-5555-5555-555555555555') = '19785550101', 'número do cadastro foi para os contatos';
+  assert (select whatsapp from public.profile_contacts where user_id = '22222222-2222-2222-2222-222222222222') = '5511988887777', 'número salvo pelo perfil foi para os contatos';
+  raise notice 'ok: WhatsApp fora de profiles';
+end $$;
+
+set role authenticated;
+-- Conta nova sem troca nenhuma (o caso do estranho que se cadastra só para baixar números).
+select set_config('request.jwt.claim.sub', '33333333-3333-3333-3333-333333333333', false) \gset
+do $$
+begin
+  assert (select count(*) from public.profiles) > 1, 'continua vendo a galera';
+  assert (select count(*) from public.profiles where whatsapp is not null) = 0, 'não vê WhatsApp nos perfis';
+  assert (select count(*) from public.profile_contacts) = 0, 'não lê a tabela de contatos dos outros';
+  assert (select count(*) from public.contatos_das_trocas()) = 0, 'sem troca aceita, nenhum contato';
+  begin
+    insert into public.profile_contacts (user_id, whatsapp) values ('22222222-2222-2222-2222-222222222222', '5511900000000');
+    assert false, 'não grava contato de outra pessoa';
+  exception when insufficient_privilege then null;
+  end;
+  perform public.salvar_whatsapp('(17) 99999-0000');
+  assert public.meu_whatsapp() = '17999990000', 'salva e lê o próprio número';
+  assert (select count(*) from public.profile_contacts) = 1, 'vê só o próprio contato';
+  perform public.salvar_whatsapp('');
+  assert public.meu_whatsapp() is null, 'apaga o próprio número';
+  raise notice 'ok: estranho não baixa números';
+end $$;
+
+-- Troca aceita entre 5 (Eva) e 1 (Wender): só os dois veem o número um do outro.
+select set_config('request.jwt.claim.sub', '55555555-5555-5555-5555-555555555555', false) \gset
+insert into public.trade_requests (from_user, to_user, wanted_card_id)
+  values (auth.uid(), '11111111-1111-1111-1111-111111111111', (select id from public.trade_cards where card_id = 'base1-4'));
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false) \gset
+do $$
+begin
+  assert (select count(*) from public.contatos_das_trocas()) = 0, 'pedido pendente ainda não mostra o número';
+  update public.trade_requests set status = 'aceita' where from_user = '55555555-5555-5555-5555-555555555555';
+  assert (select whatsapp from public.contatos_das_trocas() where user_id = '55555555-5555-5555-5555-555555555555') = '19785550101', 'troca aceita mostra o número';
+  assert (select count(*) from public.contatos_das_trocas()) = 1, 'só o número de quem tem troca aceita';
+  raise notice 'ok: contato só com troca aceita';
+end $$;
+
+-- E-mail não confirmado: não vê nada da galera nem pede troca.
+select set_config('request.jwt.claim.sub', '66666666-6666-6666-6666-666666666666', false) \gset
+do $$
+begin
+  assert (select count(*) from public.profiles) = 0, 'sem e-mail confirmado não vê perfis';
+  assert (select count(*) from public.trade_cards) = 0, 'sem e-mail confirmado não vê cartas';
+  begin
+    insert into public.trade_cards (owner_id, card_id, name) values (auth.uid(), 'x', 'Falsa');
+    assert false, 'sem e-mail confirmado não põe carta';
+  exception when insufficient_privilege then null;
+  end;
+  raise notice 'ok: e-mail não confirmado fica de fora';
 end $$;
 reset role;
 \echo TUDO OK
